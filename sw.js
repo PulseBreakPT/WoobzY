@@ -1,6 +1,6 @@
 // A cache contém apenas os ficheiros públicos desta versão. Os registos não saem do navegador.
 const PREFIX = 'woobzy-faro-shell-';
-const VERSION = PREFIX+'1.1.0';
+const VERSION = PREFIX+'1.2.0';
 const ROOT = self.registration.scope;
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.webmanifest',
@@ -24,6 +24,8 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method!=='GET'||!ASSETS.includes(request.url)) return;
+  // As páginas #ronda e #agenda, por exemplo, usam o mesmo HTML da raiz.
+  const asset = request.url.split('#',1)[0];
+  if (request.method!=='GET'||!ASSETS.includes(asset)) return;
   event.respondWith(caches.open(VERSION).then(cache=>cache.match(request)).then(hit=>hit || fetch(request)));
 });

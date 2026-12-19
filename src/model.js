@@ -124,15 +124,18 @@ export function alerts(records,date,time) {
 export function matches(r,q) {
   return isActive(r) && fold([r.title,r.body,r.zone,r.date,r.time,STATES[r.kind][r.status]].join(' ')).includes(fold(q));
 }
+export function reportSections(state,date,tasks) {
+  return [
+    ['Pendentes',tasks.filter(open)],
+    ['Ocorrências em aberto',state.records.filter(r=>r.kind==='issue'&&open(r)&&r.date<=date)]
+  ];
+}
+
 export function dayReport(state,date,tasks) {
   const stats = totals(tasks);
   const lines = ['Bricomarché Faro · '+label(date), stats.done+' de '+stats.total+' tarefas concluídas ('+stats.percent+'%)'];
   for (const z of stats.zones.filter(z=>z.total)) lines.push(z.zone+' · '+z.done+'/'+z.total);
-  const sections = [
-    ['Pendentes',tasks.filter(open)],
-    ['Ocorrências em aberto',state.records.filter(r=>r.kind==='issue'&&open(r)&&r.date<=date)]
-  ];
-  for (const [heading,list] of sections) {
+  for (const [heading,list] of reportSections(state,date,tasks)) {
     if (!list.length) continue;
     lines.push('',heading);
     for (const r of list) lines.push('• '+[r.time,r.title,r.zone].filter(Boolean).join(' · '));

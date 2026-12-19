@@ -10,17 +10,19 @@ O WoobzY é um painel pessoal para quem organiza o dia na loja de Faro. Mostra o
 
 Escolhe o teu nome em [Definições](https://pulsebreakpt.github.io/WoobzY/#definicoes) e revê as **14 verificações sugeridas**. Toca numa tarefa para alterar a hora, a zona, a prioridade ou a repetição. Estes horários são exemplos editáveis. Não representam procedimentos oficiais.
 
-Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. A lista do dia, o gráfico e os relatórios usam os mesmos registos. Podes desfazer uma conclusão ou reabrir a tarefa mais tarde.
+No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente.
+
+Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Podes desfazer uma conclusão ou reabrir a tarefa mais tarde. O gráfico mostra a distribuição das tarefas pelas zonas. Toca numa fatia, numa barra ou no nome da zona para abrir a lista filtrada.
 
 | Área | Como usar |
 | --- | --- |
 | Visão geral | Consultar a próxima tarefa, as prioridades e a distribuição por zona. |
 | Tarefas | Filtrar por zona, estado e prioridade ou ordenar por hora. |
-| Agenda | Rever dias anteriores e programar os próximos. |
+| Agenda | Rever dias anteriores e programar os próximos. O ponto assinala dias com registos ou rotinas previstas. |
 | Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
 | Ocorrências | Registar situações e acompanhar a resolução. |
-| Relatórios | Copiar o resumo ou descarregar um ficheiro de texto. |
+| Relatórios | Rever pendentes e ocorrências, copiar o resumo ou descarregar um ficheiro de texto. |
 | Definições | Alterar o perfil, escolher o tema e gerir cópias de segurança. |
 
 Em **Ações rápidas**, escolhe **Ver resumo** para abrir a passagem de turno.

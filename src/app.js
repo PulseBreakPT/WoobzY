@@ -42,7 +42,7 @@ function render() {
   ui.blocked = blocked || conflict;
   document.documentElement.dataset.theme = state.theme;
   document.title = view(ui.page)[0] + ' · WoobzY Faro';
-  $('meta[name=theme-color]').content = state.theme === 'dark' ? '#181b21' : '#ffffff';
+  $('meta[name=theme-color]').content = state.theme === 'dark' ? '#19222e' : '#ffffff';
   app.innerHTML = shell(state,ui,content(state,ui));
 }
 function toast(text, before, action='Desfazer') {
@@ -84,11 +84,25 @@ function close() {
   dismiss();
 }
 function update(message,edit,canUndo=false) {
+  const origin=modal.open ? focusBefore : document.activeElement;
+  const fromList=origin?.closest('.row');
+  const position=fromList ? [...app.querySelectorAll('.row')].indexOf(fromList) : -1;
   const prior = canUndo ? structuredClone(state) : null;
   edit();
   persist();
   if (modal.open) dismiss();
   render();
+  // Ao concluir, a tarefa pode sair da lista ou passar para o fim da ronda.
+  if (position>=0) {
+    const rows=app.querySelectorAll('.row');
+    const row=rows[Math.min(position,rows.length-1)];
+    const target=row?.querySelector(origin.classList.contains('checkbox')?'.checkbox':'.row-label');
+    (target||row?.querySelector('button')||$('#main')).focus({preventScroll:true});
+  } else if (origin?.dataset.act==='theme') {
+    const toggles=app.querySelectorAll('[data-act="theme"]');
+    const toggle=[...toggles].find(el=>el.offsetWidth && el.className===origin.className);
+    (toggle||$('.mobile-link[data-act="menu"]')).focus({preventScroll:true});
+  }
   toast(blocked || conflict ? 'Alteração só nesta janela. Exporta uma cópia.' : message,prior);
 }
 function resetFilter(tab='pending',zone='') {
@@ -216,7 +230,7 @@ function handle(btn) {
         if (act==='delete-all') state.routines=state.routines.filter(r=>r.id!==record.routine);
       },true);
     case 'menu': return pop('Menu',shell(state,ui,'',true),'drawer');
-    case 'collapse': ui.collapsed=!ui.collapsed; render(); return;
+    case 'collapse': ui.collapsed=!ui.collapsed; break;
     case 'theme': return update(state.theme==='light'?'Modo escuro ativo.':'Modo claro ativo.',()=>{
       state.theme = state.theme==='light' ? 'dark' : 'light';
     });
@@ -227,8 +241,11 @@ function handle(btn) {
         '<p class="paragraph">Prioridades, atrasos e ocorrências em aberto.</p>'+results(state,'',clock,list):
         empty('Bell','Sem alertas','Está tudo em dia.'));
     }
-    case 'quick': return pop('Criar registo',
-      '<div class="quick menu-quick">'+Object.entries(types).map(([key,[title,ic]])=>button('new',title,ic,'quick-btn',key)).join('')+'</div>');
+    case 'quick': {
+      const colors={task:'blue',note:'amber',issue:'red'};
+      const items=Object.entries(types).map(([key,[title,ic]])=>button('new',title,ic,'quick-btn '+colors[key],key));
+      return pop('Criar registo','<div class="quick menu-quick">'+items.join('')+'</div>');
+    }
     case 'tab': ui.tab=value; break;
     case 'scope': ui.list=value; break;
     case 'reset': resetFilter(); break;
@@ -236,8 +253,8 @@ function handle(btn) {
       resetFilter('all',value); go('tarefas',true); return;
     case 'filter': return pop('Filtrar tarefas',filterForm(ui));
     case 'summary': resetFilter(value); go('tarefas',true); return;
-    case 'full-list': resetFilter('all'); return go('tarefas',true);
-    case 'chart': ui.chart=ui.chart==='ring'?'bars':'ring'; break;
+    case 'full-list': return go('tarefas',true);
+    case 'chart': ui.chart=value; break;
     case 'round-zone': ui.roundZone=value; break;
     case 'next-zone': {
       const groups=totals(tasksFor(state,clock.date,{carry:true})).zones;
@@ -303,7 +320,9 @@ document.addEventListener('submit',e=>{
   const el=e.target;
   const fields=Object.fromEntries(new FormData(el));
   if (el.id==='filters') {
-    Object.assign(ui,fields); dismiss();render();return;
+    Object.assign(ui,fields); dismiss(); render();
+    $('.filter-btn').focus({preventScroll:true});
+    return;
   }
   if (el.id==='profile-form') {
     update('Perfil guardado.',()=>{state.name=fields.name.trim();});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {createState,startDay} from '../src/model.js';
+import {createState,startDay,setStatus,dayReport,tasksFor} from '../src/model.js';
 import {content,shell,nav,types,detail,recordForm,results,dialog} from '../src/views.js';
 import sprite from '../src/icons.js';
 
@@ -60,9 +60,15 @@ test('O modo offline só guarda recursos públicos do WoobzY e ignora pedidos ex
   dispatch(new Request('https://example.com/'));
   dispatch(new Request(root+'src/app.js',{method:'POST'}));
   dispatch(new Request(root+'dados-privados.json'));
+  dispatch(new Request(root+'dados-privados.json#inicio'));
+  dispatch(new Request(root+'?private=1#ronda'));
   assert.equal(response,undefined);
-  dispatch(new Request(root+'src/app.js'));
-  assert.equal(await response,root+'src/app.js');
+  for (const path of ['src/app.js','#inicio','#ronda','index.html#agenda']) {
+    response=undefined;
+    const request=new Request(root+path);
+    dispatch(request);
+    assert.equal(await response,request.url);
+  }
 });
 
 test('A antiga página, atalhos e registos não surgem no painel nem na agenda',()=>{
@@ -86,4 +92,72 @@ test('Os diálogos têm ícones visíveis e um botão de fechar',()=>{
   const popup=dialog('Criar registo','');
   assert.match(popup,/aria-label="Fechar"/);
   assert.match(sprite,/id="i-X"/);
+});
+
+const homeUI={
+  page:'inicio',clock:{...clock,time:'08:15'},date:clock.date,
+  tab:'pending',priority:'',sort:'priority',zone:'',chart:'ring'
+};
+const overview=data=>content(data,homeUI).split('<div class="columns')[0];
+
+test('O destaque abre a próxima tarefa e acompanha o progresso da ronda',()=>{
+  const data=structuredClone(state);
+  const first=overview(data);
+  assert.match(first,/A seguir<time>08:30/);
+  assert.match(first,/Verificar saídas de emergência e extintores/);
+  assert.match(first,/Iniciar ronda/);
+  setStatus(data.records[0],1,clock.date);
+  const second=overview(data);
+  assert.match(second,/Continuar ronda/);
+  assert.match(second,/A seguir<time>08:45/);
+  assert.match(second,/7%/);
+  assert.ok(second.includes('data-id="'+data.records[1].id+'"'));
+  assert.doesNotMatch(second,/extintores/);
+});
+
+test('Sem uma hora futura, o destaque distingue pendentes, ronda terminada e dia vazio',()=>{
+  const data=structuredClone(state);
+  data.records.forEach(r=>{r.time='';});
+  assert.match(overview(data),/Por concluir/);
+  data.records.forEach(r=>setStatus(r,1,clock.date));
+  assert.match(overview(data),/Ronda concluída/);
+  assert.match(overview(data),/100%/);
+  assert.match(overview(data),/data-value="relatorios"/);
+  data.records=[];
+  assert.match(overview(data),/Sem tarefas/);
+  assert.doesNotMatch(overview(data),/NaN|undefined|Ronda concluída/);
+});
+
+test('A lista completa mantém a seleção e o gráfico dá acesso às mesmas cinco zonas nas duas vistas',()=>{
+  const filtered=content(state,{...homeUI,priority:'1',sort:'time'});
+  assert.match(filtered,/data-act="full-list"/);
+  assert.match(filtered,/Ver lista completa \(6\)/);
+  assert.match(filtered,/Média · Por hora/);
+  for (const chart of ['ring','bars']) {
+    const screen=content(state,{...homeUI,chart});
+    assert.ok(screen.includes('data-value="'+chart+'" data-id="" aria-pressed="true"'));
+    assert.equal((screen.match(/<button class="zone /g)||[]).length,5);
+    assert.equal((screen.match(chart==='ring'?/<circle class="sector /g:/<progress /g)||[]).length,5);
+  }
+});
+
+test('A agenda assinala dias com registos sem materializar a rotina da semana seguinte',()=>{
+  const data=structuredClone(state);
+  const screen=content(data,{...homeUI,page:'agenda',date:'2026-12-26'});
+  assert.equal((screen.match(/day-mark filled/g)||[]).length,7);
+  assert.doesNotMatch(screen,/data-act="toggle"/);
+  assert.deepEqual(data,state);
+});
+
+test('O relatório e a cópia mostram os mesmos pendentes e ocorrências em aberto',()=>{
+  const data=structuredClone(state);
+  const item={...data.records[0],kind:'issue',routine:'',id:'aberta',title:'Limpar a entrada'};
+  data.records.push(item,{...item,id:'outra',title:'Nota futura',date:'2026-12-20'});
+  setStatus(data.records[0],1,clock.date);
+  for (const output of [content(data,{...homeUI,page:'relatorios'}),dayReport(data,clock.date,tasksFor(data,clock.date))]) {
+    assert.match(output,/Ocorrências em aberto/);
+    assert.match(output,/Limpar a entrada/);
+    assert.match(output,/Confirmar a abertura das caixas/);
+    assert.doesNotMatch(output,/Nota futura|extintores/);
+  }
 });
