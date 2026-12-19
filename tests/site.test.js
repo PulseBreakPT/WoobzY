@@ -12,8 +12,8 @@ startDay(state,clock.date);
 const root='https://pulsebreakpt.github.io/WoobzY/';
 const file=path=>new URL('../'+path,import.meta.url);
 
-test('As oito páginas produzem conteúdo com ícones locais nos dois temas',()=>{
-  assert.equal(Object.keys(nav).length,8);
+test('As nove páginas produzem conteúdo com ícones locais nos dois temas',()=>{
+  assert.equal(Object.keys(nav).length,9);
   for(const theme of ['dark','light']) for(const page of Object.keys(nav)) {
     const ui={clock,page,date:clock.date,zone:'',priority:'',sort:'priority',tab:'pending',list:'open',chart:'ring'};
     const data={...state,theme};

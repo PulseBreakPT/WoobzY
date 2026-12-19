@@ -1,3 +1,4 @@
+import {createRequests} from '../pedidos/painel.js';
 import sprite from './icons.js';
 import {
   STORE_KEY, ZONES, now, shift, validDate, createState, startDay,
@@ -12,6 +13,7 @@ let clock = now();
 let state, saved, blocked = false, conflict = false;
 let timer, undo, focusBefore, restore, dirty = false;
 const profile = $('meta[name=profile]').content;
+let requests;
 try {
   saved = localStorage.getItem(STORE_KEY);
   state = saved ? parseBackup(saved) : createState(profile);
@@ -43,7 +45,11 @@ function render() {
   document.documentElement.dataset.theme = state.theme;
   document.title = view(ui.page)[0] + ' · WoobzY Faro';
   $('meta[name=theme-color]').content = state.theme === 'dark' ? '#19222e' : '#ffffff';
+  if (ui.page==='pedidos') requests ??= createRequests($('#requests-template'));
+  else requests?.leave();
+  requests?.element.remove();
   app.innerHTML = shell(state,ui,content(state,ui));
+  if(ui.page==='pedidos') $('#requests-mount').append(requests.element);
 }
 function toast(text, before, action='Desfazer') {
   clearTimeout(timer);
@@ -299,7 +305,7 @@ document.addEventListener('click',e=>{
 modal.addEventListener('cancel',e=>{e.preventDefault();close();});
 document.addEventListener('keydown',e=>{
   if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k') {
-    e.preventDefault(); if (!modal.open) search();
+    e.preventDefault(); if (!modal.open && !$('#edit[open]')) search();
   }
 });
 document.addEventListener('input',e=>{
@@ -318,6 +324,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault();
   const el=e.target;
+  if (el.closest('.pedidos')) return;
   const fields=Object.fromEntries(new FormData(el));
   if (el.id==='filters') {
     Object.assign(ui,fields); dismiss(); render();

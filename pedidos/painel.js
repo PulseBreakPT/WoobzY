@@ -1,4 +1,9 @@
-const $ = s=>document.querySelector(s);
+export function createRequests(template) {
+const element=document.createElement('div');
+element.className='pedidos';
+element.append(template.content.cloneNode(true));
+const $ = s=>element.querySelector(s);
+let leavePending=false;
 const form=$('#request'), modal=$('#edit'), gate=$('#gate'), keyName='woobzy-faro.pedidos.cofre.v1';
 const values={status:['Novo','Em tratamento','A aguardar cliente','A aguardar fornecedor','Resolvido','Cancelado'],priority:['Normal','Alta','Urgente'],category:['Informação','Orçamento','Disponibilidade','Pós-venda','Outro']};
 const fields=['name','phone','email','subject','category','reference','owner','zone','status','priority','due','next','notes'];
@@ -32,13 +37,13 @@ function mode(){
   $('#pass').autocomplete=exists?'current-password':'new-password';
 }
 function resetTimer(){clearTimeout(timeout);if(key)timeout=setTimeout(lock,5*60*1000);}
-function lock(){
+function lock(silent=false){
   if(!key)return;
-  if(busy){resetTimer();return;}
+  if(busy){if(silent)leavePending=true;else resetTimer();return;}
   if(modal.open)modal.close();form.reset();$('#history').replaceChildren();$('#edit-error').textContent='';
-  $('#query').value='';$('#list').replaceChildren();$('#metrics').replaceChildren();$('#count').textContent='';
+  $('#ped-query').value='';$('#list').replaceChildren();$('#metrics').replaceChildren();$('#count').textContent='';
   key=null;salt=null;saved=null;rows=[];editId=null;metric='';clearTimeout(timeout);
-  $('#actions').hidden=$('#board').hidden=true;gate.hidden=false;mode();say('Cofre bloqueado.');$('#pass').focus();
+  $('#actions').hidden=$('#board').hidden=true;gate.hidden=false;mode();say(silent?'':'Cofre bloqueado.');if(!silent&&element.isConnected)$('#pass').focus();
 }
 $('#unlock').addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;busy=true;$('#enter').disabled=true;say('');
@@ -55,19 +60,19 @@ $('#unlock').addEventListener('submit',async e=>{
     }else await commit([]);
     gate.hidden=true;$('#actions').hidden=$('#board').hidden=false;render();resetTimer();$('#new').focus();
   }catch{key=null;salt=null;rows=[];say('Não foi possível abrir o cofre. Confirma a frase-passe e se o navegador permite guardar dados.');}
-  finally{busy=false;$('#enter').disabled=false;}
+  finally{busy=false;$('#enter').disabled=false;if(leavePending){leavePending=false;lock(true);}}
 });
 for(const evt of ['pointerdown','keydown','input'])document.addEventListener(evt,resetTimer,{passive:true});
 window.addEventListener('storage',e=>{if(e.key===keyName&&!busy){lock();mode();}});
-$('#lock').onclick=lock;
+$('#lock').onclick=()=>lock();
 for(const k of Object.keys(values))fill(form.elements.namedItem(k),values[k]);
 fill($('#status-filter'),values.status);fill($('#priority-filter'),values.priority);
 const get=(id)=>rows.find(r=>r.id===id);
 function render(){
-  const today=clock.format(new Date());const q=norm($('#query').value.trim());
+  const today=clock.format(new Date());const q=norm($('#ped-query').value.trim());
   const s=$('#status-filter').value,p=$('#priority-filter').value;
   const overdue=rows.filter(r=>late(r,today)).length,pending=rows.filter(r=>!closed(r)).length;
-  $('#metrics').innerHTML=[['','Total',rows.length],['open','Em aberto',pending],['late','Em atraso',overdue]].map(([k,v,n])=>'<button type="button" data-metric="'+k+'" aria-pressed="'+(k===metric)+'"><b>'+n+'</b>'+v+'</button>').join('');
+  $('#metrics').innerHTML=[['','Total',rows.length],['open','Em aberto',pending],['late','Em atraso',overdue]].map(([k,v,n])=>'<button type="button" class="card" data-metric="'+k+'" aria-pressed="'+(k===metric)+'"><b>'+n+'</b>'+v+'</button>').join('');
   const digits=t=>t.replace(/\D/g,'');
   const results=rows.filter(r=>(!s||r.status===s)&&(!p||r.priority===p)&&(metric!=='open'||!closed(r))&&(metric!=='late'||late(r,today))&&(!q||norm([r.name,r.phone,r.email,r.subject,r.reference,r.owner,r.zone].join(' ')).includes(q)||(/^\d[\d\s()+-]+$/.test(q)&&digits(r.phone).includes(digits(q))))).sort((a,b)=>Number(closed(a))-Number(closed(b))||Number(late(b,today))-Number(late(a,today))||values.priority.indexOf(b.priority)-values.priority.indexOf(a.priority)||(a.due||'9999').localeCompare(b.due||'9999')||b.updated.localeCompare(a.updated));
   $('#count').textContent=results.length+' de '+rows.length+' pedidos';
@@ -78,7 +83,7 @@ function render(){
       (/^\+?\d{6,15}$/.test(phone)?'<a href="tel:'+escape(phone)+'">Ligar</a>':'')+(r.email?'<a href="mailto:'+escape(encodeURIComponent(r.email))+'">Email</a>':'')+'</div><button type="button" class="btn secondary" data-edit="'+escape(r.id)+'">Abrir ficha</button></article>';
   }).join(''):'<p>'+(rows.length?'Nenhum pedido corresponde a estes filtros.':'Ainda não há pedidos. Cria o primeiro para começares.')+'</p>';
 }
-for(const s of ['#query','#status-filter','#priority-filter'])$(s).addEventListener('input',render);
+for(const s of ['#ped-query','#status-filter','#priority-filter'])$(s).addEventListener('input',render);
 $('#metrics').onclick=e=>{const b=e.target.closest('[data-metric]');if(!b)return;metric=metric===b.dataset.metric?'':b.dataset.metric;render();[...$('#metrics').children].find(x=>x.dataset.metric===b.dataset.metric)?.focus();};
 function show(row){
   form.reset();editId=row?.id??null;$('#edit-error').textContent='';
@@ -96,7 +101,7 @@ async function change(next,message){
   busy=true;$('#save').disabled=$('#delete').disabled=true;
   try{await commit(next);modal.close();render();say(message);$('#new').focus();}
   catch(e){$('#edit-error').textContent=e?.message||'O pedido não foi guardado. Tenta novamente.';}
-  finally{busy=false;$('#save').disabled=$('#delete').disabled=false;}
+  finally{busy=false;$('#save').disabled=$('#delete').disabled=false;if(leavePending){leavePending=false;lock(true);}}
 }
 form.onsubmit=async e=>{
   e.preventDefault();if(busy||!key)return;
@@ -111,3 +116,6 @@ form.onsubmit=async e=>{
 };
 $('#delete').onclick=()=>{if(!busy&&key&&editId&&confirm('Eliminar este pedido e o seu histórico do cofre local?'))void change(rows.filter(r=>r.id!==editId),'Pedido eliminado.');};
 mode();
+
+return {element,leave:()=>lock(true)};
+}
