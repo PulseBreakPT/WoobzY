@@ -1,6 +1,6 @@
 // A cache contém apenas os ficheiros públicos desta versão. Os registos não saem do navegador.
 const PREFIX = 'woobzy-faro-shell-';
-const VERSION = PREFIX+'1.3.0';
+const VERSION = PREFIX+'1.4.0';
 const ROOT = self.registration.scope;
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.webmanifest',

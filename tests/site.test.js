@@ -189,3 +189,67 @@ test('As ações rápidas levam ao cofre e o progresso da ronda reflete cada zon
   assert.match(round,/progress aria-label="Exterior" max="3" value="0"/);
   assert.match(round,/progress aria-label="Progresso da ronda" max="14" value="1"/);
 });
+
+test('O visto do destaque conclui apenas a próxima tarefa e desaparece no fim',()=>{
+  const data=structuredClone(state);
+  const id=data.records[0].id;
+  assert.ok(overview(data).includes('finish-next" data-act="toggle" data-value="" data-id="'+id+'"'));
+  data.records.forEach(r=>setStatus(r,1,clock.date));
+  assert.doesNotMatch(overview(data),/finish-next/);
+});
+
+test('O mês distingue registos e previsões sem criar dias, mesmo na viragem de ano',()=>{
+  const data=structuredClone(state);
+  const screen=content(data,{...homeUI,page:'agenda',calendar:'month'});
+  assert.equal((screen.match(/data-act="day"/g)||[]).length,35);
+  assert.match(screen,/day-mark filled forecast/);
+  assert.equal((screen.match(/aria-current="date"/g)||[]).length,1);
+  assert.match(screen,/data-value="2027-01-03"/);
+  assert.deepEqual(data,state);
+});
+
+test('O marcador de agora fica entre as horas do dia e não surge nas previsões',()=>{
+  const ui={...homeUI,clock,page:'agenda'};
+  const screen=content(state,ui);
+  assert.equal((screen.match(/id="now-line"/g)||[]).length,1);
+  assert.ok(screen.indexOf('>09:15<')<screen.indexOf('id="now-line"'));
+  assert.ok(screen.indexOf('id="now-line"')<screen.indexOf('>09:30<'));
+  const tomorrow=content(state,{...ui,date:'2026-12-20'});
+  assert.doesNotMatch(tomorrow,/id="now-line"|data-act="toggle"/);
+  assert.match(tomorrow,/Manhã/);
+  assert.match(tomorrow,/Tarde/);
+});
+
+test('As vistas por hora e zona conservam o filtro e incluem tarefas sem hora',()=>{
+  const data=structuredClone(state);
+  data.records[1].time='';
+  const screen=sort=>content(data,{...homeUI,page:'tarefas',zone:'Caixas',sort});
+  assert.match(screen('time'),/Sem hora/);
+  for (const sort of ['time','zone','priority']) {
+    assert.equal((screen(sort).match(/data-act="toggle"/g)||[]).length,3);
+    assert.doesNotMatch(screen(sort),/extintores/);
+    assert.match(screen(sort),/abertura das caixas/);
+  }
+});
+
+test('Na ronda individual saltar não conclui nem altera os registos',()=>{
+  const data=structuredClone(state);
+  const ui={...homeUI,page:'ronda',roundMode:'focus',roundZone:'Caixas'};
+  const task=index=>content(data,{...ui,roundIndex:index});
+  assert.match(task(0),/abertura das caixas/);
+  assert.doesNotMatch(task(1),/abertura das caixas/);
+  assert.match(task(1),/reforçar as caixas/);
+  assert.deepEqual(data,state);
+  data.records.filter(r=>r.zone==='Caixas').forEach(r=>setStatus(r,1,clock.date));
+  assert.match(task(1),/Zona concluída/);
+  assert.match(task(1),/data-act="next-zone"/);
+  data.records.forEach(r=>setStatus(r,1,clock.date));
+  assert.match(task(0),/Ronda concluída/);
+  assert.doesNotMatch(task(0),/data-act="toggle"|data-act="skip-step"/);
+});
+
+test('A pesquisa permite navegar sem acentos e os alertas só incluem registos',()=>{
+  assert.match(results(state,'relatorios',clock),/data-value="relatorios"/);
+  assert.match(results(state,'pedidos',clock),/data-value="pedidos"/);
+  assert.doesNotMatch(results(state,'',clock,state.records),/page-result/);
+});

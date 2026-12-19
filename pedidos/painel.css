@@ -34,8 +34,8 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 #board{container:board / inline-size;min-width:0}
 .ped-panel{padding:var(--inner)}
 .ped-metrics,.ped-filters,.ped-fields{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.ped-metrics{margin-bottom:var(--gap)}
-.ped-metrics [aria-pressed=true]{border-color:var(--mark);box-shadow:inset 0 0 0 1px var(--mark)}
+.ped-metrics{margin-bottom:var(--gap);grid-template-columns:repeat(4,minmax(0,1fr))}
+.ped-metrics [aria-pressed=true]{background:color-mix(in srgb,var(--paper) 48%,var(--tint));border-color:var(--mark);box-shadow:inset 0 0 0 1px var(--mark)}
 .ped-filters{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,.8fr);align-items:end}
 .pedidos .ped-filters label,.ped-fields label{margin:0}
 .ped-filters .search-field{margin:0}
@@ -48,7 +48,16 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 .ped-entry :is(.tags,.badge,.ped-next strong){display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .ped-entry .tags{margin-bottom:8px}
 .ped-entry p{margin-top:5px;font-size:.93rem;color:var(--muted)}
+.ped-details b{color:var(--second)}
+.ped-next{padding:10px 14px;background:var(--wash);border-radius:11px}
 .ped-next strong{font-size:.91rem}
+.ped-entry[data-period=late] .ped-next{background:var(--warm)}
+.ped-entry[data-period=late] .ped-next strong{color:var(--red-ink)}
+.ped-entry[data-period=today] .ped-next{background:#fff5da}
+.ped-entry[data-period=today] .ped-next strong{color:#874800}
+[data-theme=dark] .ped-entry[data-period=today] .ped-next{background:#42331f}
+[data-theme=dark] .ped-entry[data-period=today] .ped-next strong{color:#ffcf77}
+.ped-next p{color:var(--second)}
 .ped-contact{gap:4px}
 .ped-contact a{color:var(--second);border:1px solid var(--edge)}
 .ped-contact .btn{gap:4px;padding-inline:11px;margin-left:4px}
@@ -65,13 +74,15 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
   .ped-contact{grid-column:1/-1}
   .ped-contact .btn{margin-left:auto}
 }
-@container board (max-width:570px){
+@container board (max-width:810px){
   .ped-metrics{gap:9px}
   .ped-metrics button{padding:12px 4px;min-height:78px;grid-template-columns:auto auto;justify-content:center;gap:3px 6px;border-radius:14px}
   .ped-metrics .tile{grid-row:1;width:20px;height:24px;background:none}
   .ped-metrics .icon{width:19px}
   .ped-metrics strong{font-size:1.45rem}
   .ped-metrics .stat-label{grid-column:1/-1;text-align:center;font-size:.84rem}
+}
+@container board (max-width:570px){
   .ped-entry{grid-template-columns:minmax(0,1fr)}
   .ped-entry h3{font-size:1.1rem}
   .ped-filters{gap:8px}
@@ -84,9 +95,13 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 @container board (max-width:445px){
   #toggle-ped[aria-expanded=true]+#ped-options{grid-template-columns:minmax(0,1fr)}
 }
-@container board (max-width:310px){
-  .ped-metrics button{column-gap:3px}
-  .ped-metrics .stat-label{font-size:.79rem}
+@container board (max-width:395px){
+  .ped-metrics{gap:6px}
+  .ped-metrics button{padding-inline:1px;column-gap:3px}
+  .ped-metrics .stat-label{font-size:.775rem}
+}
+@container board (max-width:20rem){
+  .ped-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* Ficha de cliente */
@@ -98,6 +113,10 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 .ped-edit legend .icon{color:var(--red-ink)}
 .ped-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 .ped-fields .wide{grid-column:1/-1}
+.due-tools,.due-tools>div{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.due-tools label{flex:1 1 152px}
+.due-tools .btn{font-size:.87rem;min-height:46px;padding-inline:12px}
+#ped-discard{position:sticky;top:72px;z-index:1;margin:0 12px}
 .ped-fields label:has(input:required)>span::after{content:" *"}
 .ped-edit footer{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--edge);justify-content:flex-end;gap:8px;padding:12px 26px}
 .ped-edit .danger-link{margin-right:auto}

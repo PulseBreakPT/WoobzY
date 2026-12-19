@@ -1,6 +1,6 @@
 import {
-  ZONES, PRIORITIES, STATES, label, shift, totals, tasksFor, matches, nextTask,
-  alerts, open, isDone, isActive, isLate, reportSections
+  ZONES, PRIORITIES, STATES, label, calendarDays, totals, tasksFor, matches, nextTask,
+  alerts, open, isDone, isActive, isLate, reportSections, fold
 } from './model.js';
 
 export const nav = {
@@ -126,18 +126,24 @@ function metrics(tasks,clock) {
   const heading=next?'A seguir':pending?'Por concluir':stats.total?'Ronda concluída':'Sem tarefas';
   const subtitle=record?.title||'Ver resumo do dia';
   return `<div class="stats">
+    <div class="card counters">
     ${counters.map(([ic,title,value,color,key])=>
-      `<button class="card metric ${color}" data-act="summary" data-value="${key}">
-        <span class="tile">${icon(ic,23)}</span>
+      `<button class="metric ${color}" data-act="summary" data-value="${key}">
+        <span class="tile">${key==='done'?`<svg class="meter" viewBox="0 0 42 42" aria-hidden="true">
+          <circle cx="21" cy="21" r="18"/><circle cx="21" cy="21" r="18" pathLength="100" stroke-dasharray="${stats.percent} 100"/></svg>`+icon('Check',21):icon(ic,23)}</span>
         <strong>${value}</strong><span class="stat-label">${title}</span>
         ${key==='done'?`<span class="percentage">${stats.percent}%</span>`:''}
       </button>`).join('')}
-    <button class="card upcoming" title="${html(subtitle)}"
+    </div>
+    <div class="card next-card">
+    <button class="upcoming" title="${html(subtitle)}"
       ${record?`data-act="open" data-id="${html(record.id)}"`:'data-act="go" data-value="relatorios"'}>
       <span class="next-icon">${icon(record?'Clock3':'FileText',21)}</span>
       <span class="next-info"><strong>${heading}${next?`<time>${next.time}</time>`:''}</strong>
-      <span>${html(subtitle)}</span></span>${icon('ArrowUpRight',19)}
+      <span>${html(subtitle)}</span></span>${icon('ChevronRight',17)}
     </button>
+    ${record ? glyph('toggle','Concluir '+record.title,'Check','finish-next',record.id) : ''}
+    </div>
   </div>`;
 }
 
@@ -147,24 +153,24 @@ export function empty(ic,title,text,cta='') {
 function priority(r) {
   return `<span class="badge p${r.priority}"><i></i>${PRIORITIES[r.priority]}</span>`;
 }
-function metadata(r,clock,withDay=false) {
+function metadata(r,clock,withDay=false,timelineDate='') {
   const parts=[];
-  if (r.kind!=='note') parts.push(icon('MapPin',14)+html(r.zone));
-  const date = withDay||r.date!==clock.date ? dateShort(r.date) : '';
-  const time=[date,r.time].filter(Boolean).join(' · ');
+  if (r.kind!=='note') parts.push('<i class="pin z'+ZONES.indexOf(r.zone)+'">'+icon('MapPin',14)+'</i>'+html(r.zone));
+  const date = withDay||r.date!==(timelineDate||clock.date) ? dateShort(r.date) : '';
+  const time=[date,timelineDate?null:r.time].filter(Boolean).join(' · ');
   if (time) parts.push(icon('Clock3',14)+html(time));
   return `<span class="metadata">${parts.map((p,i)=>`<span class="${i>0&&isLate(r,clock.date,clock.time)?'late':''}">${p}</span>`).join('<i></i>')}</span>`;
 }
-function row(r,clock,projected=false,showDate=false) {
+function row(r,clock,projected=false,showDate=false,timelineDate='') {
   const done=isDone(r), task=r.kind==='task';
   const title=html(r.title);
   const mark=task&&!projected ?
     `<button class="checkbox" role="checkbox" aria-checked="${done}" aria-label="${done?'Reabrir':'Concluir'} ${title}" data-act="toggle" data-id="${r.id}"><span>${done?icon('Check',15):''}</span></button>` :
     `<span class="tile small ${task?'neutral':r.kind==='issue'?'red':'amber'}">${icon(types[r.kind][1],18)}</span>`;
   const tag=projected?'div':'button';
-  return `<div class="row${done?' finished':''}">${mark}
+  return `<div class="row${done?' finished':''}">${timelineDate?`<span class="time-slot${isLate(r,clock.date,clock.time)?' late':''}">${r.time?`<time datetime="${r.date}T${r.time}">${r.time}</time>`:icon('Clock3',16)}</span>`:''}${mark}
     <${tag} class="row-label" ${projected?'':`data-act="open" data-id="${r.id}"`}>
-      <strong>${title}</strong>${metadata(r,clock,showDate)}
+      <strong>${title}</strong>${metadata(r,clock,showDate,timelineDate)}
       ${task&&!done?priority(r):`<span class="badge ${done?'complete':'state'}">${STATES[r.kind][r.status]}</span>`}
       ${projected?'':icon('ChevronRight',17)}
     </${tag}>
@@ -172,6 +178,50 @@ function row(r,clock,projected=false,showDate=false) {
 }
 function tabs(list,selected,act) {
   return `<div class="tabs">${list.map(([key,title])=>button(act,title,'','tab'+active(selected===key),key,'',pressed(selected===key))).join('')}</div>`;
+}
+function segments(label,act,current,items) {
+  return `<div class="segments" role="group" aria-label="${label}">${items.map(([value,title,ic])=>
+    button(act,title,ic,'segment'+active(value===current),value,'',pressed(value===current))).join('')}</div>`;
+}
+function timeline(list,clock,date) {
+  const periods=[
+    ['Anteriores','RotateCcw',r=>r.date<date],
+    ['Manhã','Sun',r=>r.time && r.time<'12:00'],
+    ['Tarde','Sun',r=>r.time && r.time<'19:00'],
+    ['Noite','Moon',r=>r.time],
+    ['Sem hora','Clock3',()=>true]
+  ];
+  const groups=periods.map(()=>[]);
+  for(const record of list) groups[periods.findIndex(([,,test])=>test(record))].push(record);
+  const marker=`<div class="now-line" id="now-line" tabindex="-1"><time>${clock.time}</time>Agora</div>`;
+  const isToday=date===clock.date;
+  const current=periods.findIndex(([,,test])=>test(clock));
+  return `<div class="timeline">${groups.map((records,i)=>{
+    const showTime=isToday && i===current;
+    if(!records.length&&!showTime) return '';
+    const next=showTime ? records.findIndex(r=>r.time>=clock.time) : -1;
+    return `<div class="period">
+      <h3>${icon(periods[i][1],17)}${periods[i][0]}<span>${records.length}</span></h3>
+      ${records.map((r,j)=>(showTime&&j===next?marker:'')+row(r,clock,Boolean(r.routine&&date>clock.date),false,date)).join('')}
+      ${showTime&&next===-1?marker:''}
+    </div>`;
+  }).join('')}</div>`;
+}
+function taskRows(list,ui,home) {
+  const {clock,sort}=ui;
+  if (!list.length) return '';
+  if (!home&&sort==='time') return timeline(list,clock,clock.date);
+  if (!home&&sort==='zone') {
+    const groups=new Map();
+    for(const r of list){
+      if(!groups.has(r.zone)) groups.set(r.zone,[]);
+      groups.get(r.zone).push(r);
+    }
+    return [...groups].map(([zone,rows])=>`<div class="period">
+      <h3 class="z${ZONES.indexOf(zone)}"><i class="swatch"></i>${html(zone)}<span>${rows.length}</span></h3>
+      ${rows.map(r=>row(r,clock)).join('')}</div>`).join('');
+  }
+  return list.map(r=>row(r,clock)).join('');
 }
 function taskList(tasks,ui,home) {
   const {tab,zone,priority:level,sort,clock}=ui;
@@ -181,7 +231,7 @@ function taskList(tasks,ui,home) {
     (tab==='done'?isDone(r):open(r)&&(tab!=='high'||r.priority===0)));
   if (sort==='time') subset.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99'));
   if (sort==='zone') subset.sort((a,b)=>a.zone.localeCompare(b.zone,'pt'));
-  const filters=Boolean(zone||level!==''||sort!=='priority');
+  const filters=Boolean(zone||level!==''||(home&&sort!=='priority'));
   const filter=button('filter',filters?'Filtros ativos':'Filtrar','SlidersHorizontal','filter-btn'+active(filters),'','',`aria-label="${filters?'Filtros ativos':'Filtrar tarefas'}"`);
   const late=overdue.length||tab==='late'?
     button('overdue',`${overdue.length} em atraso`,tab==='late'?'X':'Clock3','late-btn'+active(tab==='late'),
@@ -194,8 +244,8 @@ function taskList(tasks,ui,home) {
   return `<section class="card task-panel">
     ${heading}
     ${tabs([['pending','Pendentes'],['high','Prioritárias'],['done','Concluídas'],['all','Todas']],tab,'tab')}
-    ${filters?`<div class="filters">${[zone,PRIORITIES[level],sort==='time'?'Por hora':sort==='zone'?'Por zona':''].filter(Boolean).map(html).join(' · ')}${button('reset','Limpar','X','text-btn')}</div>`:''}
-    <div class="rows">${list.map(r=>row(r,clock)).join('') || empty(tab==='done'?'CircleCheckBig':'ListChecks',filters?'Sem resultados':tab==='done'?'Ainda sem tarefas concluídas':tab==='high'?'Sem prioridades em aberto':tab==='late'?'Sem tarefas em atraso':'Tudo em dia',filters?'Altera os filtros para ver mais tarefas.':tab==='done'?'As tarefas que marcares aparecem aqui.':'Podes acrescentar uma tarefa a qualquer momento.',filters?button('reset','Limpar filtros','','secondary'):'')}</div>
+    ${filters?`<div class="filters">${[zone,PRIORITIES[level],!home?'':sort==='time'?'Por hora':sort==='zone'?'Por zona':''].filter(Boolean).map(html).join(' · ')}${button('reset','Limpar','X','text-btn')}</div>`:''}
+    <div class="rows">${taskRows(list,ui,home) || empty(tab==='done'?'CircleCheckBig':'ListChecks',filters?'Sem resultados':tab==='done'?'Ainda sem tarefas concluídas':tab==='high'?'Sem prioridades em aberto':tab==='late'?'Sem tarefas em atraso':'Tudo em dia',filters?'Altera os filtros para ver mais tarefas.':tab==='done'?'As tarefas que marcares aparecem aqui.':'Podes acrescentar uma tarefa a qualquer momento.',filters?button('reset','Limpar filtros','','secondary'):'')}</div>
     ${home&&tasks.length&&(!filters||subset.length)?`<div class="card-foot">${footer}</div>`:''}
   </section>`;
 }
@@ -251,10 +301,65 @@ function pageHeading(ui,buttonHtml='',note) {
   return `<div class="page-heading"><div class="page-title"><h1>${view(ui.page)[0]}</h1>
     <p>${note||`<time datetime="${ui.clock.date}"><span class="date-long">${label(ui.clock.date)}</span><span class="date-short">${compactDay(ui.clock.date)}</span></time>`}</p></div>${buttonHtml}</div>`;
 }
+function taskPage(ui,tasks) {
+  const stats=totals(tasks);
+  const sort=segments('Organizar tarefas','sort',ui.sort,[
+    ['priority','Prioridade','Flag'],['time','Hora','Clock3'],['zone','Zona','MapPin']
+  ]);
+  return `${pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'))}
+    <div class="task-workspace">
+      <div class="task-side">
+        <section class="card task-progress">
+          <div class="spread"><h2>Progresso de hoje</h2><strong>${stats.percent}%</strong></div>
+          <progress aria-label="Progresso de hoje" max="${stats.total||1}" value="${stats.done}"></progress>
+          <div class="spread"><span>${stats.done} de ${stats.total} concluídas</span>${button('go','Ver ronda','ChevronRight','forward','ronda')}</div>
+        </section>
+        <div class="card panel by-area">
+          <h2>Filtrar por zona</h2>
+          ${button('task-zone','Todas as zonas','Layers','round-filter'+active(!ui.zone),'','',pressed(!ui.zone))}
+          ${stats.zones.map(({zone,total,done},i)=>
+            `<button type="button" class="round-filter z${i}${active(ui.zone===zone)}" data-act="task-zone" data-value="${html(zone)}" ${pressed(ui.zone===zone)}>
+             <span class="swatch"></span>${html(zone)}<span class="push" aria-label="${done} de ${total} concluídas">${done}/${total}</span></button>`).join('')}
+        </div>
+      </div>
+      <div class="task-content">${sort}${taskList(tasks,ui,false)}</div>
+    </div>`;
+}
+function focusRound(ui,tasks,stats,remaining) {
+  const title=pageHeading(ui,button('round-mode','Ver lista','ListChecks','secondary','list'));
+  const pending=tasks.filter(open);
+  const index=ui.roundIndex<pending.length?ui.roundIndex:0;
+  const item=pending[index], next=pending[index+1]||pending[0];
+  const zone=ui.roundZone||'Todas as zonas';
+  const actions=remaining?button('next-zone','Próxima zona pendente','ScanLine','primary'):
+    button('go','Ver resumo','FileText','primary','relatorios');
+  const end=empty('CircleCheckBig',remaining?'Zona concluída':'Ronda concluída',
+    remaining?'Podes passar à próxima zona da loja.':'Todas as tarefas estão concluídas.',actions);
+  const step=item?`<section class="focus-step">
+      <div class="spread">${metadata(item,ui.clock)}${priority(item)}</div>
+      <h2 tabindex="-1">${html(item.title)}</h2>
+      ${item.body?`<p>${html(item.body)}</p>`:''}
+      ${button('open','Ver ficha','ArrowUpRight','text-btn forward','',item.id)}
+      <div class="step-actions">
+        ${pending.length>1?button('skip-step','Saltar','ChevronRight','secondary forward',String((index+1)%pending.length)):''}
+        ${button('toggle','Concluir','Check','primary','',item.id)}
+      </div>
+    </section>
+    ${pending.length>1?`<div class="step-next">${icon('Clock3',19)}<span><b>A seguir · ${html(next.zone)}</b>${html(next.title)}</span></div>`:''}`:end;
+  return `${title}<div class="card guided" tabindex="-1">
+    <div class="step-summary">
+      <svg viewBox="0 0 96 96" aria-hidden="true">
+        <circle cx="48" cy="48" r="43"/><circle cx="48" cy="48" r="43" pathLength="100" stroke-dasharray="${stats.percent} 100"/>
+      </svg><strong>${stats.percent}%</strong>
+      <div><h2>${html(zone)}</h2><p>${stats.done} de ${stats.total} tarefas concluídas</p></div>
+    </div>${step}
+  </div>`;
+}
 function round(ui,tasks) {
   const stat=totals(tasks), zone=ui.roundZone;
   const filtered=tasks.filter(r=>!zone||r.zone===zone);
   const stats=totals(filtered);
+  if(ui.roundMode==='focus')return focusRound(ui,filtered,stats,stat.left);
   const groups=`<div class="zone-list">${button('round-zone','Todas as zonas','Layers','round-filter'+active(!zone),'','',pressed(!zone))}
     ${stat.zones.map(({zone:z,done,total},i)=>`<button class="round-filter z${i}${active(z===zone)}" data-act="round-zone" data-value="${html(z)}" ${pressed(z===zone)}>
       <span class="swatch"></span><span>${z}</span><span class="push">${done}/${total}</span>
@@ -263,7 +368,10 @@ function round(ui,tasks) {
     <section class="card panel round-summary">
       <div class="spread"><h2>${stat.left?'Progresso da ronda':stat.total?'Ronda concluída':'Ronda sem tarefas'}</h2><strong>${stat.percent}%</strong></div>
       <progress aria-label="Progresso da ronda" max="${stat.total||1}" value="${stat.done}"></progress>
-      <p>${stat.done} de ${stat.total} tarefas concluídas em toda a loja.</p>
+      <div class="spread round-actions">
+        <p>${stat.done} de ${stat.total} tarefas concluídas</p>
+        ${stats.left?button('round-mode','Uma de cada vez','ScanLine','step-start','focus'):''}
+      </div>
     </section>
     <div class="columns reverse"><div class="card panel zones-panel">${groups}</div>
       <section class="card task-panel">${cardTitle(zone||'Todas as zonas',`<b class="muted">${stats.done}/${stats.total}</b>`)}
@@ -272,32 +380,58 @@ function round(ui,tasks) {
       </section>
     </div>`;
 }
+function calendar(state,ui) {
+  const {date,clock}=ui;
+  const month=ui.calendar==='month';
+  const days=calendarDays(date,month);
+  const counts=new Map();
+  for(const r of state.records) {
+    if(isActive(r)) counts.set(r.date,(counts.get(r.date)||0)+1);
+  }
+  const short=day=>label(day,{weekday:'short'}).slice(0,3);
+  const header=month?days.slice(0,7).map(day=>`<span class="day-name">${short(day)}</span>`).join(''):'';
+  const cells=days.map(day=>{
+    const forecast=day>clock.date&&!state.days.includes(day);
+    const scheduled=counts.get(day)||0;
+    const count=scheduled+(forecast?state.routines.length:0);
+    const outside=month&&day.slice(0,7)!==date.slice(0,7);
+    const today=day===clock.date;
+    return `<button type="button" class="weekday${active(day===date)}${today?' today':''}${outside?' outside':''}"
+        data-act="day" data-value="${day}" aria-label="${label(day)}, ${count} ${count===1?'registo':'registos'}"
+        ${pressed(day===date)} ${today?'aria-current="date"':''} ${day<'1900-01-01'||day>'9900-01-01'?'disabled':''}>
+      ${month?'':`<span>${short(day)}</span>`}<strong>${Number(day.slice(8))}</strong>
+      <span class="day-mark${count?' filled':''}${count&&!scheduled?' forecast':''}"></span></button>`;
+  }).join('');
+  const mode=segments('Vista da agenda','calendar',month?'month':'week',[['week','Semana'],['month','Mês']]);
+  const unit=month?'Mês':'Semana', action=month?'shift-month':'shift';
+  return `<section class="card calendar" aria-label="Calendário">
+    <div class="date-choose">
+      ${glyph(action,unit+' anterior','ChevronLeft','','',month?'-1':'-7')}
+      <label class="month-pick">
+        <span>${label(date,{month:'long',year:'numeric'})}${icon('ChevronDown',16)}</span>
+        <input type="date" id="agenda-date" aria-label="Escolher data" value="${date}" min="1900-01-01" max="9900-01-01">
+      </label>
+      ${glyph(action,unit+' seguinte','ChevronRight','','',month?'1':'7')}
+    </div>
+    <div class="week${month?' month':''}">${header}${cells}</div>
+    <div class="spread">${mode}${button('today','Hoje','CalendarDays','text-btn')}</div>
+  </section>`;
+}
 function agenda(state,ui) {
   const {date,clock}=ui;
-  const weekStart=shift(date,-((new Date(date+'T12:00Z').getUTCDay()+6)%7));
-  const items = state.records.filter(r=>isActive(r) && r.date===date && r.kind!=='task');
+  const items=state.records.filter(r=>isActive(r)&&r.date===date&&r.kind!=='task');
   const list=tasksFor(state,date,{forecast:date>clock.date}).concat(items).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
-  const counts=new Map();
-  for (const r of state.records) {
-    if (isActive(r)) counts.set(r.date,(counts.get(r.date)||0)+1);
-  }
-  const week=Array.from({length:7},(_,i)=>{
-    const day=shift(weekStart,i);
-    const forecast=day>clock.date&&!state.days.includes(day);
-    const count=(counts.get(day)||0)+(forecast?state.routines.length:0);
-    return `<button type="button" class="weekday${active(day===date)}${day===clock.date?' today':''}" data-act="day" data-value="${day}" aria-label="${label(day)}, ${count} ${count===1?'registo':'registos'}" ${pressed(day===date)}>
-      <span>${label(day,{weekday:'short'}).slice(0,3)}</span><strong>${Number(day.slice(8))}</strong><span class="day-mark${count?' filled':''}"></span></button>`;
-  }).join('');
-  return `${pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'),label(date,{month:'long',year:'numeric'}))}
-    <section class="card calendar"><div class="spread">
-      <div class="date-choose">${glyph('shift','Semana anterior','ChevronLeft','','','-7')}
-      <input type="date" id="agenda-date" aria-label="Escolher data" value="${date}" min="1900-01-01" max="9900-01-01">
-      ${glyph('shift','Semana seguinte','ChevronRight','','','7')}</div>
-      ${button('today','Hoje','','secondary')}</div>
-    <div class="week">${week}</div></section>
-    <section class="card task-panel">${cardTitle(label(date),`<b class="muted">${list.length}</b>`)}
-    ${date>clock.date?'<p class="hint">A rotina prevista pode ser ajustada nas tarefas de hoje.</p>':''}
-    <div class="rows">${list.map(r=>row(r,clock,Boolean(r.routine&&date>clock.date))).join('')||empty('CalendarDays','Sem registos','Não há nada marcado para este dia.')}</div></section>`;
+  const jump=list.length&&date===clock.date?button('now','Agora','Clock3','jump-now'):'';
+  const forecast=date>clock.date&&list.some(r=>r.routine);
+  return `${pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'),
+      `<time datetime="${date}"><span class="date-long">${label(date)}</span><span class="date-short">${compactDay(date)}</span></time>`)}
+    <div class="planner">${calendar(state,ui)}
+      <section class="card task-panel schedule">
+        ${cardTitle(`Plano do dia <span class="day-count">${list.length}</span>`,jump)}
+        ${forecast?'<p class="hint">A rotina prevista pode ser ajustada nas tarefas de hoje.</p>':''}
+        <div class="rows">${list.length?timeline(list,clock,date):empty('CalendarDays','Dia livre','Não há nada marcado para este dia.')}</div>
+      </section>
+    </div>`;
 }
 function collection(state,ui,kind) {
   const data = {
@@ -358,7 +492,7 @@ function settings(state,ui) {
 export function content(state,ui) {
   const tasks=todayTasks(state,ui);
   switch (ui.page) {
-    case 'tarefas': return pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'))+taskList(tasks,ui,false);
+    case 'tarefas': return taskPage(ui,tasks);
     case 'ronda': return round(ui,tasks);
     case 'agenda': return agenda(state,ui);
     case 'notas': return collection(state,ui,'note');
@@ -422,7 +556,12 @@ export function detail(r,clock) {
 export function results(state,q,clock,custom) {
   const all=custom?.filter(isActive) || state.records.filter(r=>(!r.routine || r.date===clock.date) && matches(r,q))
     .reverse().sort((a,b)=>Number(isDone(a))-Number(isDone(b)) || Number(b.date===clock.date)-Number(a.date===clock.date)||b.date.localeCompare(a.date));
-  if (!all.length) return empty('SearchX','Sem resultados','Experimenta outro título ou outra zona.');
-  return `<div class="result-list">${all.map(r=>`<button class="result" data-act="open" data-id="${r.id}">
-    ${icon(types[r.kind][1])}<span><strong>${html(r.title)}</strong><small>${[types[r.kind][0],dateShort(r.date),r.time,r.kind==='note'?'':STATES[r.kind][r.status]].filter(Boolean).join(' · ')}</small></span></button>`).join('')}</div>`;
+  const term=fold(q);
+  const pages=custom?[]:Object.entries(nav).filter(([page,[title]])=>term?
+    fold(page+' '+title).includes(term):['ronda','pedidos','relatorios'].includes(page));
+  if(!all.length&&!pages.length) return empty('SearchX','Sem resultados','Experimenta outra página, título ou zona.');
+  const links=pages.length?`<div class="page-results" role="group" aria-label="Páginas">${pages.map(([page,[title,ic]])=>
+    button('go',title,ic,'page-result',page)).join('')}</div>`:'';
+  return `${links}<div class="result-list">${all.map(r=>`<button class="result" data-act="open" data-id="${r.id}">
+    <span class="tile small ${r.kind==='issue'?'red':r.kind==='task'?'blue':'amber'}">${icon(types[r.kind][1],18)}</span><span><strong>${html(r.title)}</strong><small>${[types[r.kind][0],dateShort(r.date),r.time,r.kind==='note'?'':STATES[r.kind][r.status]].filter(Boolean).join(' · ')}</small></span>${icon('ChevronRight',16)}</button>`).join('')}</div>`;
 }
