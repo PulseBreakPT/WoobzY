@@ -183,6 +183,7 @@ export function syncSiteSelects(root=document) {
 }
 export function installSiteSelects() {
   syncSiteSelects();
+  document.addEventListener('woobzy:close-site-select',()=>close());
   // A aplicação recria as vistas e os diálogos; beneficia também os menus adicionados no futuro.
   const watcher=new MutationObserver(records=>{
     if(current&&(!current.trigger.isConnected || current.trigger.closest('dialog:not([open])'))) close();

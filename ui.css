@@ -57,3 +57,32 @@ label>.ui-select{margin-top:5px}
 #ped-delete-panel p{margin:4px 0 10px}
 #ped-delete-panel .actions{margin-top:0}
 .ui-select-option{width:100%;text-align:left;color:inherit}
+
+/* Seletores de calendário e hora internos, incluindo dentro das fichas. */
+input.site-picker-model,.month-pick:has(.site-picker) > span:first-child{display:none!important}
+.site-picker{position:relative;display:block;width:100%;min-width:0}
+label>.site-picker{margin-top:5px}
+.month-pick .site-picker{margin:0}
+.picker-trigger>span{flex:1}
+.picker-panel{padding:10px;overflow:auto;scrollbar-width:thin}
+.picker-head,.picker-time-head,.picker-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.picker-head strong,.picker-time-head strong{font-size:.92rem;font-weight:700}
+.picker-time-head>span{font-size:.79rem;color:var(--ui-muted-foreground)}
+.picker-head button{min-width:42px;min-height:42px}
+.picker-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;margin:6px 0}
+.picker-calendar>span{text-align:center;font-size:.73rem;color:var(--ui-muted-foreground)}
+.picker-calendar button{font-size:.86rem;min-height:38px;min-width:0;padding:0;border-radius:8px;color:var(--ui-foreground)}
+.picker-calendar button.outside{color:var(--ui-muted-foreground)}
+.picker-calendar button[aria-current=date]{font-weight:700;border:1px solid var(--ui-border)}
+.picker-calendar button[aria-pressed=true]{background:var(--warm);color:var(--ui-primary);font-weight:700}
+.picker-calendar button:disabled{opacity:.42}
+.picker-calendar button:focus-visible{outline:2px solid var(--ui-ring);outline-offset:-2px}
+.picker-panel label{display:block;font-size:.83rem;margin:10px 0 0}
+.picker-panel input{margin-top:3px;min-height:44px}
+.picker-error:not(:empty){font-size:.84rem;color:var(--ui-primary);margin:7px 0}
+.picker-error:empty{display:none}
+.picker-actions{justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+.picker-actions .btn,.picker-time-options .btn{min-height:44px}
+.picker-time-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px}
+.picker-time-options .btn{padding-inline:3px;justify-content:center}
+@media (hover:hover){.picker-calendar button:not(:disabled):hover{background:var(--ui-accent)}}

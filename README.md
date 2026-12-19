@@ -86,3 +86,5 @@ No telemóvel, toca no ícone ao lado da pesquisa para filtrar por estado e prio
 ### Componentes de interface
 
 A camada `ui.css` adapta os padrões de [Theming](https://ui.shadcn.com/docs/theming) e [Select](https://ui.shadcn.com/docs/components/select) do shadcn/ui ao site estático, sem React nem dependências externas. Aplica-se a toda a navegação e aos componentes partilhados, mantendo a paleta e o tema WoobzY. As listas de opções são renderizadas no site com navegação por teclado e toque; os formulários conservam os seus valores e regras.
+
+A data e a hora também usam seletores do próprio site: calendário navegável, introdução direta, atalhos de hora e validação no formulário. Os valores mantêm o fuso de Faro e o formato usado pelos registos existentes.

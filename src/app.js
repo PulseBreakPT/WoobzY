@@ -1,3 +1,4 @@
+import {installSiteDateTime} from './ui-date-time.js';
 import {installSiteSelects} from './ui-select.js';
 import {PLAN_ZOOM, selection, selectLocation} from './faro-plan.js';
 import {FARO_ZOOM, faroDepartment} from './faro-map.js';
@@ -12,6 +13,7 @@ import {shell, content, planDirectory, nav, view, types, dialog, detail, recordF
 const $ = selector => document.querySelector(selector);
 const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
 installSiteSelects();
+installSiteDateTime();
 $('#icons').innerHTML = sprite;
 let clock = now();
 let state, saved, blocked = false, conflict = false;
@@ -574,7 +576,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if (el.id==='agenda-date' && el.validity.valid && validDate(el.value)) {ui.date=el.value;render();$('.weekday.active').focus({preventScroll:true});}
+  if (el.id==='agenda-date' && el.validity.valid && validDate(el.value)) {ui.date=el.value;render();$('.weekday.active')?.focus({preventScroll:true});}
   if (el.name==='date' && $('#repeat')) {
     $('#repeat').disabled=el.value!==clock.date;
     if ($('#repeat').disabled) $('#repeat').checked=false;
