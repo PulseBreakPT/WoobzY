@@ -10,7 +10,7 @@ O WoobzY é um painel pessoal para quem organiza o dia na loja de Faro. Mostra o
 
 Escolhe o teu nome em [Definições](https://pulsebreakpt.github.io/WoobzY/#definicoes) e revê as **14 verificações sugeridas**. Toca numa tarefa para alterar a hora, a zona, a prioridade ou a repetição. Estes horários são exemplos editáveis. Não representam procedimentos oficiais.
 
-No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente.
+No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente. O botão **Em atraso** mostra apenas as tarefas pendentes cujo prazo já passou, mantendo os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
 
 Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Podes desfazer uma conclusão ou reabrir a tarefa mais tarde. O gráfico mostra a distribuição das tarefas pelas zonas. Toca numa fatia, numa barra ou no nome da zona para abrir a lista filtrada.
 
@@ -22,16 +22,17 @@ Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Podes de
 | Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
 | Ocorrências | Registar situações e acompanhar a resolução. |
+| Pedidos de cliente | Consultar prazos e registar o seguimento num cofre local separado. |
 | Relatórios | Rever pendentes e ocorrências, copiar o resumo ou descarregar um ficheiro de texto. |
 | Definições | Alterar o perfil, escolher o tema e gerir cópias de segurança. |
 
-Em **Ações rápidas**, escolhe **Ver resumo** para abrir a passagem de turno.
+Em **Ações rápidas**, podes criar uma nota, registar uma ocorrência, abrir os pedidos de cliente ou consultar a passagem de turno em **Ver resumo**.
 
 O dia muda à meia-noite de Faro. O painel cria a rotina quando é aberto num novo dia. As tarefas pontuais em atraso mantêm-se na lista até serem concluídas. O histórico das rondas anteriores fica na agenda.
 
 ## No telemóvel
 
-Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** permite criar registos a partir de qualquer página. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para pesquisar.
+Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para pesquisar.
 
 ## Dados pessoais
 
@@ -65,4 +66,6 @@ Projeto pessoal independente, sem ligação aos sistemas internos da loja. As ma
 
 ## Pedidos de cliente
 
-A área [Pedidos de cliente](https://pulsebreakpt.github.io/WoobzY/pedidos/) é separada das encomendas. Permite gerir pedidos individuais, estados, prazos, responsáveis, contactos e histórico. Os registos são cifrados e guardados apenas no navegador; não entram no Git, nem no backup geral do painel. Não existe sincronização, conta de equipa ou recuperação da frase-passe. Usa dados fictícios ou autorizados pela loja.
+A área [Pedidos de cliente](https://pulsebreakpt.github.io/WoobzY/#pedidos) é separada das encomendas. Permite gerir pedidos individuais, estados, prazos, responsáveis, contactos e histórico. Os registos são cifrados e guardados apenas no navegador; não entram no Git, nem no backup geral do painel. Não existe sincronização, conta de equipa ou recuperação da frase-passe. Usa dados fictícios ou autorizados pela loja.
+
+No telemóvel, toca no ícone ao lado da pesquisa para filtrar por estado e prioridade. **Limpar filtros** repõe a lista. A ficha separa cliente, pedido e seguimento. Indica o prazo e a próxima ação para pedidos em aberto. Guarda antes de sair da página ou de deixar o cofre inativo durante cinco minutos.
