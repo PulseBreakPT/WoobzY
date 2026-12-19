@@ -1,17 +1,17 @@
 import {
   ZONES, PRIORITIES, STATES, label, shift, totals, tasksFor, matches, nextTask,
-  alerts, open, isDone, isLate, dayReport
+  alerts, open, isDone, isActive, isLate, dayReport
 } from './model.js';
 
 export const nav = {
   inicio:['Visão geral','LayoutGrid'], tarefas:['Tarefas','ListChecks'],
   agenda:['Agenda','CalendarDays'], notas:['Notas','NotebookPen'],
-  ronda:['Ronda de loja','ScanLine'], encomendas:['Encomendas','Package'],
+  ronda:['Ronda de loja','ScanLine'],
   ocorrencias:['Ocorrências','TriangleAlert'], relatorios:['Relatórios','ChartNoAxesColumn'],
   definicoes:['Definições','Settings']
 };
-const types = {
-  task:['Tarefa','ListChecks'], order:['Encomenda','Package'],
+export const types = {
+  task:['Tarefa','ListChecks'],
   issue:['Ocorrência','TriangleAlert'], note:['Nota','NotebookPen']
 };
 export const view = p=>nav[p] || nav.inicio;
@@ -39,7 +39,7 @@ function sideMenu(state,ui) {
       <div class="group"><div class="section-label">Espaço pessoal</div>
       ${['inicio','tarefas','agenda','notas'].map(link).join('')}</div>
       <div class="group"><div class="section-label">Operação de loja</div>
-      ${['ronda','encomendas','ocorrencias','relatorios'].map(link).join('')}</div>
+      ${['ronda','ocorrencias','relatorios'].map(link).join('')}</div>
       <div class="group utility">
         ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','','aria-label="Alternar tema"')}
         ${link('definicoes')}
@@ -197,8 +197,11 @@ function zoneChart(tasks,ui) {
   </section>`;
 }
 function shortcuts() {
-  const data = [['note','Nova nota','NotebookPen','blue'],['order','Encomenda','PackagePlus','amber'],['issue','Ocorrência','TriangleAlert','red']];
-  return `<section class="card shortcuts">${cardTitle('Ações rápidas')}<div class="quick">${data.map(([key,title,ic,color])=>button('new',title,ic,'quick-btn '+color,key)).join('')}</div></section>`;
+  return `<section class="card shortcuts">${cardTitle('Ações rápidas')}<div class="quick">
+    ${button('new','Nova nota','NotebookPen','quick-btn blue','note')}
+    ${button('go','Ver resumo','FileText','quick-btn amber','relatorios')}
+    ${button('new','Ocorrência','TriangleAlert','quick-btn red','issue')}
+  </div></section>`;
 }
 function home(state,ui,tasks) {
   return `${hero(state,ui,tasks)}${metrics(tasks,ui.clock)}
@@ -232,7 +235,7 @@ function round(ui,tasks) {
 function agenda(state,ui) {
   const {date,clock}=ui;
   const weekStart=shift(date,-((new Date(date+'T12:00Z').getUTCDay()+6)%7));
-  const items = state.records.filter(r=>r.date===date && r.kind!=='task');
+  const items = state.records.filter(r=>isActive(r) && r.date===date && r.kind!=='task');
   const list=tasksFor(state,date,{forecast:date>clock.date}).concat(items).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
   const week=Array.from({length:7},(_,i)=>{
     const day=shift(weekStart,i);
@@ -252,7 +255,6 @@ function agenda(state,ui) {
 }
 function collection(state,ui,kind) {
   const data = {
-    order:['Nova encomenda','Por levantar','Levantadas','Sem encomendas','Regista uma referência e a data de levantamento.'],
     issue:['Nova ocorrência','Em aberto','Resolvidas','Sem ocorrências','Regista uma situação que precise de acompanhamento.'],
     note:['Nova nota','','','Sem notas','Guarda ideias e assuntos para a passagem de turno.']
   };
@@ -310,7 +312,6 @@ export function content(state,ui) {
     case 'ronda': return round(ui,tasks);
     case 'agenda': return agenda(state,ui);
     case 'notas': return collection(state,ui,'note');
-    case 'encomendas': return collection(state,ui,'order');
     case 'ocorrencias': return collection(state,ui,'issue');
     case 'relatorios': return reports(state,ui,tasks);
     case 'definicoes': return settings(state,ui);
@@ -337,20 +338,20 @@ export function filterForm(ui) {
 }
 export function recordForm({kind,date,item,zone,today}) {
   const task=kind==='task', note=kind==='note';
-  const examples={task:'O que precisa de ser feito?',order:'Referência da encomenda',issue:'O que aconteceu?',note:'Título da nota'};
+  const examples={task:'O que precisa de ser feito?',issue:'O que aconteceu?',note:'Título da nota'};
   const day=item?.date||date;
   return `<form id="editor" data-kind="${kind}" data-id="${item?.id||''}">
-    <label>${kind==='order'?'Referência':'Título'}<input type="text" name="title" autocomplete="off" required maxlength="120" placeholder="${examples[kind]}" value="${html(item?.title)}" autofocus></label>
+    <label>Título<input type="text" name="title" autocomplete="off" required maxlength="120" placeholder="${examples[kind]}" value="${html(item?.title)}" autofocus></label>
     ${note?'':`<div class="grid-form">
       ${select('zone','Zona',zoneOptions,item?.zone||zone||ZONES[0])}
       ${select('priority','Prioridade',levels,item?.priority??1)}
-      <label>${kind==='order'?'Levantamento previsto':'Data'}<input type="date" name="date" min="1900-01-01" max="9900-01-01" value="${day}" required ${item?.routine?'readonly':''}></label>
+      <label>Data<input type="date" name="date" min="1900-01-01" max="9900-01-01" value="${day}" required ${item?.routine?'readonly':''}></label>
       <label>Hora<input type="time" name="time" value="${item?.time||''}"></label>
     </div>`}
     ${task&&(!item?.routine||day===today)?`<label class="repeat"><input id="repeat" name="repeat" type="checkbox" ${item?.routine?'checked':''} ${day!==today?'disabled':''}>Repetir todos os dias a partir de hoje</label>`:''}
     ${!note&&!task?select('status','Estado',STATES[kind].map((s,i)=>[i,s]),item?.status??0):''}
     <label>${note?'Nota':'Observações'}<textarea rows="${note?7:3}" name="body" maxlength="3000" placeholder="Acrescenta detalhes, se necessário.">${html(item?.body)}</textarea></label>
-    ${kind==='order'||note?'<p class="hint">Usa referências internas e evita dados pessoais.</p>':''}
+    ${note?'<p class="hint">Usa referências internas e evita dados pessoais.</p>':''}
     <div class="actions">${button('close','Cancelar')}<button class="btn primary" type="submit">${icon('Check')}Guardar</button></div>
   </form>`;
 }
@@ -368,7 +369,7 @@ export function detail(r,clock) {
       </div></div>`;
 }
 export function results(state,q,clock,custom) {
-  const all=custom || state.records.filter(r=>(!r.routine || r.date===clock.date) && matches(r,q))
+  const all=custom?.filter(isActive) || state.records.filter(r=>(!r.routine || r.date===clock.date) && matches(r,q))
     .reverse().sort((a,b)=>Number(isDone(a))-Number(isDone(b)) || Number(b.date===clock.date)-Number(a.date===clock.date)||b.date.localeCompare(a.date));
   if (!all.length) return empty('SearchX','Sem resultados','Experimenta outro título ou outra zona.');
   return `<div class="result-list">${all.map(r=>`<button class="result" data-act="open" data-id="${r.id}">

@@ -1,6 +1,6 @@
 // A cache contém apenas os ficheiros públicos desta versão. Os registos não saem do navegador.
 const PREFIX = 'woobzy-faro-shell-';
-const VERSION = PREFIX+'1.0.0';
+const VERSION = PREFIX+'1.1.0';
 const ROOT = self.registration.scope;
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.webmanifest',
@@ -12,7 +12,8 @@ const ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(VERSION).then(cache =>
-    cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})))));
+    cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'}))))
+    .then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

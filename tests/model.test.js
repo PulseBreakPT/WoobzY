@@ -108,17 +108,31 @@ test('A pesquisa aceita texto sem acentos e filtra observações',()=>{
   assert.ok(!matches(item('teste'),'inexistente'));
 });
 
-test('Os alertas incluem situações abertas e encomendas prontas, sem duplicação',()=>{
-  const order=item('o','order'), issue=item('i','issue'), note=item('n','note');
-  const data=[order,issue,note];
+test('Os alertas mostram as ocorrências abertas e as tarefas em atraso',()=>{
+  const task=item('t'), issue=item('i','issue'), note=item('n','note');
+  const data=[task,issue,note];
   assert.deepEqual(alerts(data,date,'08:00'),[issue]);
-  setStatus(order,1,date);
   assert.equal(alerts(data,date,'10:00').length,2);
-  setStatus(order,2,date);
+  setStatus(task,1,date);
   setStatus(issue,2,date);
   assert.equal(alerts(data,date,'11:00').length,0);
-  assert.ok(isDone(order));
+  assert.ok(isDone(task));
   assert.ok(!isDone(note));
+});
+
+test('Registos antigos sobrevivem à importação sem surgirem nos alertas, pesquisa ou resumo',()=>{
+  const state=setup();
+  const old=[0,1,2].map(n=>{
+    const r={...item('old'+n,'order'),priority:0,title:'Referência antiga '+n};
+    setStatus(r,n,date);
+    return r;
+  });
+  state.records.push(...old);
+  const loaded=parseBackup(JSON.stringify(state));
+  assert.deepEqual(loaded.records.slice(-old.length),old);
+  assert.deepEqual(alerts(loaded.records,date,'23:30'),alerts(setup().records,date,'23:30'));
+  assert.ok(old.every(r=>!matches(r,'antiga')));
+  assert.doesNotMatch(dayReport(loaded,date,tasksFor(loaded,date)),/antiga/i);
 });
 
 test('Uma cópia válida conserva a rotina, as notas e os estados',()=>{

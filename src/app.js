@@ -1,9 +1,9 @@
 import sprite from './icons.js';
 import {
   STORE_KEY, ZONES, now, shift, validDate, createState, startDay,
-  tasksFor, totals, isDone, alerts, putRecord, setStatus, dayReport, parseBackup
+  tasksFor, totals, isDone, isActive, alerts, putRecord, setStatus, dayReport, parseBackup
 } from './model.js';
-import {shell, content, nav, view, dialog, detail, recordForm, results, filterForm, button, icon, html, empty} from './views.js';
+import {shell, content, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, empty} from './views.js';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
@@ -97,6 +97,7 @@ function resetFilter(tab='pending',zone='') {
 function route({keep=false}={}) {
   const page = location.hash.slice(1);
   ui.page = Object.hasOwn(nav,page) ? page : 'inicio';
+  if (page && page!==ui.page) history.replaceState(null,'','#inicio');
   if (!keep) {
     resetFilter();
     ui.date=clock.date;
@@ -146,17 +147,18 @@ function tick() {
 setInterval(tick,15000);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) tick(); });
 function form(kind, item, zone) {
-  const title = {task:'tarefa',order:'encomenda',issue:'ocorrência',note:'nota'}[kind];
+  if (!Object.hasOwn(types,kind)) return;
+  const title = types[kind][0].toLowerCase();
   const date = ui.page==='agenda' ? ui.date : clock.date;
   pop((item?'Editar ':'Nova ')+title,recordForm({kind,date,item,zone,today:clock.date}), 'editor');
 }
-function findRecord(id) { return state.records.find(r=>r.id===id); }
+function findRecord(id) { return state.records.find(r=>isActive(r) && r.id===id); }
 function showRecord(item) {
   if (!item) return;
-  pop({task:'Tarefa',order:'Encomenda',issue:'Ocorrência',note:'Nota'}[item.kind],detail(item,clock));
+  pop(types[item.kind][0],detail(item,clock));
 }
 function search() {
-  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar registos" placeholder="Tarefas, notas, encomendas…" autocomplete="off" autofocus></div>
+  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar registos" placeholder="Tarefas, notas e ocorrências…" autocomplete="off" autofocus></div>
     <div id="results" class="results">${results(state,'',clock)}</div>`, 'search-dialog');
 }
 function saveFile(filename,data,type) {
@@ -222,11 +224,11 @@ function handle(btn) {
     case 'alert': {
       const list=alerts(state.records,clock.date,clock.time).filter(r=>!r.routine||r.date===clock.date);
       return pop('Atenção hoje',list.length?
-        '<p class="paragraph">Prioridades, atrasos, ocorrências e encomendas prontas.</p>'+results(state,'',clock,list):
+        '<p class="paragraph">Prioridades, atrasos e ocorrências em aberto.</p>'+results(state,'',clock,list):
         empty('Bell','Sem alertas','Está tudo em dia.'));
     }
     case 'quick': return pop('Criar registo',
-      '<div class="quick menu-quick">'+[['task','Tarefa','ListChecks'],['order','Encomenda','Package'],['issue','Ocorrência','TriangleAlert'],['note','Nota','NotebookPen']].map(([key,title,ic])=>button('new',title,ic,'quick-btn',key)).join('')+'</div>');
+      '<div class="quick menu-quick">'+Object.entries(types).map(([key,[title,ic]])=>button('new',title,ic,'quick-btn',key)).join('')+'</div>');
     case 'tab': ui.tab=value; break;
     case 'scope': ui.list=value; break;
     case 'reset': resetFilter(); break;
@@ -327,7 +329,7 @@ document.addEventListener('submit',e=>{
   if (ui.page==='agenda' && item.date!==ui.date) ui.date=item.date;
   if (ui.page==='ronda' && ui.roundZone && kind==='task') ui.roundZone=item.zone;
   if (!previous && kind!=='task') ui.list='open';
-  const confirmation = {task:'Tarefa guardada.',issue:'Ocorrência guardada.',order:'Encomenda guardada.',note:'Nota guardada.'};
+  const confirmation = {task:'Tarefa guardada.',issue:'Ocorrência guardada.',note:'Nota guardada.'};
   update(confirmation[kind],()=>{
     if (oldRoutine) Object.assign(previous,item);
     else putRecord(state,item,fields.repeat==='on'&&item.date===clock.date);

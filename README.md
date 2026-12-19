@@ -19,10 +19,11 @@ Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. A lista 
 | Agenda | Rever dias anteriores e programar os próximos. |
 | Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
-| Encomendas | Acompanhar referências até ao levantamento. |
 | Ocorrências | Registar situações e acompanhar a resolução. |
 | Relatórios | Copiar o resumo ou descarregar um ficheiro de texto. |
 | Definições | Alterar o perfil, escolher o tema e gerir cópias de segurança. |
+
+Em **Ações rápidas**, escolhe **Ver resumo** para abrir a passagem de turno.
 
 O dia muda à meia-noite de Faro. O painel cria a rotina quando é aberto num novo dia. As tarefas pontuais em atraso mantêm-se na lista até serem concluídas. O histórico das rondas anteriores fica na agenda.
 
@@ -32,7 +33,7 @@ Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no
 
 ## Dados pessoais
 
-O site e o código são públicos. A aplicação guarda os registos no `localStorage` do navegador. Não envia tarefas, notas ou encomendas para o GitHub. Não há autenticação, encriptação dos registos nem sincronização entre dispositivos. Quem usar o mesmo perfil do navegador pode consultar os dados. Outros sites na mesma origem também podem aceder ao armazenamento local.
+O site e o código são públicos. A aplicação guarda os registos no `localStorage` do navegador. Não envia tarefas, notas ou ocorrências para o GitHub. Não há autenticação, encriptação dos registos nem sincronização entre dispositivos. Quem usar o mesmo perfil do navegador pode consultar os dados. Outros sites na mesma origem também podem aceder ao armazenamento local.
 
 Usa referências internas e evita informações pessoais de clientes ou dados confidenciais. Em **Definições**, exporta uma cópia JSON antes de mudares de dispositivo ou limpares o navegador. A importação valida a cópia e pede confirmação antes de substituir os registos. Guarda o ficheiro num local seguro.
 

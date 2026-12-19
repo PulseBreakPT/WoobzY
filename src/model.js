@@ -3,6 +3,7 @@ export const ZONES = ['Corredor central', 'Exterior', 'Caixas', 'Topos', 'Armaz�
 export const PRIORITIES = ['Alta', 'Média', 'Baixa'];
 export const STATES = {
   task: ['Pendente', 'Concluída'],
+  // As cópias da versão 1.0 podem conter estes registos. Mantêm-se apenas para exportação.
   order: ['A aguardar', 'Pronta', 'Levantada'],
   issue: ['Aberta', 'Em resolução', 'Resolvida'],
   note: ['Nota']
@@ -18,7 +19,7 @@ const ROUTINE = [
   ['Desimpedir o corredor central', 0, '10:00', 1],
   ['Conferir as transferências de mercadoria', 4, '10:30', 1],
   ['Completar as exposições dos topos', 3, '11:00', 1],
-  ['Verificar as encomendas levantadas', 2, '12:00', 1],
+  ['Verificar se é preciso reforçar as caixas', 2, '12:00', 1],
   ['Arrumar a mercadoria em excesso', 4, '14:30', 2],
   ['Rever a sinalização das campanhas', 0, '15:00', 2],
   ['Repor os consumíveis das caixas', 2, '16:00', 2],
@@ -55,7 +56,8 @@ export function createState(name = '') {
       ({id:'r'+i, title, zone:ZONES[zone], time, priority, body:''}))};
 }
 export const isDone = item => item.kind !== 'note' && item.status === STATES[item.kind].length-1;
-export const open = item => item.kind !== 'note' && !isDone(item);
+export const isActive = item => item.kind !== 'order';
+export const open = item => isActive(item) && item.kind !== 'note' && !isDone(item);
 export const isLate = (item, date, time) => open(item) && (item.date < date ||
   (item.date === date && item.time && item.time < time));
 export const fold = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -116,11 +118,11 @@ export function nextTask(tasks,date,time) {
 }
 export function alerts(records,date,time) {
   return records.filter(r=>open(r) && r.date<=date &&
-    (r.priority===0 || isLate(r,date,time) || r.kind==='issue' || (r.kind==='order'&&r.status===1)))
+    (r.priority===0 || isLate(r,date,time) || r.kind==='issue'))
     .sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.time.localeCompare(b.time));
 }
 export function matches(r,q) {
-  return fold([r.title,r.body,r.zone,r.date,r.time,STATES[r.kind][r.status]].join(' ')).includes(fold(q));
+  return isActive(r) && fold([r.title,r.body,r.zone,r.date,r.time,STATES[r.kind][r.status]].join(' ')).includes(fold(q));
 }
 export function dayReport(state,date,tasks) {
   const stats = totals(tasks);
@@ -128,8 +130,7 @@ export function dayReport(state,date,tasks) {
   for (const z of stats.zones.filter(z=>z.total)) lines.push(z.zone+' · '+z.done+'/'+z.total);
   const sections = [
     ['Pendentes',tasks.filter(open)],
-    ['Ocorrências em aberto',state.records.filter(r=>r.kind==='issue'&&open(r)&&r.date<=date)],
-    ['Encomendas por levantar',state.records.filter(r=>r.kind==='order'&&r.status===1&&r.date<=date)]
+    ['Ocorrências em aberto',state.records.filter(r=>r.kind==='issue'&&open(r)&&r.date<=date)]
   ];
   for (const [heading,list] of sections) {
     if (!list.length) continue;
