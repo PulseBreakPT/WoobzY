@@ -51,4 +51,16 @@ export default `<svg xmlns="http://www.w3.org/2000/svg"><symbol viewBox="0 0 24 
 <symbol viewBox="0 0 24 24" id="i-Eye"><path d="M2 12c4.5-9 15.5-9 20 0-4.5 9-15.5 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-Map"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-Printer"><path d="M6 9V3h12v6M6 17H2v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6h-4M6 14h12v7H6zM18 11.6h.1"/></symbol>
+<symbol id="i-Expand" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
+<symbol id="i-Wood" viewBox="0 0 24 24"><ellipse cx="7" cy="12" rx="4" ry="7"/><path d="M6.5 9q-1.6 3 0 6M7 5h10a4 7 0 0 1 0 14H7M12 9h5m-3 5h3m-7 2h3"/></symbol>
+<symbol id="i-Roller" viewBox="0 0 24 24"><rect x="3" y="3" width="15" height="7" rx="2"/><path d="M18 6h3v7l-10 2v2"/><rect x="9" y="17" width="4" height="5" rx="1"/></symbol>
+<symbol id="i-Tool" viewBox="0 0 24 24"><path d="m9 10-6 7a2.6 2.6 0 0 0 4 4l7-7A6.2 6.2 0 0 0 21 6l-4 4-3-3 4-4a6.4 6.4 0 0 0-9 7Z"/></symbol>
+<symbol id="i-Plant" viewBox="0 0 24 24"><path d="M12 21v-9q0-9 9-9 0 9-9 9Zm0 4Q3 16 3 8q9 0 9 8ZM6 21h12"/></symbol>
+<symbol id="i-Stove" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M7 7h.01M11 7h.01M15 7h2M8 14h8M7 2h2m6 0h2"/></symbol>
+<symbol id="i-Bricks" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 12h20M12 5v7m-6 0v7m12-7v7"/></symbol>
+<symbol id="i-Paw" viewBox="0 0 24 24"><path d="M12 11c-2.7 0-7.5 5.2-6 8.3 1 2.1 3.8.7 6 .7s5 1.4 6-.7c1.5-3.1-3.3-8.3-6-8.3Z"/><ellipse cx="4" cy="10" rx="1.7" ry="2.2"/><ellipse cx="9.3" cy="5.5" rx="1.7" ry="2.5"/><ellipse cx="15.3" cy="5.5" rx="1.7" ry="2.5"/><ellipse cx="20" cy="10" rx="1.7" ry="2.2"/></symbol>
+<symbol id="i-Box" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M7.5 4.5l9 5M12 12v10"/></symbol>
+<symbol id="i-Tag" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12Z"/><circle cx="8" cy="8" r="1.5"/></symbol>
+<symbol id="i-Way" viewBox="0 0 24 24"><path d="M3 3v18m18-18v18M12 4v16m-4-4 4 4 4-4M8 8l4-4 4 4"/></symbol>
+<symbol id="i-Locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></symbol>
 </svg>`;

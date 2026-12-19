@@ -1,4 +1,4 @@
-import {PLAN_ART, PLAN_SECTIONS, PLAN_ZOOM, planResults, planSection, selection} from './faro-plan.js';
+import {PLAN_ART, PREVIOUS_ART, PLAN_COUNT, PLAN_SECTIONS, PLAN_ZOOM, planResults, planSection, selection} from './faro-plan.js';
 import {FARO_DEPARTMENTS, FARO_ZOOM, faroDepartment, faroTasks} from './faro-map.js';
 import {
   ZONES, PRIORITIES, STATES, label, calendarDays, totals, tasksFor, matches, nextTask,
@@ -347,35 +347,69 @@ function faroMap(stats,ui) {
     </div>
   </div>`;
 }
-function mapTag(section,zoom) {
-  const [x,y]=section.position;
-  const title={MD:'Madeiras',PT:'Pintura',F:'Ferramentas',JV:'Jardim vegetal',CZ:'Cozinhas',P:'Pet shop'};
-  const compact=['MD','PT','F','JV'].includes(section.id);
-  if (!compact && !zoom) return '';
-  return `<button type="button" class="plan-tag" style="left:${x*100}%;top:${y*100}%"
-    data-act="plan-select" data-value="${section.id}" aria-label="Localizar ${section.name}"><span>${title[section.id]}</span></button>`;
+// Posição das placas nas margens da ilustração. Cada linha aponta para a grelha de Faro.
+const signs=[
+  ['MD','Madeiras','Wood',299,53],
+  ['CZ','Cozinhas','Stove',817,74,'wide'],
+  ['PT','Pintura','Roller',1105,196],
+  ['AR','Arrumação','Box',1320,329,'wide'],
+  ['MC','Construção','Bricks',166,488,'wide'],
+  ['F','Ferramentas','Tool',267,680,'','L234 526'],
+  ['P','Pet shop','Paw',792,751,'wide'],
+  ['JV','Jardim vegetal','Plant',1186,754]
+];
+const placeAt=([x,y])=>'left:'+x*100+'%;top:'+y*100+'%';
+
+function mapSigns() {
+  return signs.map(([id,label,symbol,x,y,size='',bend=''])=>{
+    const section=planSection(id);
+    const [u,v]=section.position;
+    return `<div class="plan-callout ${sectionTone(id)} ${size}">
+      <button type="button" class="plan-tag" style="${placeAt([x/1500,y/800])}"
+        data-act="plan-select" data-value="${id}" aria-label="Localizar ${section.name}">
+        <span>${icon(symbol,16)}${label}</span>
+      </button>
+      <svg viewBox="0 0 1500 800" aria-hidden="true"><path d="M${x} ${y} ${bend} L${u*1500} ${v*800}"/></svg>
+      <i aria-hidden="true" style="${placeAt(section.position)}"></i>
+    </div>`;
+  }).join('');
 }
 
 function planDrawing(plan) {
   const {section,point,position}=selection(plan);
   const zoom=PLAN_ZOOM[plan.zoom]||1;
   const areas=PLAN_SECTIONS.map(s=>`<g class="plan-shape${active(section===s)}" data-act="plan-select" data-value="${s.id}">
-    <title>${s.name}</title>${s.blocks.map(([x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`).join('')}
+    <title>${s.name}</title>${s.blocks.map(([x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`).join('')}
   </g>`).join('');
-  const topos=section?.id==='Topo'?section.points.map(item=>{
+  const cutouts=section?.blocks.map(([x,y,w,h])=>`M${x} ${y}h${w}v${h}h-${w}Z`).join('');
+  const shade=cutouts?`<path class="plan-shade" fill-rule="evenodd" d="M-1000-1000H2000V2000H-1000Z${cutouts}"/>`:'';
+  const ends=section?.id==='Topo';
+  const topos=ends?section.points.map(item=>{
     const [x,y]=item.position;
     return `<circle cx="${1500*x}" cy="${800*y}" r="8" class="plan-end" data-act="plan-select" data-value="Topo" data-code="${item.code}"><title>${item.code}</title></circle>`;
   }).join(''):'';
-  const marker=position && (section.id!=='Topo'||point)?`<span class="plan-marker" style="left:${100*position[0]}%;top:${100*position[1]}%">${point?.code??section.name}</span>`:'';
-  const tags=section?'':['MD','F','CZ','PT','P','JV'].map(id=>mapTag(planSection(id),plan.zoom)).join('');
-  return `<div class="plan-viewport" tabindex="0" role="region" aria-label="Planta isométrica. Usa as setas para deslocar ou escolhe uma secção na lista.">
-    <div class="plan-stage" style="width:${zoom*100}%">
-      <img src="${PLAN_ART}" alt="Madeiras e construção à esquerda, corredor central entre os lineares e jardim à direita." width="1500" height="800" draggable="false">
+  const marker=position && (!ends||point)?`<span class="plan-marker" style="${placeAt(position)}"><b>${point?.code??section.name}</b></span>`:'';
+  const tags=section||plan.hideNames?'':mapSigns();
+  const shortcuts=plan.expanded&&tags&&!plan.zoom?`<div class="plan-shortcuts" role="group" aria-label="Mais secções">
+    ${signs.filter(sign=>sign[5]==='wide').map(([id,label,symbol])=>
+      button('plan-select',label,symbol,'secondary '+sectionTone(id),id)).join('')}
+  </div>`:'';
+  return `<div class="plan-viewport${plan.zoom?' magnified':''}" tabindex="0" role="region" aria-label="Planta isométrica. Usa as setas para deslocar ou escolhe uma secção na lista.">
+    <div class="plan-stage" style="--scale:${zoom}">
+      <img src="${plan.previous?PREVIOUS_ART:PLAN_ART}" alt="Madeiras e construção à esquerda, corredor central entre os lineares e jardim à direita." width="1500" height="800" draggable="false">
       <svg viewBox="0 0 1500 800" aria-hidden="true">
-        <g transform="matrix(1 .46 -1 .46 500 90)">${areas}</g>${topos}
+        <g transform="matrix(1 .46 -1 .46 500 90)">${shade}${areas}</g>${topos}
       </svg>${tags}${marker}
-    </div>
+    </div>${shortcuts}
   </div>`;
+}
+
+function sectionTone(id) {
+  if (['MD','IS','CE','MC','P/J','CO','V','EQ','R'].includes(id)) return 'amber';
+  if (['J','JL','JV','M','MJ','SZ'].includes(id)) return 'green';
+  if (['P','PS','CZ','D','IL'].includes(id)) return 'purple';
+  if (['CC','Topo','PT'].includes(id)) return 'red';
+  return 'blue';
 }
 
 export function planDirectory(plan) {
@@ -386,10 +420,11 @@ export function planDirectory(plan) {
   const rows=list.map(entry=>{
     const {id,code,label,name,points}=entry;
     const group=id||entry.section;
+    const tone=sectionTone(group);
     const subtitle=code?planSection(group).name:points.length?points.length+' referências':'Tarefas da ronda';
     const current=code?plan.code===code:plan.section===id;
     return `<button type="button" class="plan-row" data-act="plan-select" data-value="${group}" data-code="${code||''}" ${pressed(current)}>
-      <span class="plan-code">${code||(id==='Topo'?'Topos':id)}</span>
+      <span class="plan-code ${tone}">${id==='Topo'?icon('Tag',18):code||id}</span>
       <span>${label||name}<small>${subtitle}</small></span>${icon('ChevronRight',16)}</button>`;
   }).join('');
   const heading=(!plan.query.trim()&&showPoints)?section.name:list.length+' '+title;
@@ -401,22 +436,34 @@ export function planDirectory(plan) {
 }
 
 function planDetail(plan,stats) {
-  const {section,point}=selection(plan);
-  if (!section) return `<div class="plan-info">${icon('MapPin',22)}<p>Toca numa secção ou procura um artigo para o localizar na planta.</p></div>`;
+  const {section,point,position}=selection(plan);
+  if (!section) return `<div class="plan-info">
+    <div class="plan-quick">
+      ${button('plan-select','Corredor central','Way','text-btn','CC')}
+      ${button('plan-select','Topos','Tag','text-btn','Topo')}
+    </div>
+    <small>Sem escala</small>
+  </div>`;
   const task=faroTasks(section,stats.zones);
   const others=section.points;
   const index=others.indexOf(point);
   const heading=point?point.label:section.name;
-  const line=point?section.name:others.length?others.length+' referências · Escolhe uma na lista.':'';
+  const line=point?section.name:others.length?others.length+' referências':'';
+  const lead=point||section.id!=='Topo'
+    ?`<button type="button" class="plan-locator" data-act="plan-locate" aria-label="Voltar a centrar ${point?.code??section.name}" title="Voltar a centrar">
+      <span><img src="${plan.previous?PREVIOUS_ART:PLAN_ART}" alt="" width="1500" height="800"><i style="${placeAt(position)}"></i></span>
+    </button>`:`<span class="plan-code">${icon('Tag')}</span>`;
   return `<div class="plan-info">
-    <span class="plan-code">${point?.code??(section.id==='Topo'?'Topos':section.id)}</span>
-    <div class="plan-caption" role="status"><strong>${heading}</strong><p>${line}</p>
+    ${lead}
+    <div class="plan-caption" role="status"><strong>${point?`<span>${point.code}</span> `:''}${heading}</strong>
+      ${line?`<p>${line}</p>`:''}
       ${task?`<p>${task.total-task.done} por fazer · ${task.done} concluídas na zona</p>`:''}</div>
     ${task?button('select-zone',task.total>task.done?'Ver pendentes':'Ver tarefas','ChevronRight','secondary',task.zone,'',`data-scope="${task.total>task.done?'pending':'all'}"`):''}
     ${point?`<div class="plan-step">${[-1,1].map(delta=>{
       const next=others[(index+delta+others.length)%others.length];
       return glyph('plan-step',(delta===1?'Referência seguinte, ':'Referência anterior, ')+next.code,delta===1?'ChevronRight':'ChevronLeft','', '',String(delta));
     }).join('')}</div>`:''}
+    ${plan.expanded&&others.length?button('plan-list','Referências','ListChecks','secondary'):''}
   </div>`;
 }
 
@@ -424,8 +471,13 @@ function planPage(ui,tasks) {
   const plan=ui.plan??{zoom:0,query:''};
   const stats=totals(tasks);
   const zoom=Math.round(100*PLAN_ZOOM[plan.zoom]);
-  return `${pageHeading(ui,'','Projeto de 19/01/2024 · Vista sem escala')}
-    <div class="plan-layout">
+  const switchArt=button('plan-art',plan.previous?'Ver atual':'Ver anterior','Layers','secondary plan-art','','',
+    'aria-label="'+(plan.previous?'Ver planta atual':'Ver planta anterior')+'"');
+  const caption=plan.previous?'Desenho anterior':PLAN_SECTIONS.length+' secções · '+PLAN_COUNT+' referências';
+  const toggleNames=button('plan-names','Nomes','Eye','text-btn plan-names','','',
+    `aria-label="Nomes das secções" title="${plan.hideNames?'Mostrar':'Ocultar'} nomes" ${pressed(!plan.hideNames)}`);
+  return `${pageHeading(ui,switchArt,caption)}
+    <div class="plan-layout${plan.expanded?' plan-large':''}">
       <section class="plan-search card" aria-label="Localizar na planta">
         <label class="plan-field">${icon('Search',19)}
           <input type="search" id="plan-query" aria-label="Pesquisar secção, artigo ou referência" placeholder="Artigo, secção ou código, ex. PT 41" maxlength="80"
@@ -436,12 +488,14 @@ function planPage(ui,tasks) {
       <div class="plan-main">
         <section class="card plan-map" aria-label="Mapa interativo">
           <div class="plan-toolbar">
-            ${button('plan-reset','Vista geral','ScanLine','text-btn')}
+            ${button('plan-reset','Vista geral','ScanLine','text-btn plan-home','','','aria-label="Vista geral" title="Vista geral"')}
+            ${plan.section?glyph('plan-locate','Centrar seleção','Locate'):toggleNames}
             <div class="faro-zoom" role="group" aria-label="Ampliação da planta">
               ${button('plan-zoom','−','','','out','','aria-label="Afastar" aria-disabled="'+(plan.zoom===0)+'"')}
               ${button('plan-zoom',zoom+'%','','faro-reset','reset','','aria-label="Repor ampliação"')}
               ${button('plan-zoom','+','','','in','','aria-label="Aproximar" aria-disabled="'+(plan.zoom===PLAN_ZOOM.length-1)+'"')}
             </div>
+            ${glyph('plan-expand',plan.expanded?'Fechar ecrã inteiro':'Ecrã inteiro',plan.expanded?'X':'Expand','plan-expand')}
           </div>
           ${planDrawing(plan)}
           ${planDetail(plan,stats)}

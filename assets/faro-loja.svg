@@ -1,0 +1,546 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="800" viewBox="0 0 1500 800">
+  <title>Bricomarché Faro · Planta ilustrada da área de venda</title>
+  <desc>A fachada envidraçada e a passadeira ficam à frente. O corredor central separa as duas filas de secções, com os materiais de construção à esquerda e o jardim à direita. Vista sem escala.</desc>
+  <defs>
+    <!-- O piso e os pontos de pesquisa partilham a projeção de faro-plan.js.
+         Nas faces verticais, uma unidade de altura recua uma unidade nos dois eixos. -->
+    <style>
+      text { font-family:Arial,sans-serif; font-weight:700 }
+      .signs { font-size:11px; letter-spacing:.45px; text-anchor:middle; fill:white }
+      .shadow { fill:#233141; opacity:.19 }
+      .edge { stroke:#fff; stroke-width:1.6; fill:none }
+      .metal { stroke:#445266; stroke-width:1.8; fill:none }
+    </style>
+    <linearGradient id="stone" x2=".28" y2="1">
+      <stop stop-color="#ccd5db"/><stop offset=".18" stop-color="#f8f6ef"/><stop offset=".65" stop-color="#fafaf8"/><stop offset="1" stop-color="#e4e6e5"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".24" y2="1">
+      <stop stop-color="#163754"/><stop offset=".33" stop-color="#487da1"/><stop offset=".58" stop-color="#90c2d7"/><stop offset=".6" stop-color="#4f7994"/><stop offset="1" stop-color="#19314e"/>
+    </linearGradient>
+    <linearGradient id="slate" x2=".2" y2="1">
+      <stop stop-color="#576778"/><stop offset="1" stop-color="#233044"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#ffdc13"/><stop offset=".34" stop-color="#ffed57"/><stop offset=".88" stop-color="#eea812"/><stop offset="1" stop-color="#d88711"/>
+    </linearGradient>
+    <linearGradient id="ceramic" x2=".35" y2="1">
+      <stop stop-color="#f4ffff"/><stop offset=".5" stop-color="#dae5e7"/><stop offset="1" stop-color="#88a4b9"/>
+    </linearGradient>
+    <linearGradient id="grass" x2="1" y2=".6">
+      <stop stop-color="#bdd986"/><stop offset="1" stop-color="#75ae5e"/>
+    </linearGradient>
+    <linearGradient id="clay" x2="1" y2=".2">
+      <stop stop-color="#e58855"/><stop offset=".7" stop-color="#bf5b32"/><stop offset="1" stop-color="#7c3e30"/>
+    </linearGradient>
+    <linearGradient id="counter" x2=".8" y2=".55">
+      <stop stop-color="#816353"/><stop offset="1" stop-color="#413330"/>
+    </linearGradient>
+    <linearGradient id="blade" x2="0" y2="1">
+      <stop stop-color="#663f63"/><stop offset="1" stop-color="#39223a"/>
+    </linearGradient>
+    <radialGradient id="leaf" cx=".28" cy=".2" r=".8">
+      <stop stop-color="#a1cf49"/><stop offset=".48" stop-color="#5a9a38"/><stop offset="1" stop-color="#186044"/>
+    </radialGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fffff8"/><stop offset=".37" stop-color="#fff9cd"/><stop offset="1" stop-color="#ffe278" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ambient" x="-10%" y="-15%" width="120%" height="130%"><feGaussianBlur stdDeviation="11"/></filter>
+    <pattern id="tiles" width="18" height="18" patternUnits="userSpaceOnUse">
+      <path d="M0 18V0h18" stroke="#879aaa" stroke-width="1" fill="none" opacity=".38"/>
+    </pattern>
+    <pattern id="rail" width="75" height="68" patternUnits="userSpaceOnUse">
+      <rect width="75" height="68" fill="#e1e6e9"/>
+      <path d="M0 0v68M4 0v68" stroke="#adbfcc" stroke-width="1.6"/>
+      <path d="M8 0v68M16 0v68M24 0v68M32 0v68M40 0v68M48 0v68M56 0v68M64 0v68M72 0v68" stroke="#fff" opacity=".68"/>
+      <path d="M0 60h75" stroke="#97a5b0" stroke-width="8"/>
+    </pattern>
+    <pattern id="wood" width="15" height="50" patternUnits="userSpaceOnUse">
+      <rect width="15" height="50" fill="#eba45e"/>
+      <path d="M0 0v50M7 0v50" stroke="#b86935" stroke-width="1.6"/>
+      <path d="M3 0v50M10 0v50" stroke="#ffda91" stroke-width="3"/>
+      <path d="M12 0v17m0 7v26" stroke="#e9b377" stroke-width="2"/>
+    </pattern>
+    <pattern id="slats" width="5" height="36" patternUnits="userSpaceOnUse">
+      <rect width="5" height="36" fill="#945735"/>
+      <path d="M1 0v36" stroke="#58382d" stroke-width="2"/>
+      <path d="M2 0v36" stroke="#d89c65"/>
+    </pattern>
+    <pattern id="brick" width="24" height="14" patternUnits="userSpaceOnUse">
+      <rect width="24" height="14" fill="#cf714a"/>
+      <path fill="none" stroke="#ffd394" stroke-width="1.2" d="M0 0h24M0 7h24M4 0v7m12 0v7"/>
+      <path fill="none" stroke="#a65243" stroke-dasharray="2 2" stroke-width="3" d="M0 4h24M0 11h24"/>
+    </pattern>
+    <pattern id="boards" width="18" height="40" patternUnits="userSpaceOnUse">
+      <rect width="18" height="40" fill="#a16b46"/>
+      <path stroke="#e8bd8c" stroke-width="5" d="M4 0v40"/>
+      <path stroke="#e5dace" stroke-width="5" d="M10 0v40"/>
+      <path stroke="#744735" stroke-width="4" d="M16 0v40"/>
+    </pattern>
+    <pattern id="cartons" width="28" height="12" patternUnits="userSpaceOnUse">
+      <rect width="28" height="12" fill="#8f674c"/>
+      <path fill="#d58a48" d="M0 0h12v11H0zM13 0h14v11H13z"/>
+      <path fill="#f3bb72" d="M4 0h4v11H4zM17 0h4v11h-4z"/>
+      <path stroke="#fff8d9" stroke-width="3" d="M1 6h5m8 0h5"/>
+    </pattern>
+    <pattern id="stock" width="38" height="12" patternUnits="userSpaceOnUse">
+      <rect width="38" height="12" fill="#465065"/>
+      <path fill="#ffb534" d="M1 2h7v8H1zM9 2h6v8H9z"/>
+      <path fill="#edf4f6" d="M17 1h5v9h-5zM23 1h5v9h-5zM29 1h8v9h-8z"/>
+      <path stroke="#e35032" stroke-width="4" d="M17 6h11"/>
+      <path stroke="#23788b" stroke-width="3" d="M29 4h8"/>
+      <path stroke="#21344c" stroke-width="2" d="M1 4h14"/>
+      <path stroke="#dbe4ec" stroke-width="1.6" d="M0 11h38"/>
+    </pattern>
+    <pattern id="tools" width="36" height="12" patternUnits="userSpaceOnUse">
+      <rect width="36" height="12" fill="#222d3c"/>
+      <path fill="#fbb319" d="M1 2h10v8H1zM12 2h9v8h-9zM22 4h13v6H22z"/>
+      <path stroke="#1b2f3d" stroke-width="3" d="M2 5h8m3 0h7m3 3h8"/>
+      <path stroke="#e3e7e9" stroke-width="2" d="M0 11h36"/>
+    </pattern>
+    <pattern id="cans" width="40" height="13" patternUnits="userSpaceOnUse">
+      <rect width="40" height="13" fill="#596678"/>
+      <path fill="url(#ceramic)" d="M0 1h9v10H0zM10 1h9v10h-9zM20 1h9v10h-9zM30 1h9v10h-9z"/>
+      <path stroke="#d6293a" stroke-width="5" d="M0 6h9M10 6h9"/>
+      <path stroke="#ffba19" stroke-width="5" d="M20 6h9"/>
+      <path stroke="#238097" stroke-width="5" d="M30 6h9"/>
+      <path stroke="white" stroke-width="1.4" d="M0 1h40M0 12h40"/>
+    </pattern>
+    <pattern id="lids" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#a1b3c2"/>
+      <circle cx="6" cy="6" r="5.6" fill="#fdfcf8"/>
+      <circle cx="6" cy="6" r="4" fill="none" stroke="#d5dde5"/>
+    </pattern>
+    <pattern id="fabric" width="34" height="22" patternUnits="userSpaceOnUse">
+      <rect width="34" height="22" fill="#e9ccaa"/>
+      <path stroke="#fff8dd" stroke-width="6" d="M4 0v22M20 0v22"/>
+      <path stroke="#ce6754" stroke-width="5" d="M11 0v22"/>
+      <path stroke="#4a8f92" stroke-width="7" d="M28 0v22"/>
+      <path stroke="#373d48" stroke-width="2" d="M0 21h34"/>
+    </pattern>
+    <pattern id="bags" width="28" height="12" patternUnits="userSpaceOnUse">
+      <rect width="28" height="12" fill="#47445b"/>
+      <path fill="#ee785e" d="M1 1h8v10H1z"/><path fill="#b187cd" d="M10 1h8v10h-8z"/>
+      <path fill="#8bc6dc" d="M19 1h8v10h-8z"/>
+      <path stroke="#fff7e2" stroke-width="4" d="M1 6h8m1 0h8m1 0h8"/>
+      <path stroke="white" d="M0 11h28"/>
+    </pattern>
+    <!-- Módulo de linear. A frente, os produtos e o tabuleiro mudam por secção. -->
+    <g id="bay">
+      <path class="shadow" d="M-1 0h20l7 7v71H3l-5-5z"/>
+      <g transform="matrix(0 1 1 1 -10 -24)">
+        <rect width="72" height="24" style="fill:var(--stock,url(#stock))"/>
+        <path stroke="#263b50" stroke-width="2.1" d="M0 0v24M24 0v24M48 0v24M72 0v24"/>
+        <path stroke="#fff" stroke-width="1.6" d="M0 0h72M0 12h72M0 23h72"/>
+        <path stroke="#fbce4c" stroke-dasharray="4 8" stroke-width="1.5" d="M2 12h71M2 23h71"/>
+      </g>
+      <g transform="matrix(1 0 1 1 -24 48)">
+        <rect width="14" height="24" fill="currentColor"/>
+        <rect x="1.6" y="7" width="11" height="16" style="fill:var(--stock,url(#stock))"/>
+        <path stroke="#fff" stroke-width="2" d="M2 3h10"/>
+      </g>
+      <path d="M-24-24h14v72h-14z" style="fill:var(--top,#a2b2c2)" stroke="#fff" stroke-width="1.6"/>
+      <path d="M-24-23h14M-24 47h14" stroke="currentColor" stroke-width="3.5"/>
+      <path d="M-24 0h14m-14 24h14" class="edge"/>
+    </g>
+    <use id="rack" href="#bay" color="#e37527" style="--stock:url(#cartons);--top:#f0b470"/>
+    <use id="paint" href="#bay" color="#b22b47" style="--stock:url(#cans);--top:url(#lids)"/>
+    <use id="tool" href="#bay" color="#263d57" style="--stock:url(#tools);--top:#f1b02f"/>
+    <use id="pet" href="#bay" color="#83499a" style="--stock:url(#bags);--top:#c7aed7"/>
+    <use id="panels" href="#bay" color="#87442d" style="--stock:url(#boards);--top:url(#boards)"/>
+    <use id="linen" href="#bay" color="#a54235" style="--stock:url(#fabric);--top:#eabe91"/>
+    <g id="stack">
+      <path class="shadow" d="M2 0h29v66H4z"/>
+      <path fill="#995a32" d="M10-14l14 14v60L10 46z"/>
+      <path fill="#d58c45" d="M-14 46h24l14 14H0z"/>
+      <path fill="url(#wood)" d="M-14-14h24v60h-24z"/>
+      <path stroke="#693a22" opacity=".65" stroke-width="1.6" d="M-11 50h24m-20 4h24m-20 4h24"/>
+      <path stroke="#fefbde" stroke-width="3" d="M-14-4h24m-24 41h24"/>
+    </g>
+    <g id="pallet">
+      <rect x="3" y="5" width="30" height="30" class="shadow"/>
+      <path d="M0 30h30L17 17h-30z" fill="#ba633c"/>
+      <path d="M30 30V0L17-13v30z" fill="#963d29"/>
+      <path d="M-13-13h30v30h-30z" fill="url(#brick)"/>
+      <path d="M-5 25h30V-5" fill="none" stroke="#ffd895" stroke-width="2"/>
+    </g>
+    <g id="island">
+      <rect class="shadow" x="2" y="2" width="22" height="14"/>
+      <path d="M0 13h20V0H0z" fill="#8f5935"/>
+      <path d="M-3 10h20l3 3H0z" fill="#e2aa6d"/>
+      <path d="M-15-2H5L17 10H-3z" fill="url(#cans)"/>
+      <path d="M5-15L17-3V10L5-2z" fill="url(#cans)"/>
+      <path d="M-15-15H5V-2H-15z" fill="url(#lids)"/>
+    </g>
+    <!-- Exposições de banho, cozinha, decoração e luz. -->
+    <g id="bathroom">
+      <path d="M0 0h60v70H0z" fill="#739e9a"/>
+      <path d="M0 2h60v65H0z" fill="#a2c2bf"/>
+      <path d="M6 38l22-8 3-10 14-7-11-8m3 62 12-10-3-7 12-13" class="edge" opacity=".8"/>
+      <g transform="matrix(1 0 1 1 -52 -52)">
+        <rect width="60" height="52" fill="url(#slats)"/>
+        <rect y="33" width="60" height="19" fill="#75a7a5"/>
+        <circle cx="32" cy="21" r="15" fill="url(#glass)" stroke="#442c21" stroke-width="3"/>
+        <path d="M20 24l16-16m-9 24 16-16" stroke="#fff" stroke-width="4" opacity=".6"/>
+      </g>
+      <rect x="7" y="12" rx="14" width="47" height="27" class="shadow"/>
+      <path d="M7 39h37q9 0 9-12v-5L37 5H-8v13Z" fill="url(#ceramic)"/>
+      <rect x="-11" y="-2" width="50" height="27" rx="13" fill="#fff"/>
+      <rect x="-7" y="2" width="42" height="19" rx="10" fill="url(#ceramic)"/>
+      <circle cx="23" cy="11" r="1.7" fill="#606d7a"/>
+      <path d="M24 7l-12-12q-5-5-5 2" fill="none" stroke="#586776" stroke-width="2.2"/>
+      <use href="#plant" transform="translate(52 59) scale(.8)"/>
+    </g>
+    <g id="stool" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <ellipse rx="5" ry="2.5" fill="#292630"/>
+      <path d="M0 0v-12" stroke="#546170" stroke-width="2"/>
+      <ellipse cy="-11" rx="6" ry="3" fill="#171c26"/>
+      <ellipse cy="-13" rx="6" ry="3" fill="#42404a"/>
+    </g>
+    <g id="kitchen">
+      <path d="M0 0h86v72H0z" fill="#e0dbd2" stroke="white" stroke-width="2"/>
+      <g transform="matrix(1 0 1 1 -53 -53)">
+        <rect width="86" height="53" fill="url(#counter)"/>
+        <path fill="url(#slats)" d="M0 0h86v19H0z"/>
+        <path stroke="#45352c" d="M21 0v20M42 0v20M63 0v20"/>
+        <path stroke="#fff7c0" stroke-width="2" d="M1 20h84"/>
+        <path d="M3 0H82" stroke="#fefdfb" stroke-width="6"/>
+      </g>
+      <path fill="#66554a" d="M-19-19h86V-2h-86z"/>
+      <path fill="#b9d1db" d="M-13-16H9V-5h-22z"/>
+      <path fill="#1d2531" d="M28-17h27v13H28z"/>
+      <path stroke="#7b8698" d="M32-13h18m-18 5h18"/>
+      <path fill="none" stroke="#283043" stroke-width="2" d="M-7-14l-7-7h5l4 4"/>
+      <g transform="matrix(1 0 1 1 -19 -2)">
+        <rect width="86" height="19" fill="url(#counter)"/>
+        <path fill="#211e23" d="M27 1h29v16H27z"/>
+        <path stroke="white" stroke-width="1.6" d="M29 4h25"/>
+        <path stroke="#332628" d="M1 9h25m32 0h27"/>
+      </g>
+      <path d="M4 35h66v21H4z" class="shadow"/>
+      <path d="M-13 30h62l18 18H5z" fill="url(#counter)"/>
+      <path d="M49 10l18 18v20L49 30z" fill="#362c2a"/>
+      <path d="M-16 7h66v23h-66z" fill="#b1947d" stroke="#e8d7c6" stroke-width="2"/>
+      <use href="#stool" x="14" y="58"/><use href="#stool" x="33" y="58"/><use href="#stool" x="52" y="58"/>
+      <use href="#plant" transform="translate(59 39) scale(.54)"/>
+    </g>
+    <g id="decor">
+      <rect width="80" height="60" fill="#f3d9b8"/>
+      <g transform="matrix(1 0 1 1 -43 -43)">
+        <rect width="80" height="43" fill="#faf8ef"/>
+        <path fill="#5c3c2b" d="M7 4h23v28H7zM10 7v22h17V7z" fill-rule="evenodd"/>
+        <path fill="#9d593c" d="M12 27V17a6 6 0 0 1 12 0v10Z"/>
+        <circle cx="53" cy="19" r="13" fill="url(#glass)" stroke="#9e6124" stroke-width="3"/>
+      </g>
+      <path d="M4 15h49v24H4z" class="shadow"/>
+      <path d="M-6 28h47l10 10H4z" fill="#b49061"/>
+      <rect x="-9" y="1" width="50" height="28" rx="6" fill="#fff5df" stroke="#bfa280"/>
+      <rect x="-14" y="-6" width="50" height="7" rx="3" fill="#dec4a3"/>
+      <path fill="#856143" d="M-5 2l9-5 9 10-10 5zm21 0 9-5 9 10-10 5z"/>
+      <use href="#plant" x="67" y="16"/>
+    </g>
+    <g id="lighting">
+      <path d="M0 0h96v23H0z" class="shadow"/>
+      <g transform="matrix(1 0 1 1 -46 -46)">
+        <rect width="96" height="46" fill="#556071"/>
+        <rect x="2" y="2" width="92" height="41" fill="#edeae3"/>
+        <g fill="#fffdf3" stroke="#b9c9cf" stroke-width="1.5">
+          <circle cx="15" cy="16" r="9"/><circle cx="34" cy="12" r="6"/>
+          <circle cx="53" cy="18" r="11"/><circle cx="78" cy="15" r="10"/>
+        </g>
+        <rect y="33" width="96" height="13" fill="url(#cartons)"/>
+      </g>
+      <path d="M-8 0h96v13H-8z" fill="#fff"/>
+      <path d="M-8 13h96l8 8H0z" fill="url(#slate)"/>
+      <path d="M-48-28h95" stroke="#26364a" stroke-width="3"/>
+      <use href="#lamp" x="10" y="17" color="#27344a"/>
+      <use href="#lamp" transform="translate(29 17) scale(1.15)" color="#c58434"/>
+      <use href="#lamp" x="48" y="17" color="#42343c"/>
+      <use href="#lamp" transform="translate(67 17) scale(1.15)" color="#a85335"/>
+      <use href="#lamp" x="86" y="17" color="#38455a"/>
+    </g>
+    <g id="lamp" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <path stroke="#25364b" stroke-width="1.7" d="M0-42v20"/>
+      <ellipse cy="-9" rx="14" ry="6" fill="#ffcd60" opacity=".35"/>
+      <circle cy="-19" r="16" fill="url(#halo)"/>
+      <circle cy="-18" r="4.5" fill="#fffef0"/>
+      <path d="M-8-19Q-7-29 0-30Q7-29 8-19Z" fill="currentColor"/>
+    </g>
+    <!-- Vasos e árvores em elevação para manter as copas redondas. -->
+    <g id="plant" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <ellipse cx="5" cy="1" rx="11" ry="4" class="shadow"/>
+      <path d="M-8-10H8L6 0Q0 3-6 0z" fill="url(#clay)"/>
+      <ellipse cy="-10" rx="8" ry="3.8" fill="#ea9959"/>
+      <ellipse cy="-10" rx="6" ry="2.5" fill="#5b452c"/>
+      <path d="M0-10Q-13-11-13-24Q-2-22 0-10Q-9-24 0-32Q8-21 0-10Q3-25 14-27Q14-16 0-10" fill="#1f794f"/>
+      <path d="M0-10Q-9-9-12-17Q-5-19 0-10Q-4-22 5-24Q7-16 0-10Q9-19 14-16Q7-8 0-10" fill="#8fbd3f"/>
+    </g>
+    <g id="flowers">
+      <path fill="#2f6440" d="M-5 67h24l6 6H1z"/>
+      <rect x="-5" y="-5" width="24" height="72" fill="#689050"/>
+      <use href="#plant" x="8" y="10"/><use href="#plant" x="8" y="33"/><use href="#plant" x="8" y="56"/>
+      <path stroke="currentColor" stroke-linecap="round" stroke-width="7" d="M-16-16h.1m3 8h.1M-9-16h.1M-16 7h.1m5 5h.1M-9 5h.1M-14 30h.1m6 1h.1M-9 27h.1"/>
+    </g>
+    <g id="tree" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <ellipse cx="11" cy="2" rx="28" ry="8" class="shadow"/>
+      <path fill="url(#gold)" d="M-16-22h32L12-1Q1 6-12-1Z"/>
+      <ellipse cy="-22" rx="16" ry="6" fill="#ffdf2d"/>
+      <ellipse cy="-22" rx="13" ry="4" fill="#643919"/>
+      <path d="M0-22v-40" stroke="#60472e" stroke-width="5"/>
+      <path d="M-1-22v-40" stroke="#c59859" stroke-width="2"/>
+      <circle cy="-61" r="23" fill="url(#leaf)"/>
+      <path fill="#a3d24d" d="M-19-63q3-16 16-17l-3 5 6-3-4 6q-8 0-11 7l-1-5z"/>
+      <path d="M-20-54q6 9 14 6 8 6 22-4" stroke-width="3" stroke-linecap="round" fill="none" stroke="#366d32"/>
+    </g>
+    <g id="parasol" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <ellipse cx="7" cy="2" rx="38" ry="16" class="shadow"/>
+      <path stroke="#69432b" stroke-width="4" d="M-13-12v16m28-16v16"/>
+      <ellipse cy="-12" rx="24" ry="10" fill="#a56336"/>
+      <ellipse cy="-15" rx="24" ry="10" fill="#efb765"/>
+      <path stroke="#6f492d" stroke-width="3" d="M0-15v-40"/>
+      <path fill="#fffaf0" d="M0-64Q-28-63-40-44Q-3-31 40-44Q29-61 0-64"/>
+      <path fill="currentColor" d="M0-64L-18-39L-33-42Q-20-58 0-64L18-39L33-42Q20-58 0-64"/>
+      <ellipse cy="-64" rx="3" ry="2" fill="#a86a41"/>
+    </g>
+    <!-- Entrada em corte, com a montra, a pala e o painel de departamentos. -->
+    <g id="entrance">
+      <path d="M0 0h338l12 12H0z" class="shadow"/>
+      <path d="M334 0v-56l-48-48v56z" fill="#314253"/>
+      <g transform="matrix(1 0 1 1 -56 -56)">
+        <rect width="334" height="56" fill="url(#slate)"/>
+        <path fill="#d7192c" d="M8 0h15v56H8z"/>
+        <path fill="#ffda00" d="M23 0h247v56H23z"/>
+        <rect x="53" width="193" height="56" fill="url(#glass)"/>
+        <path d="M53 51l35-13 18 2 32-8 43 9 10-5 53-4v24H53z" opacity=".54" fill="#132339"/>
+        <g fill="#e1faff" opacity=".26">
+          <path d="M61 56l26-56h18L79 56zm23 0 26-56h4L88 56zm27 0 26-56h44l-26 56zm86 0 26-56h16l-26 56z"/>
+        </g>
+        <path d="M53 0v56M77 0v56M101 0v56M125 0v56M149 0v56M173 0v56M197 0v56M221 0v56M245 0v56M53 34h192" stroke="#1b374b" stroke-width="1.8"/>
+        <path d="M165 20h64v36h-64z" fill="#101e2b"/>
+        <path d="M168 24h18v32h-18zm39 0h18v32h-18z" stroke="#839baa" stroke-width="2" fill="url(#glass)"/>
+        <path d="M168 39h18m21 0h18" stroke="white" opacity=".72" stroke-width="2"/>
+        <path d="M168 16h58" stroke="#fff" stroke-width="2"/>
+        <rect x="279" y="2" width="48" height="50" fill="#faf8ef"/>
+        <path d="M279 12h48m-48 10h48m-48 10h48m-48 10h48" stroke="#32424c"/>
+        <path d="M317 2h10v10h-10z" fill="#a95190"/><path d="M317 12h10v10h-10z" fill="#e7b422"/>
+        <path d="M317 22h10v10h-10z" fill="#ef722e"/><path d="M317 32h10v10h-10z" fill="#249155"/>
+        <path d="M317 42h10v10h-10z" fill="#6eb93d"/>
+        <g font-size="5.6" fill="#243044">
+          <text x="281" y="9">Decoração</text><text x="281" y="19">Bricolage</text>
+          <text x="281" y="29">Construção</text><text x="281" y="39">Jardim</text><text x="281" y="49">Pet Shop</text>
+        </g>
+      </g>
+      <path fill="#61778a" d="M-56-65h334v9H-56z"/>
+      <path fill="#2f4152" d="M-31-56h243v16H-31z"/>
+      <path fill="url(#slate)" d="M-31-40h243l6 6H-25z"/>
+      <path fill="none" stroke="#96a5b5" stroke-width="1.7" d="M-31-40h243"/>
+      <g transform="matrix(1 0 1 1 -32 -73)">
+        <path d="M94 3h89l-4 20H90z" fill="#fbd801" stroke="#ffef82"/>
+        <text x="99" y="18" font-style="italic" font-size="16" textLength="76" lengthAdjust="spacingAndGlyphs" fill="#19222e">MARCHÉ</text>
+        <text x="3" y="21" font-style="italic" font-size="32" textLength="96" lengthAdjust="spacingAndGlyphs" fill="#ae1922" stroke="#fff" stroke-width="3" paint-order="stroke">BRICO</text>
+        <text x="3" y="19" font-style="italic" font-size="32" textLength="96" lengthAdjust="spacingAndGlyphs" fill="#ef1f29" stroke="#ef1f29">BRICO</text>
+      </g>
+    </g>
+    <g id="cart" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <ellipse cx="9" cy="3" rx="16" ry="5" class="shadow"/>
+      <path d="M0-23l5 4 5 17 13 6M6-17l19 8-2 8-15-6zM11-14l2 9m2-7 2 9m2-7 2 8" stroke="#637587" stroke-width="1.5" fill="#dce8f3" fill-opacity=".72"/>
+      <path d="M0-23l6 3" stroke="#d82534" stroke-width="3"/>
+      <circle cx="10" cy="1" r="2" fill="#34405c"/><circle cx="22" cy="6" r="2" fill="#34405c"/>
+    </g>
+    <g id="post" transform="matrix(.5 -.5 1.087 1.087 0 0)">
+      <ellipse cx="3" cy="1" rx="5" ry="2" class="shadow"/>
+      <path d="M0 0v-15" stroke="#64788b" stroke-width="4"/>
+      <path d="M0-12v-2" stroke="#fefefe" stroke-width="4"/>
+    </g>
+    <g id="sign">
+      <path d="M-32-14V0m64-14V0" stroke="#4d5964" stroke-width="1.3"/>
+      <rect x="-47" width="94" height="23" rx="1" fill="url(#blade)"/>
+      <path d="M-47 3H47M-47 20H47" stroke="white" stroke-width="1.4"/>
+    </g>
+    <g id="tubs">
+      <path d="M0 14h30V0H0z" fill="#bd894c"/>
+      <path d="M-19-5h28L28 12H0z" fill="#303541"/>
+      <path d="M-19-5v-14H9v14z" fill="#141d29" stroke="#414555" stroke-width="2"/>
+      <path d="M9-19L28 0v12L9-5z" fill="#202738"/>
+      <path stroke="#717682" stroke-width="1.2" d="M-15-1H13M-10 3H18M-5 7H23M-5-19v14L14 12" fill="none"/>
+      <path d="M2 5h4l3 3H5z" fill="white"/>
+    </g>
+  </defs>
+
+  <path d="M500 112L1460 554 981 775 762 677 660 724 310 562 410 515 20 335Z" filter="url(#ambient)" fill="#1c3551" opacity=".34"/>
+  <g transform="matrix(1 .46 -1 .46 500 90)" color="#1a7d79">
+    <!-- Laje, passeio e atravessamento em frente à entrada. -->
+    <path d="M0 480h960l16 16H16z" fill="#abbdcc"/>
+    <path d="M960 0v480l16 16V16z" fill="#748ca2"/>
+    <path d="M377 601h356l14 14H391z" fill="#8397a7"/>
+    <path d="M733 480v121l14 14V494z" fill="#63798d"/>
+    <path d="M377 480h356v121H377z" fill="#ccd6df"/>
+    <path d="M377 563h356v38H377z" fill="#8896a3"/>
+    <path d="M377 562h356" stroke="#fff" stroke-width="3"/>
+    <path d="M549 569h55m-55 12h55m-55 12h55" stroke="#fff" stroke-width="7"/>
+    <path d="M377 563h356M472 563v-83M648 563v-83" fill="none" stroke="#708396" opacity=".36"/>
+    <rect width="960" height="480" fill="url(#stone)"/>
+    <rect width="960" height="480" fill="url(#tiles)"/>
+    <path d="M0 0H242V458H0z" fill="#f3d9ac" opacity=".43"/>
+    <path d="M806 0H960V458H806z" fill="#dbeec4" opacity=".73"/>
+    <rect y="458" width="960" height="22" fill="#d5dde2"/>
+    <path d="M0 458h378m335 0h247" stroke="white" stroke-width="4"/>
+    <!-- Paredes de fundo, linhas de iluminação e placas suspensas. -->
+    <g transform="matrix(0 1 1 1 -62 -62)">
+      <rect width="458" height="62" fill="url(#rail)"/>
+      <rect width="458" height="62" fill="#294462" opacity=".12"/>
+      <path d="M0 0h458" stroke="#b91220" stroke-width="9"/>
+      <path d="M0 8h458" stroke="#ffcb10" stroke-width="3"/>
+      <path d="M0 18h458" stroke="white" stroke-width="4"/>
+    </g>
+    <g transform="matrix(1 0 1 1 -62 -62)">
+      <rect width="960" height="62" fill="url(#rail)"/>
+      <path d="M0 0h960" stroke="#df1c2a" stroke-width="9"/>
+      <path d="M0 8h960" stroke="#ffcf09" stroke-width="3.5"/>
+      <path d="M5 18h947" stroke="#fff" stroke-dasharray="144 6" stroke-width="4"/>
+      <g class="signs">
+        <g transform="translate(103 18)"><use href="#sign"/><text y="15">MADEIRAS</text></g>
+        <g transform="translate(322 18)"><use href="#sign"/><text y="15">BANHO</text></g>
+        <g transform="translate(447 18)"><use href="#sign"/><text y="15">COZINHAS</text></g>
+        <g transform="translate(560 18)"><use href="#sign"/><text y="15" font-size="9">REVESTIMENTOS</text></g>
+        <g transform="translate(669 18)"><use href="#sign"/><text y="15">PINTURA</text></g>
+        <g transform="translate(775 18)"><use href="#sign"/><text y="15">ARRUMAÇÃO</text></g>
+        <g transform="translate(895 18)"><use href="#sign"/><text y="15">JARDIM</text></g>
+      </g>
+    </g>
+    <path d="M245 22h550m-550 34h550" stroke="#fff" stroke-width="5" opacity=".94"/>
+    <path fill="#f8eaca" d="M2 205h804v23H2z"/>
+    <path d="M2 206h804M2 227h804" stroke="#dca747" stroke-width="1.5"/>
+    <path d="M14 217H795" stroke="#fefcf3" stroke-width="3.6" stroke-dasharray="15 11"/>
+    <rect x="602" y="259" width="86" height="94" rx="3" fill="url(#grass)" stroke="#fff" stroke-width="3"/>
+    <rect x="849" y="128" width="76" height="88" rx="3" fill="url(#grass)" stroke="#fff" stroke-width="3"/>
+    <!-- Materiais e exterior -->
+    <g color="#5f626c">
+      <use href="#rack" transform="translate(10 13) matrix(0 1 1 0 0 0)"/>
+      <use href="#rack" transform="translate(92 13) matrix(0 1 1 0 0 0)"/>
+      <use href="#rack" transform="translate(171 13) matrix(0 1 1 0 0 0)"/>
+      <use href="#stack" transform="translate(13 44)"/>
+      <use href="#stack" transform="translate(46 44)"/>
+      <use href="#stack" transform="translate(100 47) matrix(0 1 1 0 0 0)"/>
+      <use href="#stack" transform="translate(100 79) matrix(0 1 1 0 0 0)"/>
+      <use href="#stack" transform="translate(193 43)"/>
+      <use href="#rack" x="14" y="122"/><use href="#rack" x="48" y="122"/>
+      <use href="#stack" x="102" y="125"/><use href="#stack" x="136" y="125"/>
+      <use href="#panels" x="190" y="123"/><use href="#panels" x="222" y="123"/>
+      <use href="#bay" transform="translate(14 233) scale(.8)"/>
+      <use href="#bay" transform="translate(48 233) scale(.8)"/>
+      <use href="#pallet" x="102" y="237"/><use href="#pallet" x="138" y="237"/>
+      <use href="#pallet" x="102" y="274"/><use href="#pallet" x="138" y="274"/>
+      <use href="#panels" transform="translate(219 235) scale(.8)"/>
+      <use href="#pallet" x="11" y="303"/><use href="#pallet" x="48" y="303"/>
+      <use href="#pallet" x="11" y="340"/><use href="#pallet" x="48" y="340"/>
+      <use href="#pallet" x="102" y="311"/><use href="#pallet" x="138" y="311"/>
+      <use href="#pallet" x="102" y="348"/><use href="#pallet" x="138" y="348"/>
+      <use href="#panels" transform="translate(14 381) scale(.94)"/>
+      <use href="#panels" transform="translate(50 381) scale(.94)"/>
+      <use href="#stack" transform="translate(103 399) matrix(0 1 1 0 0 0)"/>
+      <g color="#367596">
+        <use href="#bay" transform="translate(185 302) matrix(0 .72 .72 0 0 0)"/>
+        <use href="#bay" transform="translate(185 344) matrix(0 .72 .72 0 0 0)"/>
+        <use href="#bay" transform="translate(185 389) matrix(0 .72 .72 0 0 0)"/>
+        <use href="#bay" transform="translate(185 434) matrix(0 .72 .72 0 0 0)"/>
+      </g>
+    </g>
+    <!-- Exposições e lineares do lado de lá do corredor -->
+    <g color="#4c86a5">
+      <use href="#bay" transform="translate(250 80) matrix(0 1 1 0 0 0)"/>
+      <use href="#bay" transform="translate(330 80) matrix(0 1 1 0 0 0)"/>
+      <use href="#panels" transform="translate(413 80) matrix(0 1 1 0 0 0)"/>
+      <use href="#panels" transform="translate(514 80) matrix(0 1 1 0 0 0)"/>
+      <use href="#paint" transform="translate(605 80) matrix(0 1 1 0 0 0)"/>
+      <use href="#paint" transform="translate(678 80) matrix(0 .9 .9 0 0 0)"/>
+      <use href="#bay" transform="translate(754 81) matrix(0 .62 .62 0 0 0)"/>
+      <use href="#bay" x="249" y="118"/><use href="#bay" x="274" y="118"/><use href="#bay" x="299" y="118"/>
+      <use href="#bathroom" x="324" y="120"/>
+      <use href="#kitchen" x="399" y="117"/>
+      <use href="#bay" x="491" y="118"/>
+      <use href="#panels" x="520" y="118"/><use href="#panels" x="548" y="118"/><use href="#panels" x="577" y="118"/>
+    </g>
+    <use href="#paint" x="614" y="107"/><use href="#paint" x="639" y="107"/>
+    <use href="#paint" x="664" y="107"/><use href="#paint" x="689" y="107"/><use href="#paint" x="714" y="107"/>
+    <use href="#island" x="637" y="186"/><use href="#island" x="662" y="186"/>
+    <use href="#island" x="687" y="186"/><use href="#island" x="712" y="186"/>
+    <use href="#bay" x="750" y="118"/><use href="#bay" x="780" y="118"/>
+    <use href="#tubs" x="98" y="210"/><use href="#tubs" x="381" y="210"/><use href="#tubs" x="739" y="210"/>
+    <!-- Ferragens, ferramentas, climatização e eletricidade -->
+    <g color="#297c89">
+      <use href="#bay" transform="translate(264 235) matrix(0 1.24 1.24 0 0 0)"/>
+      <use href="#bay" transform="translate(264 264) matrix(0 1.24 1.24 0 0 0)"/>
+      <use href="#tool" transform="translate(264 292) matrix(0 1.24 1.24 0 0 0)"/>
+      <use href="#bay" x="244" y="306"/>
+      <use href="#tool" transform="translate(264 318) matrix(0 1.24 1.24 0 0 0)"/>
+      <use href="#tool" transform="translate(264 344) matrix(0 1.24 1.24 0 0 0)"/>
+      <use href="#tool" transform="translate(264 370) matrix(0 1.24 1.24 0 0 0)"/>
+      <use href="#bay" transform="translate(265 402) matrix(0 1.27 1.27 0 0 0)" color="#436a9c"/>
+      <use href="#bay" transform="translate(265 432) matrix(0 1.27 1.27 0 0 0)" color="#436a9c"/>
+      <use href="#bay" transform="translate(374 239) scale(1.34)"/>
+      <use href="#bay" transform="translate(392 390) scale(.8)" color="#37629c"/>
+      <use href="#bay" transform="translate(419 390) scale(.8)" color="#37629c"/>
+      <use href="#bay" transform="translate(446 390) scale(.8)" color="#37629c"/>
+    </g>
+    <!-- Decoração, iluminação e sazonal -->
+    <use href="#linen" transform="translate(410 242) scale(.9)"/>
+    <use href="#decor" x="439" y="247"/>
+    <use href="#linen" transform="translate(536 242) scale(.9)"/>
+    <use href="#linen" transform="translate(564 242) scale(.9)"/>
+    <use href="#linen" transform="translate(594 231) matrix(0 1.2 1.2 0 0 0)"/>
+    <use href="#bay" transform="translate(411 333) scale(.49)"/>
+    <use href="#bay" transform="translate(439 333) scale(.49)"/>
+    <use href="#bay" transform="translate(467 333) scale(.49)"/>
+    <use href="#lighting" x="486" y="350"/>
+    <use href="#parasol" x="644" y="308" color="#e53934"/>
+    <use href="#plant" x="616" y="339"/><use href="#plant" x="677" y="341"/>
+    <!-- Motocultura, jardim, Pet Shop e zona de plantas -->
+    <use href="#pet" x="826" y="15"/>
+    <use href="#stack" transform="translate(871 17) matrix(0 1 1 0 0 0)"/>
+    <use href="#stack" transform="translate(871 54) matrix(0 1 1 0 0 0)"/>
+    <g color="#13855c">
+      <use href="#bay" transform="translate(820 124) scale(1.2)"/>
+      <use href="#bay" transform="translate(930 124) scale(1.2)"/>
+      <use href="#parasol" x="886" y="181" color="#f0a40a"/>
+      <use href="#bay" transform="translate(721 244) matrix(0 1 1 0 0 0)"/>
+      <use href="#bay" transform="translate(721 271) matrix(0 1 1 0 0 0)"/>
+      <use href="#bay" transform="translate(721 301) matrix(0 1 1 0 0 0)"/>
+      <use href="#plant" x="718" y="349"/><use href="#plant" x="742" y="349"/>
+      <use href="#plant" x="766" y="349"/><use href="#plant" x="790" y="349"/>
+      <use href="#pet" transform="translate(718 389) scale(.8)"/>
+      <use href="#pet" transform="translate(748 389) scale(.8)"/>
+      <use href="#pet" transform="translate(778 389) scale(.8)"/>
+      <use href="#flowers" x="820" y="264" color="#ff595e"/>
+      <use href="#flowers" x="852" y="264" color="#ffbf20"/>
+      <use href="#flowers" x="895" y="264" color="#f3f5ec"/>
+      <use href="#flowers" x="927" y="264" color="#f87451"/>
+      <use href="#flowers" x="820" y="370" color="#ffb416"/>
+      <use href="#flowers" x="852" y="370" color="#eb4d58"/>
+      <use href="#tree" transform="translate(905 371) scale(.68)"/>
+      <use href="#tree" transform="translate(936 371) scale(.68)"/>
+      <use href="#tree" transform="translate(905 420) scale(.68)"/>
+      <use href="#tree" transform="translate(936 420) scale(.68)"/>
+    </g>
+    <!-- Balcão ilustrativo e entrada da loja -->
+    <g transform="translate(552 396)">
+      <path d="M0 0h46v29H0z" class="shadow"/>
+      <path d="M-14 8h46l14 14H0z" fill="#e1a922"/>
+      <path d="M32 8l14 14V0L32-14z" fill="#485767"/>
+      <path d="M-14-14h46v8H-5V8h-9z" fill="url(#slate)" stroke="#fff" stroke-width="1.6"/>
+      <path d="M-12-24H3l8 8H-4z" fill="#324256"/>
+    </g>
+    <use href="#plant" transform="translate(624 413) scale(1.45)"/>
+    <use href="#plant" transform="translate(654 413) scale(1.45)"/>
+    <use href="#tree" transform="translate(48 468) scale(.69)"/>
+    <use href="#tree" transform="translate(231 468) scale(.69)"/>
+    <use href="#tree" transform="translate(825 468) scale(.69)"/>
+    <path d="M393 521h215v34H393z" fill="#df2230"/>
+    <use href="#entrance" x="380" y="521"/>
+    <use href="#cart" x="448" y="536"/><use href="#cart" x="456" y="536"/>
+    <use href="#cart" x="464" y="536"/><use href="#cart" x="472" y="536"/><use href="#cart" x="480" y="536"/>
+    <use href="#post" x="430" y="559"/><use href="#post" x="466" y="559"/>
+    <use href="#post" x="502" y="559"/><use href="#post" x="538" y="559"/>
+    <use href="#post" x="619" y="559"/><use href="#post" x="655" y="559"/><use href="#post" x="691" y="559"/>
+    <use href="#tree" x="401" y="543"/><use href="#tree" x="719" y="547"/>
+  </g>
+</svg>
