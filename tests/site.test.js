@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createState,startDay,setStatus,dayReport,tasksFor} from '../src/model.js';
-import {content,shell,nav,types,detail,recordForm,results,dialog} from '../src/views.js';
+import {alertPanel,content,shell,nav,types,detail,recordForm,results,dialog} from '../src/views.js';
 import sprite from '../src/icons.js';
 
 const clock={date:'2026-12-19',time:'09:20'};
@@ -98,7 +98,7 @@ const homeUI={
   page:'inicio',clock:{...clock,time:'08:15'},date:clock.date,
   tab:'pending',priority:'',sort:'priority',zone:'',chart:'ring'
 };
-const overview=data=>content(data,homeUI).split('<div class="columns')[0];
+const overview=data=>content(data,homeUI).split('<section class="card task-panel">')[0];
 
 test('O destaque abre a próxima tarefa e acompanha o progresso da ronda',()=>{
   const data=structuredClone(state);
@@ -252,4 +252,33 @@ test('A pesquisa permite navegar sem acentos e os alertas só incluem registos',
   assert.match(results(state,'relatorios',clock),/data-value="relatorios"/);
   assert.match(results(state,'pedidos',clock),/data-value="pedidos"/);
   assert.doesNotMatch(results(state,'',clock,state.records),/page-result/);
+});
+
+test('Os marcadores abrem os pendentes ou a zona completa quando tudo está feito',()=>{
+  const data=createState();
+  startDay(data,clock.date);
+  const map=()=>content(data,{...homeUI,chart:'map'});
+  assert.equal(map().match(/class="location-pin /g).length,5);
+  assert.match(map(),/location-pin [^>]+data-value="Caixas" data-scope="pending"/);
+  for(const item of data.records.filter(r=>r.zone==='Caixas'))item.status=1;
+  assert.match(map(),/location-pin [^>]+data-value="Caixas" data-scope="all"/);
+});
+
+test('O sino mostra uma prioridade em atraso uma vez e ignora rotinas antigas',()=>{
+  const task={...state.records[0],time:'08:05',priority:0,title:'Ver <preço>'};
+  const panel=alertPanel({records:[task,{...task,date:'2026-12-18'}]},clock);
+  assert.equal(panel.match(/class="alert-item"/g).length,1);
+  assert.match(panel,/Ver &lt;preço&gt;/);
+  assert.match(panel,/Há 1 h 15 min/);
+  assert.match(panel,/Alta/);
+});
+
+test('Os modelos preenchem o título e o texto sem modificar a criação livre',()=>{
+  for(const [kind,title,field] of [['note','Passagem de turno','Por concluir'],['issue','Preço em falta','Artigo e referência']]){
+    const params={kind,date:clock.date,today:clock.date};
+    const form=recordForm({...params,preset:0});
+    assert.ok(form.includes('value="'+title+'"'));
+    assert.ok(form.includes('autofocus>• '+field));
+    assert.match(recordForm(params),/<textarea[^>]*><\/textarea>/);
+  }
 });

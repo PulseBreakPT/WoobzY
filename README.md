@@ -12,7 +12,9 @@ Escolhe o teu nome em [Definições](https://pulsebreakpt.github.io/WoobzY/#defi
 
 No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. O visto amarelo conclui-a de imediato. Usa **Desfazer** se te enganares. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente. O botão **Em atraso** mostra apenas as tarefas pendentes cujo prazo já passou, mantendo os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
 
-Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. O gráfico mostra a distribuição das tarefas pelas zonas. Toca numa fatia, numa barra ou no nome da zona para abrir a lista filtrada.
+Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. Em **Ver zonas**, o esquema ilustrativo da loja indica quantas tarefas faltam por zona. Toca num marcador para abrir os pendentes ou, numa zona concluída, consultar todas as tarefas. Os gráficos continuam disponíveis para comparar o total de tarefas por zona.
+
+O sino agrupa as ocorrências abertas, as tarefas em atraso e as prioridades altas. Uma tarefa prioritária em atraso aparece uma só vez. Em **Notas** e **Ocorrências**, podes começar com um modelo editável. Só fica registado quando tocas em **Guardar**.
 
 | Área | Como usar |
 | --- | --- |
@@ -23,7 +25,7 @@ Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe 
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
 | Ocorrências | Registar situações e acompanhar a resolução. |
 | Pedidos de cliente | Consultar os prazos de **Hoje** ou **Em atraso**. Registar o seguimento num cofre local separado. |
-| Relatórios | Rever pendentes e ocorrências, copiar o resumo ou descarregar um ficheiro de texto. |
+| Relatórios | Rever ocorrências e pendentes, pré-visualizar o resumo, copiá-lo, guardar o texto ou imprimir em A4. |
 | Definições | Alterar o perfil, escolher o tema e gerir cópias de segurança. |
 
 Em **Ações rápidas**, podes criar uma nota, registar uma ocorrência, abrir os pedidos de cliente ou consultar a passagem de turno em **Ver resumo**.

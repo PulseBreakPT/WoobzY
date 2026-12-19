@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 380" fill="none">
+  <title>Esquema ilustrativo das cinco zonas da loja</title>
+  <defs>
+    <linearGradient id="slab" x2=".8" y2="1">
+      <stop stop-color="#f8fbff"/><stop offset="1" stop-color="#dde7ef"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffec94"/><stop offset="1" stop-color="#ffbe30"/>
+    </linearGradient>
+    <pattern id="tiles" width="22" height="22" patternUnits="userSpaceOnUse">
+      <rect width="22" height="22" stroke="#b6c8d6" stroke-width="1" opacity=".56"/>
+    </pattern>
+    <pattern id="stock" width="34" height="14" patternUnits="userSpaceOnUse">
+      <path fill="#556478" d="M0 0h34v14H0z"/>
+      <path fill="#ffb138" d="M2 3h7v10H2zM11 3h6v10h-6z"/>
+      <path fill="#e2eff5" d="M19 5h6v8h-6zM26 5h6v8h-6z"/>
+      <path stroke="#db5542" stroke-width="3" d="M19 8h13"/>
+      <path stroke="#cfdce7" stroke-width="2" d="M0 13h34"/>
+    </pattern>
+    <filter id="blur" x="-.1" y="-.2" width="1.2" height="1.5">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <!-- Estante dupla com topo de exposição. -->
+    <g id="aisle">
+      <path d="M0 0l44 19-101 45-46-20z" fill="#6a829c" opacity=".32"/>
+      <path d="M-103 44V1L0-43V0z" fill="#637687"/>
+      <path d="M30-30v43L-73 57V14z" fill="#566476"/>
+      <g transform="matrix(-1 .43 0 1 30 -30)">
+        <path d="M0 0h103v42H0z" fill="url(#stock)"/>
+        <path d="M0 0v42m34-42v42m34-42v42m34-42v42" stroke="#3b5064" stroke-width="3"/>
+        <path d="M-1 1h105" stroke="#ff7532" stroke-width="4"/>
+      </g>
+      <path d="M0-43l30 13-103 44-30-13z" fill="#fcfeff"/>
+      <path d="M-94 1l94-40 21 9-94 40z" fill="#c8d5e0"/>
+      <path d="M-75-7l21 9m2-19 21 9m2-19 21 9" stroke="#f8fafc" stroke-width="2"/>
+      <g transform="matrix(1 .43 0 1 -103 1)">
+        <path fill="#048876" d="M0 0h30v43H0z"/>
+        <path fill="#20c8a9" d="M0 0h30v10H0z"/>
+        <path stroke="#fff" stroke-width="2" d="M5 5h20"/>
+        <path fill="#184b52" d="M3 13h24v26H3z"/>
+        <path fill="#ffdb58" d="M5 17h8v8H5zM15 17h9v8h-9zM5 29h8v8H5zM15 29h9v8h-9z"/>
+        <path stroke="#e6fffa" stroke-width="2" d="M3 26h24M3 38h24"/>
+      </g>
+    </g>
+    <g id="box">
+      <path fill="#c17d3d" d="M0 0v-19l22-9v19z"/>
+      <path fill="#e5a564" d="M0 0v-19l-26-11v19z"/>
+      <path fill="#ffd291" d="M-26-30l22-9 26 11-22 9z"/>
+      <path stroke="#fff0bd" stroke-width="4" d="M-13-24l22-10"/>
+      <path fill="#fffcf0" d="M-21-23l10 4v6l-10-4z"/>
+      <path fill="#735835" d="M6-17l10-4v3L6-14z"/>
+    </g>
+    <g id="rack" transform="matrix(1 .43 0 1 0 0)">
+      <path fill="#594e7a" d="M0-61h114V0H0z"/>
+      <g fill="#e7ac6e">
+        <path d="M5-53h23v21H5zM30-53h22v21H30zM61-53h20v21H61zM83-53h26v21H83z"/>
+        <path d="M5-24h47v20H5zM61-24h48v20H61z"/>
+      </g>
+      <path stroke="#faddac" stroke-width="4" d="M17-53v11m24-11v11m30-11v11m25-11v11M29-24v13m56-13v13"/>
+      <path stroke="#fff" stroke-width="4" d="M9-38h7m55 0h7M9-10h8m49 0h8"/>
+      <path stroke="#ff8837" stroke-width="5" d="M0-59h114M0-29h114M0-2h114"/>
+      <path stroke="#394a66" stroke-width="5" d="M0-63V2m57-65V2m57-65V2"/>
+    </g>
+    <g id="till">
+      <path d="M-65 27l30 13 78-31-26-12z" fill="#577396" opacity=".3"/>
+      <path fill="#284c7b" d="M24-7v18l-64 27V20z"/>
+      <path fill="#5594ef" d="M-65 9l25 11v18l-25-11z"/>
+      <path fill="#f3faff" d="M0-18l24 11-64 27-25-11z"/>
+      <path fill="#35465c" d="M0-15l17 8-29 12-17-7z"/>
+      <path fill="#397ce4" d="M-33-2l22 10-28 12-21-10z"/>
+      <path stroke="#fff" stroke-width="3" d="M-59 18l13 6"/>
+      <path stroke="#152439" stroke-width="5" d="M-30 6v-17"/>
+      <path fill="#233a53" d="M-39-21l18 8v14l-18-8z"/>
+      <path fill="#9ae2f7" d="M-36-17l12 5v8l-12-5z"/>
+      <path stroke="#91a2ae" stroke-width="2" d="M6-14v-26"/>
+      <path fill="#367af2" d="M-4-48l20 9v14l-20-9z"/>
+      <path d="M1-39l10 4" stroke="white" stroke-width="3"/>
+    </g>
+    <g id="palm">
+      <ellipse cx="9" cy="0" rx="29" ry="9" fill="#758781" opacity=".25"/>
+      <path fill="#e79a57" d="M-15-16l4 16q11 6 22 0l4-16z"/>
+      <ellipse cy="-16" rx="15" ry="6" fill="#976444" stroke="#ffc28a" stroke-width="4"/>
+      <path d="M0-16q-3-31 6-54" stroke="#90613a" stroke-width="7" stroke-linecap="round"/>
+      <path d="M-2-26l5-3m-5-9 5-2m-4-8 5-3" stroke="#d79862" stroke-width="3"/>
+      <g transform="translate(6 -66)">
+        <path d="M0 0Q-25-28-42 1q14-9 42-1M0 0Q-10-33 20-30Q6-23 0 0M0 0Q35-22 40 14Q23-5 0 0" fill="#21836c"/>
+        <path d="M0 0Q-33-4-35 22Q-20 8 0 0M0 0q18-1 16 31Q10 15 0 0" fill="#146954"/>
+        <path d="M0 0q14-29 40-12Q16-13 0 0M0 0q-27-6-12-27Q-12-12 0 0M0 0q-20 8-16 29Q-3 15 0 0" fill="#6db23b"/>
+      </g>
+    </g>
+    <g id="garden">
+      <path d="M0 0l68 29 18-8-69-30z" fill="#59a769"/>
+      <path d="M0 0l68 29v9L0 9z" fill="#e3b27e"/>
+      <path d="M68 29l18-8v9l-18 8z" fill="#ae7442"/>
+      <g fill="#41844a"><circle cx="16" cy="-7" r="13"/><circle cx="41" cy="5" r="17"/><circle cx="66" cy="14" r="14"/></g>
+      <path stroke="#82bf48" stroke-width="14" stroke-linecap="round" d="M12-10l20 8m10-1 24 11"/>
+      <path stroke="#ff785c" stroke-linecap="round" stroke-width="6" d="M14-10h1m17 10h1m19 4h1m10 8h1"/>
+    </g>
+  </defs>
+
+  <g transform="translate(330 60)">
+    <!-- Pavimento, fachadas e marcações de circulação. -->
+    <path d="M0 8l360 155-300 129-360-155z" transform="translate(4 7)" fill="#172944" opacity=".23" filter="url(#blur)"/>
+    <path d="M-300 129L60 284l300-129v11L60 295l-360-155z" fill="#9eb0c3"/>
+    <path d="M-300 129L60 284v11l-360-155z" fill="#c7d2df"/>
+    <g transform="matrix(1 .43 -1 .43 0 0)">
+      <path d="M0 0h360v300H0z" fill="url(#slab)"/>
+      <path d="M0 0h360v300H0z" fill="url(#tiles)"/>
+      <path d="M214 0h146v110H214z" fill="#e0d7fa"/>
+      <path d="M0 217h360v83H0z" fill="#ffdf91"/>
+      <path d="M180 217h76v83h-76z" fill="#ffecc6"/>
+      <path d="M1 146h224v63H1z" fill="#ffcdc7"/>
+      <path d="M228 115h127v93H228z" fill="#c0dafa"/>
+      <path d="M0 176h218M190 176v105" stroke="#fff" stroke-width="6" stroke-dasharray="14 9"/>
+      <path d="M262 226h88m-330 0h136" stroke="white" stroke-width="4" stroke-dasharray="7 6"/>
+      <path d="M205 275h30l-15 17zM89 166l20 10-20 10z" fill="white"/>
+    </g>
+    <path d="M0 0l-219 94V42L0-52z" fill="#eef2f8"/>
+    <path d="M0 0l360 155v-52L0-52z" fill="#c3d0df"/>
+    <path d="M-219 42L0-52l360 155" stroke="#e5252d" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M-219 50L0-44l360 155" stroke="#ffcd1f" stroke-width="4"/>
+    <path d="M213 90v-51" stroke="#9eacc2" stroke-width="7"/>
+    <path d="M230 61l18-8 115 49-18 8z" fill="#eef4ff"/>
+    <path d="M345 110l18-8v63l-18 7z" fill="#5a6981"/>
+    <use href="#rack" x="231" y="123"/>
+    <use href="#box" x="177" y="136"/><use href="#box" x="205" y="148"/>
+    <use href="#box" x="178" y="116"/>
+    <use href="#box" x="238" y="161"/><use href="#box" x="265" y="173"/>
+    <use href="#aisle" x="-14" y="21"/>
+    <use href="#aisle" x="40" y="44"/>
+    <use href="#aisle" x="94" y="67"/>
+    <use href="#aisle" x="148" y="90"/>
+    <use href="#till" x="106" y="158"/>
+    <use href="#till" x="152" y="178"/>
+    <use href="#till" x="198" y="198"/>
+    <path d="M-214 96l167 72m93 40 98 42" stroke="#fff" stroke-width="9"/>
+    <path d="M-214 91l167 72m93 40 98 42" stroke="#ec3137" stroke-width="7"/>
+    <use href="#garden" x="-221" y="130"/>
+    <use href="#garden" x="-140" y="165"/>
+    <use href="#palm" x="-268" y="138"/>
+    <use href="#palm" x="-174" y="191" transform="translate(-28 29) scale(.85)"/>
+    <use href="#garden" x="-148" y="183"/>
+    <use href="#garden" x="27" y="254"/>
+    <use href="#palm" x="69" y="272"/>
+  </g>
+</svg>

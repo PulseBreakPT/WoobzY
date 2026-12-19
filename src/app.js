@@ -2,9 +2,9 @@ import {createRequests} from '../pedidos/painel.js';
 import sprite from './icons.js';
 import {
   STORE_KEY, ZONES, now, shift, shiftMonth, validDate, createState, startDay,
-  tasksFor, totals, isDone, isActive, alerts, putRecord, setStatus, dayReport, parseBackup
+  tasksFor, totals, isDone, isActive, putRecord, setStatus, dayReport, parseBackup
 } from './model.js';
-import {shell, content, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, empty} from './views.js';
+import {shell, content, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, alertPanel} from './views.js';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
@@ -24,7 +24,7 @@ try {
 const ui = {
   page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
   calendar:matchMedia('(min-width:860px)').matches?'month':'week',
-  date:clock.date, chart:'ring', collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, clock, blocked
+  date:clock.date, chart:'map', collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
 };
 
 function persist() {
@@ -127,6 +127,7 @@ function route({keep=false}={}) {
     resetFilter();
     ui.date=clock.date;
     ui.list='open';
+    ui.reportView='list';
     ui.roundZone='';
     ui.roundMode='list';
     ui.roundIndex=0;
@@ -179,13 +180,25 @@ function tick() {
 }
 setInterval(tick,15000);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) tick(); });
-function form(kind, item, zone) {
+function form(kind, item, zone, preset) {
   if (!Object.hasOwn(types,kind)) return;
   const title = types[kind][0].toLowerCase();
   const date = ui.page==='agenda' ? ui.date : clock.date;
-  pop((item?'Editar ':'Nova ')+title,recordForm({kind,date,item,zone,today:clock.date}), 'editor');
+  pop((item?'Editar ':'Nova ')+title,recordForm({kind,date,item,zone,today:clock.date,preset}), 'editor');
+  if (preset!==undefined) {
+    const field=modal.querySelector('textarea');
+    const start=field.value.indexOf('\n')+1;
+    field.setSelectionRange(start,start);
+  }
 }
 function findRecord(id) { return state.records.find(r=>isActive(r) && r.id===id); }
+function showAlerts(backTo='') {
+  pop('Alertas de hoje',alertPanel(state,clock),'alerts-dialog');
+  if (backTo) {
+    const previous=[...modal.querySelectorAll('.alert-item')].find(el=>el.dataset.id===backTo);
+    previous?.focus();
+  }
+}
 function showRecord(item) {
   if (!item) return;
   pop(types[item.kind][0],detail(item,clock));
@@ -211,6 +224,10 @@ function manualCopy() {
   pop('Copiar resumo','<textarea class="summary" aria-label="Resumo do dia" readonly>'+html(summary())+'</textarea>');
   modal.querySelector('textarea').select();
 }
+function scrollToPanel(panel,block='center') {
+  panel?.focus({preventScroll:true});
+  panel?.scrollIntoView({block,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+}
 function focusStep() {
   const target=$('.focus-step h2')||$('.guided');
   target?.focus({preventScroll:true});
@@ -222,6 +239,7 @@ function handle(btn) {
   switch (act) {
     case 'go': return go(value);
     case 'new': return form(value, null, ui.page==='ronda'?ui.roundZone:ui.zone);
+    case 'preset': return form(value,null,'',Number(id));
     case 'open': return showRecord(record);
     case 'edit': return form(record.kind,record);
     case 'close': return close();
@@ -259,11 +277,12 @@ function handle(btn) {
       state.theme = state.theme==='light' ? 'dark' : 'light';
     });
     case 'search': return search();
-    case 'alert': {
-      const list=alerts(state.records,clock.date,clock.time).filter(r=>!r.routine||r.date===clock.date);
-      return pop('Atenção hoje',list.length?
-        '<p class="paragraph">Prioridades, atrasos e ocorrências em aberto.</p>'+results(state,'',clock,list):
-        empty('Bell','Sem alertas','Está tudo em dia.'));
+    case 'alert': return showAlerts();
+    case 'alerts-back': return showAlerts(id);
+    case 'alert-detail': {
+      if(!record)return showAlerts();
+      const back=button('alerts-back','Voltar aos alertas','ChevronLeft','text-btn back-alerts','',id);
+      return pop(types[record.kind][0],back+detail(record,clock));
     }
     case 'quick': {
       const colors={task:'blue',note:'amber',issue:'red'};
@@ -287,10 +306,13 @@ function handle(btn) {
       break;
     }
     case 'select-zone':
-      resetFilter('all',value); go('tarefas',true); return;
+      resetFilter(btn.dataset.scope||'all',value); go('tarefas',true); return;
     case 'filter': return pop('Filtrar tarefas',filterForm(ui));
     case 'summary': resetFilter(value); go('tarefas',true); return;
     case 'full-list': return go('tarefas',true);
+    case 'areas':
+      if (ui.chart!=='map') {ui.chart='map';render();}
+      return scrollToPanel($('#zones'),'start');
     case 'chart': ui.chart=value; break;
     case 'round-mode':
       ui.roundMode=value;
@@ -317,12 +339,7 @@ function handle(btn) {
       else $('.round-filter.active')?.focus({preventScroll:true});
       return;
     }
-    case 'now': {
-      const line=$('#now-line');
-      line?.focus({preventScroll:true});
-      line?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-      return;
-    }
+    case 'now': return scrollToPanel($('#now-line'));
     case 'calendar': ui.calendar=value; break;
     case 'day': ui.date=value; break;
     case 'shift-month':
@@ -333,6 +350,8 @@ function handle(btn) {
     }
     case 'today': ui.date=clock.date; break;
     case 'download': saveFile('woobzy-'+clock.date+'.json',JSON.stringify(state,null,2),'application/json');return;
+    case 'report-view': ui.reportView=value; break;
+    case 'print-report': window.print(); return;
     case 'download-report': saveFile('ronda-'+clock.date+'.txt',summary(),'text/plain;charset=utf-8');return;
     case 'copy': return copyReport();
     case 'import': $('#import').click();return;
