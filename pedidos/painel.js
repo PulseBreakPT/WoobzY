@@ -57,10 +57,79 @@ let rows=[],key,salt,saved,editId,metric='',busy=false,timeout;
 const encode=a=>btoa(Array.from(new Uint8Array(a),x=>String.fromCharCode(x)).join(''));
 const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
 const utf=new TextEncoder(), decoder=new TextDecoder();
-async function derive(pass,s){
+const deviceName=keyName+".device";
+const deviceReady=()=>Boolean(window.isSecureContext && window.PublicKeyCredential && navigator.credentials?.create && navigator.credentials?.get);
+async function derive(pass,s,extractable=false){
   const material=await crypto.subtle.importKey('raw',utf.encode(pass),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:s,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:s,iterations:600000},material,{name:'AES-GCM',length:256},extractable,['encrypt','decrypt']);
 }
+function deviceSettings(box){
+  try{
+    const entry=JSON.parse(localStorage.getItem(deviceName));
+    return box?.v===1&&entry?.v===1&&entry.vaultSalt===box.salt?entry:null;
+  }catch{return null;}
+}
+async function prfKey(credential,usage){
+  const first=credential?.getClientExtensionResults()?.prf?.results?.first;
+  const flags=credential?.response?.authenticatorData;
+  if(!first||first.byteLength!==32||(flags&&!(new Uint8Array(flags)[32]&4)))throw Error('PRF unavailable');
+  return crypto.subtle.importKey('raw',first,'AES-GCM',false,[usage]);
+}
+const random=n=>crypto.getRandomValues(new Uint8Array(n));
+const deviceDetails=(id,input)=>navigator.credentials.get({publicKey:{
+  challenge:random(32),rpId:location.hostname,timeout:60000,userVerification:'required',
+  allowCredentials:[{type:'public-key',id}],extensions:{prf:{eval:{first:input}}}
+}});
+async function enrollDevice(extractable,box){
+  const input=random(32);
+  const c=await navigator.credentials.create({publicKey:{
+    challenge:random(32),rp:{name:'WoobzY Faro',id:location.hostname},
+    user:{id:random(32),name:'cofre-local-woobzy',displayName:'Cofre local do WoobzY'},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},
+    attestation:'none',timeout:60000,extensions:{prf:{eval:{first:input}}}
+  }});
+  if(!c||c.getClientExtensionResults()?.prf?.enabled!==true)throw Error('PRF unavailable');
+  // Always verify that authentication returns the PRF, even if creation did.
+  const asserted=await deviceDetails(c.rawId,input);
+  if(!asserted||encode(asserted.rawId)!==encode(c.rawId))throw Error('Credential mismatch');
+  const wrapper=await prfKey(asserted,'wrapKey'),iv=random(12);
+  const wrapped=await crypto.subtle.wrapKey('raw',extractable,wrapper,{name:'AES-GCM',iv,additionalData:utf.encode(box.salt)});
+  if(localStorage.getItem(keyName)!==saved)throw Error('Vault changed');
+  localStorage.setItem(deviceName,JSON.stringify({v:1,vaultSalt:box.salt,id:encode(c.rawId),input:encode(input),iv:encode(iv),wrapped:encode(wrapped)}));
+}
+async function readBox(box){
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(box.iv)},key,decode(box.cipher));
+  const decoded=JSON.parse(decoder.decode(plain));
+  if(!Array.isArray(decoded))throw Error('Invalid vault');
+  rows=decoded;
+}
+function showOpen(){
+  gate.hidden=true;$('#actions').hidden=$('#board').hidden=false;render();resetTimer();if(element.isConnected)$('#new').focus();
+}
+function busyState(on){
+  busy=on;
+  ['#enter','#device-open','#device-enable','#device-disable'].forEach(sel=>$(sel).disabled=on);
+  if(!on&&leavePending){leavePending=false;lock(true);}
+}
+$('#device-open').onclick=async()=>{
+  if(busy||!deviceReady())return;
+  busyState(true);$('#message').textContent='';
+  try{
+    saved=localStorage.getItem(keyName);
+    const box=JSON.parse(saved),entry=deviceSettings(box);
+    if(!entry)throw Error('No device');
+    const asserted=await deviceDetails(decode(entry.id),decode(entry.input));
+    if(!asserted||encode(asserted.rawId)!==entry.id)throw Error('Credential mismatch');
+    const wrapper=await prfKey(asserted,'unwrapKey');
+    key=await crypto.subtle.unwrapKey('raw',decode(entry.wrapped),wrapper,{name:'AES-GCM',iv:decode(entry.iv),additionalData:utf.encode(box.salt)},'AES-GCM',false,['encrypt','decrypt']);
+    if(localStorage.getItem(keyName)!==saved)throw Error('Vault changed');
+    salt=decode(box.salt);await readBox(box);showOpen();
+  }catch{
+    key=null;salt=null;rows=[];
+    $('#message').textContent='O dispositivo não abriu o cofre. Podes usar a frase-passe.';
+  }finally{busyState(false);}
+};
 async function commit(next){
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf.encode(JSON.stringify(next)));
@@ -74,7 +143,12 @@ function reveal(visible){
 }
 $('#reveal').onclick=()=>reveal($('#pass').type==='password');
 function mode(){
-  let exists=false;try{exists=localStorage.getItem(keyName)!==null;}catch{}
+  let exists=false,entry=null;try{const raw=localStorage.getItem(keyName);exists=raw!==null;entry=deviceSettings(JSON.parse(raw));}catch{}
+  const supported=exists&&deviceReady();
+  $('#device-open').hidden=!(supported&&entry);
+  $('#device-enable').hidden=!(supported&&!entry);
+  $('#device-disable').hidden=!(supported&&entry);
+  $('#device-hint').hidden=!supported;
   $('#gate-title').textContent=exists?'Abrir cofre local':'Criar cofre local';
   $('#enter').textContent=exists?'Abrir cofre':'Criar cofre';
   $('#pass-hint').textContent=exists?'Introduz a frase-passe que usaste para criar o cofre.':'Usa uma frase-passe única com pelo menos 12 caracteres.';
@@ -95,7 +169,7 @@ function lock(silent=false){
   if(!silent&&element.isConnected){notify('Cofre bloqueado.');$('#pass').focus();}
 }
 $('#unlock').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;busy=true;$('#enter').disabled=true;$('#message').textContent='';
+  e.preventDefault();if(busy)return;const action=e.submitter?.id;busyState(true);$('#message').textContent='';
   const input=$('#pass');const pass=input.value;input.value='';reveal(false);
   try{
     saved=localStorage.getItem(keyName);
@@ -103,16 +177,25 @@ $('#unlock').addEventListener('submit',async e=>{
     if(box?.v!==1&&box)throw Error();
     salt=box?decode(box.salt):crypto.getRandomValues(new Uint8Array(16));
     key=await derive(pass,salt);
-    if(box){
-      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(box.iv)},key,decode(box.cipher));
-      rows=JSON.parse(decoder.decode(plain));if(!Array.isArray(rows))throw Error();
-    }else await commit([]);
-    gate.hidden=true;$('#actions').hidden=$('#board').hidden=false;render();resetTimer();$('#new').focus();
+    if(box)await readBox(box);else await commit([]);
+    if(action==='device-enable'&&box&&deviceReady()){
+      try{
+        await enrollDevice(await derive(pass,salt,true),box);
+        if(!leavePending)notify('Desbloqueio do dispositivo ativado. Mantém a frase-passe como alternativa.');
+      }catch{
+        if(!leavePending)notify('Não foi possível ativar neste navegador. O cofre continua a abrir com a frase-passe.');
+      }
+    }
+    if(action==='device-disable'){
+      localStorage.removeItem(deviceName);
+      if(!leavePending)notify('Desbloqueio do dispositivo desativado neste navegador.');
+    }
+    showOpen();
   }catch{
     key=null;salt=null;rows=[];
     $('#message').textContent='Não foi possível abrir o cofre. Confirma a frase-passe e se o navegador permite guardar dados.';
     if(element.isConnected)input.focus();
-  }finally{busy=false;$('#enter').disabled=false;if(leavePending){leavePending=false;lock(true);}}
+  }finally{busyState(false);}
 });
 for(const evt of ['pointerdown','keydown','input'])document.addEventListener(evt,resetTimer,{passive:true});
 window.addEventListener('storage',e=>{if(e.key===keyName&&!busy){lock();mode();}});

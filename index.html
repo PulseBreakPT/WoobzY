@@ -39,6 +39,12 @@
           </div>
           <p id="pass-hint" class="hint">Usa uma frase-passe única com pelo menos 12 caracteres.</p>
           <button class="btn primary" type="submit" id="enter">Abrir cofre</button>
+          <div class="actions">
+            <button type="button" class="btn secondary" id="device-open" hidden>Abrir com o dispositivo</button>
+            <button type="submit" class="btn secondary" id="device-enable" hidden>Ativar desbloqueio do dispositivo</button>
+            <button type="submit" class="btn secondary" id="device-disable" hidden>Desativar desbloqueio do dispositivo</button>
+          </div>
+          <p id="device-hint" class="hint" hidden>Para ativar ou desativar, introduz a frase-passe. O navegador pode pedir a impressão digital ou o código do ecrã.</p>
         </form>
       </div>
       <aside class="gate-info" aria-label="Cuidados com os dados">
@@ -50,7 +56,7 @@
         <div>
           <svg class="icon" aria-hidden="true" width="22" height="22"><use href="#i-Database"/></svg>
           <h3>Sem recuperação</h3>
-          <p>Se perderes a frase-passe ou limpares os dados do navegador, perdes o acesso aos pedidos. A cópia do painel não os inclui.</p>
+          <p>Guarda a frase-passe para voltares a abrir o cofre se o desbloqueio do dispositivo deixar de funcionar. Limpar os dados do navegador apaga os pedidos. A cópia do painel não os inclui.</p>
         </div>
         <div>
           <svg class="icon" aria-hidden="true" width="22" height="22"><use href="#i-Shield"/></svg>
