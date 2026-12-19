@@ -1,3 +1,4 @@
+import {PLAN_ZOOM, selection, selectLocation} from './faro-plan.js';
 import {FARO_ZOOM, faroDepartment} from './faro-map.js';
 import {createRequests} from '../pedidos/painel.js';
 import sprite from './icons.js';
@@ -5,7 +6,7 @@ import {
   STORE_KEY, ZONES, now, shift, shiftMonth, validDate, createState, startDay,
   tasksFor, totals, isDone, isActive, putRecord, setStatus, dayReport, parseBackup
 } from './model.js';
-import {shell, content, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, alertPanel} from './views.js';
+import {shell, content, planDirectory, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, alertPanel} from './views.js';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
@@ -25,7 +26,8 @@ try {
 const ui = {
   page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
   calendar:matchMedia('(min-width:860px)').matches?'month':'week',
-  date:clock.date, chart:'map', faroZoom:0, faroArea:'corredor', faroPan:null, faroNext:null, collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
+  plan:{zoom:0,section:'',code:'',query:''},
+  date:clock.date, chart:'iso', faroZoom:0, faroArea:'corredor', faroPan:null, faroNext:null, collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
 };
 
 function persist() {
@@ -41,6 +43,23 @@ function persist() {
   } catch {blocked = true;}
 }
 if (startDay(state,clock.date)) persist();
+function mapCenter(viewport) {
+  return [(viewport.scrollLeft+viewport.clientWidth/2)/viewport.scrollWidth,
+    (viewport.scrollTop+viewport.clientHeight/2)/viewport.scrollHeight];
+}
+function centerMap(viewport,target) {
+  if (!target) return;
+  viewport.scrollLeft=target[0]*viewport.scrollWidth-viewport.clientWidth/2;
+  viewport.scrollTop=target[1]*viewport.scrollHeight-viewport.clientHeight/2;
+}
+// Mantém o marcador à vista se a largura mudar, por exemplo ao rodar o telemóvel.
+let planWidth=0;
+const planResize=new ResizeObserver(([entry])=>{
+  const viewport=entry.target;
+  if (!viewport.isConnected || viewport.clientWidth===planWidth) return;
+  planWidth=viewport.clientWidth;
+  if (ui.plan.zoom) centerMap(viewport,selection(ui.plan).position);
+});
 function render() {
   ui.clock = clock;
   ui.blocked = blocked || conflict;
@@ -50,19 +69,26 @@ function render() {
   if (ui.page==='pedidos') requests ??= createRequests($('#requests-template'),toast);
   else requests?.leave();
   requests?.element.remove();
-  const currentMap=$('.faro-scroll');
-  if (currentMap) {
-    ui.faroPan=[(currentMap.scrollLeft+currentMap.clientWidth/2)/currentMap.scrollWidth,
-      (currentMap.scrollTop+currentMap.clientHeight/2)/currentMap.scrollHeight];
+  const currentPlan=$('.plan-viewport');
+  const listTop=$('.plan-list')?.scrollTop;
+  if (currentPlan) {
+    ui.plan.pan=mapCenter(currentPlan);
+    planResize.unobserve(currentPlan);
   }
+  const currentMap=$('.faro-scroll');
+  if (currentMap) ui.faroPan=mapCenter(currentMap);
   app.innerHTML = shell(state,ui,content(state,ui));
+  const nextPlan=$('.plan-viewport');
+  if (nextPlan) {
+    centerMap(nextPlan,ui.plan.next??ui.plan.pan);
+    planWidth=nextPlan.clientWidth;
+    planResize.observe(nextPlan);
+    if (listTop) $('.plan-list').scrollTop=listTop;
+    ui.plan.next=null;
+  }
   const nextMap=$('.faro-scroll');
   if (nextMap) {
-    const target=ui.faroNext??ui.faroPan;
-    if (target) {
-      nextMap.scrollLeft=target[0]*nextMap.scrollWidth-nextMap.clientWidth/2;
-      nextMap.scrollTop=target[1]*nextMap.scrollHeight-nextMap.clientHeight/2;
-    }
+    centerMap(nextMap,ui.faroNext??ui.faroPan);
     ui.faroNext=null;
   }
   if(ui.page==='pedidos') $('#requests-mount').append(requests.element);
@@ -186,11 +212,13 @@ function tick() {
     ui.roundIndex=0;
     if (ui.page==='pedidos') requests?.refreshDay();
   }
-  if (!modal.open && !$('#edit[open]') && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas','agenda','ronda'].includes(ui.page))) {
+  if (!modal.open && !$('#edit[open]') && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas','agenda','ronda','planta'].includes(ui.page))) {
     const focus = document.activeElement;
+    const wasMap=focus?.classList.contains('plan-viewport');
     const idx = [...app.querySelectorAll('button,a')].indexOf(focus);
     render();
-    if (idx>=0) app.querySelectorAll('button,a')[idx]?.focus({preventScroll:true});
+    if (wasMap) $('.plan-viewport')?.focus({preventScroll:true});
+    else if (idx>=0) app.querySelectorAll('button,a')[idx]?.focus({preventScroll:true});
   }
 }
 setInterval(tick,15000);
@@ -326,9 +354,48 @@ function handle(btn) {
     case 'summary': resetFilter(value); go('tarefas',true); return;
     case 'full-list': return go('tarefas',true);
     case 'areas':
-      if (!['map','faro','zones-list'].includes(ui.chart)) {ui.chart='map';render();}
+      if (!['iso','map','faro','zones-list'].includes(ui.chart)) {ui.chart='iso';render();}
       return scrollToPanel($('#zones'),'start');
     case 'chart': ui.chart=value; break;
+    case 'plan-reset':
+    case 'plan-clear':
+      Object.assign(ui.plan,{zoom:0,section:'',code:'',query:'',next:[.5,.5]});
+      render();
+      $('.plan-list').scrollTop=0;
+      $(act==='plan-clear'?'#plan-query':'.plan-viewport').focus({preventScroll:true});
+      return;
+    case 'plan-zoom': {
+      if (btn.getAttribute('aria-disabled')==='true') return;
+      const plan=ui.plan;
+      plan.zoom=value==='reset'?0:Math.min(PLAN_ZOOM.length-1,Math.max(0,plan.zoom+(value==='in'?1:-1)));
+      if (!plan.zoom) plan.next=[.5,.5];
+      else if (selection(plan).position) plan.next=selection(plan).position;
+      break;
+    }
+    case 'plan-select':
+    case 'plan-step': {
+      const plan=ui.plan;
+      if (act==='plan-step') {
+        const {point,section}=selection(plan);
+        if (!point) return;
+        const items=section.points;
+        const next=items[(items.indexOf(point)+Number(value)+items.length)%items.length];
+        plan.query='';
+        selectLocation(plan,next.section,next.code);
+      } else if (!selectLocation(plan,value,btn.dataset.code)) return;
+      render();
+      if (!plan.code) $('.plan-list').scrollTop=0;
+      const row=$('.plan-row[aria-pressed=true]');
+      if (row) {
+        const list=$('.plan-list');
+        const delta=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
+        if (delta<0 || delta+row.offsetHeight>list.clientHeight) list.scrollTop+=delta-list.clientHeight/2;
+      }
+      const focus=act==='plan-step'?$('.plan-step [data-value="'+value+'"]'):$('.plan-viewport');
+      focus?.focus({preventScroll:true});
+      $('.plan-map').scrollIntoView({block:'nearest'});
+      return;
+    }
     case 'faro-zoom':
       if (btn.getAttribute('aria-disabled')==='true') return;
       ui.faroZoom=value==='reset'?0:Math.min(FARO_ZOOM.length-1,Math.max(0,ui.faroZoom+(value==='in'?1:-1)));
@@ -400,14 +467,18 @@ function handle(btn) {
 }
 let faroDrag;
 document.addEventListener('pointerdown', e=>{
-  const viewport=e.target.closest('.faro-scroll');
+  const viewport=e.target.closest('.faro-scroll,.plan-viewport');
   if (!viewport||e.pointerType!=='mouse'||e.button!==0||e.target.closest('button')) return;
   faroDrag={viewport,id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
-  viewport.setPointerCapture(e.pointerId);
+  if (!viewport.classList.contains('plan-viewport')) viewport.setPointerCapture(e.pointerId);
 });
 document.addEventListener('pointermove', e=>{
   if (!faroDrag||e.pointerId!==faroDrag.id) return;
   const {viewport,x,y,left,top}=faroDrag;
+  if (!viewport.hasPointerCapture(e.pointerId)) {
+    if (Math.hypot(e.clientX-x,e.clientY-y)<5 || !(e.buttons&1)) return;
+    viewport.setPointerCapture(e.pointerId);
+  }
   viewport.scrollLeft=left+x-e.clientX;
   viewport.scrollTop=top+y-e.clientY;
 });
@@ -425,6 +496,11 @@ document.addEventListener('click',e=>{
 });
 modal.addEventListener('cancel',e=>{e.preventDefault();close();});
 document.addEventListener('keydown',e=>{
+  if (e.target.id==='plan-query' && e.key==='Enter' && !e.isComposing && e.target.value.trim()) {
+    e.preventDefault();
+    $('.plan-row')?.click();
+    return;
+  }
   if (e.target.id==='query' && e.key==='Enter' && !e.isComposing && e.target.value.trim()) {
     e.preventDefault();
     $('#results button')?.click();
@@ -435,6 +511,11 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('input',e=>{
+  if (e.target.id==='plan-query') {
+    ui.plan.query=e.target.value;
+    $('.plan-layout').classList.toggle('searching',Boolean(ui.plan.query.trim()));
+    $('#plan-directory').innerHTML=planDirectory(ui.plan);
+  }
   if (e.target.id==='query') {
     $('#results').innerHTML=results(state,e.target.value,clock);
     $('#results').scrollTop=0;
