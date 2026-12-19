@@ -1,0 +1,376 @@
+import {
+  ZONES, PRIORITIES, STATES, label, shift, totals, tasksFor, matches, nextTask,
+  alerts, open, isDone, isLate, dayReport
+} from './model.js';
+
+export const nav = {
+  inicio:['Visão geral','LayoutGrid'], tarefas:['Tarefas','ListChecks'],
+  agenda:['Agenda','CalendarDays'], notas:['Notas','NotebookPen'],
+  ronda:['Ronda de loja','ScanLine'], encomendas:['Encomendas','Package'],
+  ocorrencias:['Ocorrências','TriangleAlert'], relatorios:['Relatórios','ChartNoAxesColumn'],
+  definicoes:['Definições','Settings']
+};
+const types = {
+  task:['Tarefa','ListChecks'], order:['Encomenda','Package'],
+  issue:['Ocorrência','TriangleAlert'], note:['Nota','NotebookPen']
+};
+export const view = p=>nav[p] || nav.inicio;
+export const html = str => String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+export const icon = (name,size=20) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}"><use href="#i-${name}"/></svg>`;
+export const dateShort = date=>label(date,{day:'numeric',month:'short'}).replace(' de ',' ').replace('.','');
+const active = on=>on?' active':'';
+const pressed = on=>`aria-pressed="${Boolean(on)}"`;
+export function button(act,title,ic='',style='secondary',value='',id='',attrs='') {
+  return `<button type="button" class="btn ${style}" data-act="${act}" data-value="${html(value)}" data-id="${html(id)}" ${attrs}>${ic?icon(ic):''}${html(title)}</button>`;
+}
+const glyph = (act,title,ic,style='',id='',val='') =>
+  button(act,'',ic,'icon-btn '+style,val,id,`aria-label="${html(title)}" title="${html(title)}"`);
+const todayTasks = (state,ui)=>tasksFor(state,ui.clock.date,{carry:true});
+const profileIcon = name=>name ? html(name.split(/\s+/).slice(0,2).map(p=>Array.from(p)[0]).join('').toUpperCase()) : icon('UserRound',21);
+const cardTitle = (text,right='')=>`<div class="card-title"><h2>${text}</h2>${right}</div>`;
+
+function sideMenu(state,ui) {
+  const count = todayTasks(state,ui).filter(open).length;
+  function link(key) {
+    const [title,ic] = nav[key];
+    return `<a class="nav-link${active(ui.page===key)}" href="#${key}" data-act="go" data-value="${key}" title="${title}" aria-label="${title}" ${key===ui.page?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${key==='tarefas'&&count?`<b>${count}</b>`:''}</a>`;
+  }
+  return `<nav class="links" aria-label="Navegação principal">
+      <div class="group"><div class="section-label">Espaço pessoal</div>
+      ${['inicio','tarefas','agenda','notas'].map(link).join('')}</div>
+      <div class="group"><div class="section-label">Operação de loja</div>
+      ${['ronda','encomendas','ocorrencias','relatorios'].map(link).join('')}</div>
+      <div class="group utility">
+        ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','','aria-label="Alternar tema"')}
+        ${link('definicoes')}
+      </div>
+    </nav>`;
+}
+function mobile(ui) {
+  return `<nav class="mobile" aria-label="Acessos principais">${['inicio','tarefas','add','agenda','menu'].map(p=>{
+    if (p==='add') return glyph('quick','Criar registo','Plus','fab');
+    const [name,ic]=p==='menu'?['Mais','Menu']:p==='inicio'?['Início','LayoutGrid']:nav[p];
+    return `<button class="mobile-link${active(ui.page===p || (p==='menu'&&!['inicio','tarefas','agenda'].includes(ui.page)))}" data-act="${p==='menu'?'menu':'go'}" data-value="${p}">${icon(ic,22)}${name}</button>`;
+  }).join('')}</nav>`;
+}
+export function shell(state,ui,body,menuOnly=false) {
+  if (menuOnly) return sideMenu(state,ui);
+  const unread=alerts(state.records,ui.clock.date,ui.clock.time).filter(r=>!r.routine||r.date===ui.clock.date).length;
+  return `<div class="workspace${ui.collapsed?' collapsed':''}">
+    <aside class="sidebar">
+      <a class="brand" href="#inicio" data-act="go" data-value="inicio" aria-label="Bricomarché · Início">
+        <img src="assets/marca.webp" alt="Bricomarché" width="640" height="226">
+        <img src="assets/icone.svg" class="small-logo" alt="" width="42" height="42">
+      </a>
+      ${sideMenu(state,ui)}
+    </aside>
+    <div class="workspace-main">
+      <header class="topbar">
+        <div class="top-left">
+          ${glyph('collapse',ui.collapsed?'Expandir menu':'Recolher menu','PanelLeft','collapse')}
+          <span class="divider"></span>
+          <div class="location">${icon('Store',20)}<strong>Loja de Faro</strong></div>
+          <img class="mobile-brand" src="assets/marca.webp" width="640" height="226" alt="Bricomarché">
+        </div>
+        <div class="tools">
+          <button class="search" data-act="search" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar…</span><kbd>Ctrl K</kbd></button>
+          <button class="icon-btn bell" data-act="alert" aria-label="Alertas de hoje (${unread})">${icon('Bell',22)}${unread?'<i></i>':''}</button>
+          <span class="divider"></span>
+          <button class="profile" data-act="go" data-value="definicoes" aria-label="Perfil e definições">
+            <span class="avatar">${profileIcon(state.name)}</span><span class="identity"><strong>${html(state.name||'O meu perfil')}</strong><small>Responsável de loja</small></span>${icon('ChevronDown',16)}
+          </button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">
+        ${ui.blocked?`<div class="warning" role="alert">Os dados locais estão indisponíveis ou mudaram noutra janela. As novas alterações são temporárias. ${button('download','Exportar cópia','Download','secondary')}${button('reload','Recarregar','','secondary')}</div>`:''}
+        ${body}
+      </main>
+    </div>${mobile(ui)}</div>`;
+}
+
+function hero(state,ui,tasks) {
+  const hour=Number(ui.clock.time.slice(0,2));
+  const welcome = hour<6?'Olá':hour<12?'Bom dia':hour<19?'Boa tarde':'Boa noite';
+  const first=state.name.split(' ')[0];
+  const message=first?welcome+', '+first:welcome+', Faro';
+  const action=tasks.length&&tasks.every(isDone)?'Ver ronda':tasks.some(isDone)?'Continuar ronda':'Iniciar ronda';
+  return `<section class="hero">
+    <img class="storefront" src="assets/faro.webp" alt="" width="1800" height="600" fetchpriority="high">
+    <div class="greeting">
+      <div class="date">${icon('CalendarDays',18)}${label(ui.clock.date)}</div>
+      <h1>${html(message)}<span>!</span></h1>
+      <div class="hero-buttons">${button('new','Nova tarefa','Plus','primary','task') +button('go',action,'ScanLine','secondary','ronda')}</div>
+    </div>
+  </section>`;
+}
+
+function metrics(tasks,clock) {
+  const stats=totals(tasks);
+  const next=nextTask(tasks,clock.date,clock.time);
+  const cards=[
+    ['ListChecks','Tarefas do dia',stats.total,'blue','summary','all'],
+    ['Flag','Prioritárias',stats.high,'red','summary','high'],
+    ['CircleCheckBig','Concluídas',stats.done,'green','summary','done'],
+    ['Clock3',next?'Próxima tarefa':'Pendentes',next?.time||stats.left,'amber',next?'open':'summary','pending']
+  ];
+  return `<div class="stats">${cards.map(([ic,title,value,color,act,key])=>
+    `<button class="metric card" data-act="${act}" data-value="${key}" data-id="${act==='open'?next.id:''}" ${act==='open'?`title="${html(next.title)}"`:''}>
+      <span class="tile ${color}">${icon(ic,24)}</span>
+      <span class="stat"><span>${title}</span><strong>${value}</strong></span>
+    </button>`).join('')}</div>`;
+}
+
+export function empty(ic,title,text,cta='') {
+  return `<div class="empty">${icon(ic,30)}<h3>${html(title)}</h3><p>${html(text)}</p>${cta}</div>`;
+}
+function priority(r) {
+  return `<span class="badge p${r.priority}"><i></i>${PRIORITIES[r.priority]}</span>`;
+}
+function metadata(r,clock,withDay=false) {
+  const parts=[];
+  if (r.kind!=='note') parts.push(icon('MapPin',14)+html(r.zone));
+  const date = withDay||r.date!==clock.date ? dateShort(r.date) : '';
+  const time=[date,r.time].filter(Boolean).join(' · ');
+  if (time) parts.push(icon('Clock3',14)+html(time));
+  return `<span class="metadata">${parts.map((p,i)=>`<span class="${i>0&&isLate(r,clock.date,clock.time)?'late':''}">${p}</span>`).join('<i></i>')}</span>`;
+}
+function row(r,clock,projected=false,showDate=false) {
+  const done=isDone(r), task=r.kind==='task';
+  const title=html(r.title);
+  const mark=task&&!projected ?
+    `<button class="checkbox" role="checkbox" aria-checked="${done}" aria-label="${done?'Reabrir':'Concluir'} ${title}" data-act="toggle" data-id="${r.id}"><span>${done?icon('Check',15):''}</span></button>` :
+    `<span class="tile small ${task?'neutral':r.kind==='issue'?'red':'amber'}">${icon(types[r.kind][1],18)}</span>`;
+  const tag=projected?'div':'button';
+  return `<div class="row${done?' finished':''}">${mark}
+    <${tag} class="row-label" ${projected?'':`data-act="open" data-id="${r.id}"`}>
+      <strong>${title}</strong>${metadata(r,clock,showDate)}
+    </${tag}>
+    ${task&&!done?priority(r):`<span class="badge ${done?'complete':'state'}">${STATES[r.kind][r.status]}</span>`}
+    ${projected?'':glyph('open','Opções de '+title,'Ellipsis','ellipsis',r.id)}
+  </div>`;
+}
+function tabs(list,selected,act) {
+  return `<div class="tabs">${list.map(([key,title])=>button(act,title,'','tab'+active(selected===key),key,'',pressed(selected===key))).join('')}</div>`;
+}
+function taskList(tasks,ui,home) {
+  const {tab,zone,priority:level,sort,clock}=ui;
+  const subset=tasks.filter(r=>(!zone||r.zone===zone) && (level===''||String(r.priority)===level) &&
+    (tab==='all'||(tab==='done'?isDone(r):open(r)&&(tab!=='high'||r.priority===0))));
+  if (sort==='time') subset.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99'));
+  if (sort==='zone') subset.sort((a,b)=>a.zone.localeCompare(b.zone,'pt'));
+  const filters=Boolean(zone||level!==''||sort!=='priority');
+  const filter=button('filter',filters?'Filtros ativos':'Filtrar','SlidersHorizontal','filter-btn'+active(filters));
+  const heading = cardTitle(home?'Tarefas de hoje':'Lista do dia',filter);
+  const list=home?subset.slice(0,5):subset;
+  return `<section class="card task-panel">
+    ${heading}
+    ${tabs([['pending','Pendentes'],['high','Prioritárias'],['done','Concluídas'],['all','Todas']],tab,'tab')}
+    ${filters?`<div class="filters">${[zone,PRIORITIES[level],sort==='time'?'Por hora':sort==='zone'?'Por zona':''].filter(Boolean).map(html).join(' · ')}${button('reset','Limpar','X','text-btn')}</div>`:''}
+    <div class="rows">${list.map(r=>row(r,clock)).join('') || empty(tab==='done'?'CircleCheckBig':'ListChecks',filters?'Sem resultados':tab==='done'?'Ainda sem tarefas concluídas':tab==='high'?'Sem prioridades em aberto':'Tudo em dia',filters?'Altera os filtros para ver mais tarefas.':tab==='done'?'As tarefas que marcares aparecem aqui.':'Podes acrescentar uma tarefa a qualquer momento.',filters?button('reset','Limpar filtros','','secondary'):'')}</div>
+    ${home&&subset.length?`<div class="card-foot">${button('full-list','Ver todas as tarefas','','text-btn')}</div>`:''}
+  </section>`;
+}
+function ring(stats) {
+  let offset=0;
+  const parts=stats.zones.map(({total},i)=>{
+    if (!total) return '';
+    const n=total*100/stats.total;
+    const gap=total===stats.total?0:Math.min(0.75,n/3);
+    const el=`<circle class="sector z${i}" data-act="select-zone" data-value="${ZONES[i]}" cx="90" cy="90" r="77" pathLength="100" stroke-dasharray="${n-gap} ${100-n+gap}" stroke-dashoffset="${-offset}"/>`;
+    offset+=n;return el;
+  });
+  return `<div class="ring"><svg viewBox="0 0 180 180" aria-hidden="true">
+    ${stats.total?parts.join(''):'<circle class="track" cx="90" cy="90" r="77"/>'}
+    </svg><div><strong>${stats.total}</strong><span>${stats.total===1?'tarefa':'tarefas'}</span></div></div>`;
+}
+function zoneChart(tasks,ui) {
+  const stats=totals(tasks);
+  const bars=ui.chart==='bars';
+  return `<section class="card chart-panel">
+    ${cardTitle('Tarefas por zona',glyph('chart',bars?'Ver gráfico circular':'Ver barras por zona',bars?'ChartPie':'ChartBar','chart-toggle'))}
+    <div class="chart${bars?' bars':''}">${bars?'':ring(stats)}
+    <div class="legend">${stats.zones.map(({zone,total},i)=>`<button class="zone z${i}" data-act="select-zone" data-value="${html(zone)}">
+      <span class="swatch"></span><span>${html(zone)}</span>
+      ${bars?`<progress max="${stats.total||1}" value="${total}"></progress>`:''}
+      <b>${total}</b></button>`).join('')}</div>
+    </div>
+  </section>`;
+}
+function shortcuts() {
+  const data = [['note','Nova nota','NotebookPen','blue'],['order','Encomenda','PackagePlus','amber'],['issue','Ocorrência','TriangleAlert','red']];
+  return `<section class="card shortcuts">${cardTitle('Ações rápidas')}<div class="quick">${data.map(([key,title,ic,color])=>button('new',title,ic,'quick-btn '+color,key)).join('')}</div></section>`;
+}
+function home(state,ui,tasks) {
+  return `${hero(state,ui,tasks)}${metrics(tasks,ui.clock)}
+    <div class="columns"><div>${taskList(tasks,ui,true)}</div><div class="stack">${zoneChart(tasks,ui)}${shortcuts()}</div></div>`;
+}
+
+function pageHeading(ui,buttonHtml='',note) {
+  return `<div class="page-heading"><div><h1>${view(ui.page)[0]}</h1>
+    <p>${note||label(ui.clock.date)}</p></div>${buttonHtml}</div>`;
+}
+function round(ui,tasks) {
+  const stat=totals(tasks), zone=ui.roundZone;
+  const filtered=tasks.filter(r=>!zone||r.zone===zone);
+  const stats=totals(filtered);
+  const groups=`<div class="zone-list">${button('round-zone','Todas as zonas','Layers','round-filter'+active(!zone),'','',pressed(!zone))}
+    ${stat.zones.map(({zone:z,done,total},i)=>`<button class="round-filter z${i}${active(z===zone)}" data-act="round-zone" data-value="${html(z)}" ${pressed(z===zone)}>
+      <span class="swatch"></span>${z}<span class="push">${done}/${total}</span></button>`).join('')}</div>`;
+  return `${pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'))}
+    <section class="card panel round-summary">
+      <div class="spread"><h2>${stat.left?'Progresso da ronda':stat.total?'Ronda concluída':'Ronda sem tarefas'}</h2><strong>${stat.percent}%</strong></div>
+      <progress max="${stat.total||1}" value="${stat.done}"></progress>
+      <p>${stat.done} de ${stat.total} tarefas concluídas em toda a loja.</p>
+    </section>
+    <div class="columns reverse"><div class="card panel">${groups}</div>
+      <section class="card task-panel">${cardTitle(zone||'Todas as zonas',`<b class="muted">${stats.done}/${stats.total}</b>`)}
+        <div class="rows">${filtered.map(r=>row(r,ui.clock)).join('') || empty('CircleCheck','Zona livre','Sem verificações previstas.')}</div>
+        <div class="card-foot">${stat.left? button('next-zone','Próxima zona pendente','ScanLine','text-btn'):button('go','Ver resumo','FileText','text-btn','relatorios')}</div>
+      </section>
+    </div>`;
+}
+function agenda(state,ui) {
+  const {date,clock}=ui;
+  const weekStart=shift(date,-((new Date(date+'T12:00Z').getUTCDay()+6)%7));
+  const items = state.records.filter(r=>r.date===date && r.kind!=='task');
+  const list=tasksFor(state,date,{forecast:date>clock.date}).concat(items).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+  const week=Array.from({length:7},(_,i)=>{
+    const day=shift(weekStart,i);
+    return `<button type="button" class="weekday${active(day===date)}${day===clock.date?' today':''}" data-act="day" data-value="${day}" aria-label="${label(day)}" ${pressed(day===date)}>
+      <span>${label(day,{weekday:'short'}).slice(0,3)}</span><strong>${Number(day.slice(8))}</strong></button>`;
+  }).join('');
+  return `${pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'),label(date,{month:'long',year:'numeric'}))}
+    <section class="card calendar"><div class="spread">
+      <div class="date-choose">${glyph('shift','Semana anterior','ChevronLeft','','','-7')}
+      <input type="date" id="agenda-date" aria-label="Escolher data" value="${date}" min="1900-01-01" max="9900-01-01">
+      ${glyph('shift','Semana seguinte','ChevronRight','','','7')}</div>
+      ${button('today','Hoje','','secondary')}</div>
+    <div class="week">${week}</div></section>
+    <section class="card task-panel">${cardTitle(label(date),`<b class="muted">${list.length}</b>`)}
+    ${date>clock.date?'<p class="hint">A rotina prevista pode ser ajustada nas tarefas de hoje.</p>':''}
+    <div class="rows">${list.map(r=>row(r,clock,Boolean(r.routine&&date>clock.date))).join('')||empty('CalendarDays','Sem registos','Não há nada marcado para este dia.')}</div></section>`;
+}
+function collection(state,ui,kind) {
+  const data = {
+    order:['Nova encomenda','Por levantar','Levantadas','Sem encomendas','Regista uma referência e a data de levantamento.'],
+    issue:['Nova ocorrência','Em aberto','Resolvidas','Sem ocorrências','Regista uma situação que precise de acompanhamento.'],
+    note:['Nova nota','','','Sem notas','Guarda ideias e assuntos para a passagem de turno.']
+  };
+  const [action,tab1,tab2,none,hint]=data[kind];
+  const notes=kind==='note';
+  const list=state.records.filter(r=>r.kind===kind && (notes||ui.list==='all'||isDone(r)===(ui.list==='done')))
+    .reverse().sort((a,b)=>notes?b.date.localeCompare(a.date):a.date.localeCompare(b.date)||a.priority-b.priority);
+  const create=button('new',action,'Plus','primary',kind);
+  return `${pageHeading(ui,create)}
+    ${notes ? (list.length?`<section class="notes">${list.map(r=>`<button class="card note" data-act="open" data-id="${r.id}">
+      <span class="note-info">${icon('NotebookPen',18)}${label(r.date,{dateStyle:'medium'})}</span>
+      <h2>${html(r.title)}</h2><p>${html(r.body)}</p></button>`).join('')}</section>`:`<section class="card">${empty(types[kind][1],none,hint)}</section>`):
+      `<section class="card task-panel collection">
+        ${tabs([['open',tab1],['done',tab2],['all','Todas']],ui.list,'scope')}
+        <div class="rows">${list.map(r=>row(r,ui.clock,false,true)).join('')||empty(types[kind][1],none,ui.list==='open'?hint:'Sem registos nesta vista.')}</div></section>`}
+  `;
+}
+function reports(state,ui,tasks) {
+  const stats=totals(tasks);
+  return `${pageHeading(ui,button('copy','Copiar resumo','Copy','primary'))}
+    <div class="columns"><section class="card panel">
+      <div class="spread"><h2>Passagem de turno</h2>${glyph('download-report','Guardar texto','FileDown')}</div>
+      <pre class="summary">${html(dayReport(state,ui.clock.date,tasks))}</pre>
+    </section><div class="stack">${zoneChart(tasks,ui)}
+      <section class="card panel"><h2>Progresso por zona</h2>
+      ${stats.zones.map(({zone,total,done},i)=>`<div class="progress-row z${i}"><div class="spread"><span>${zone}</span><b>${done}/${total}</b></div><progress max="${total||1}" value="${done}"></progress></div>`).join('')}
+      </section></div></div>`;
+}
+function settings(state,ui) {
+  return `${pageHeading(ui,button('help','Ajuda','CircleHelp','secondary'),'Preferências deste dispositivo')}
+    <div class="columns">
+      <div class="stack">
+        <form class="card panel" id="profile-form"><h2>O meu perfil</h2>
+          <label>Nome a apresentar<input name="name" autocomplete="given-name" placeholder="O teu nome" value="${html(state.name)}" maxlength="30"></label>
+          <p>O teu nome aparece na saudação e no perfil deste navegador.</p>
+          <div class="actions"><button class="btn primary" type="submit">${icon('Check')}Guardar perfil</button></div>
+        </form>
+        <section class="card panel"><h2>Rotina diária</h2><p>${state.routines.length} verificações repetem-se a cada dia. Ajusta a hora, a prioridade e a repetição ao editar cada tarefa. As horas iniciais são sugestões e seguem a hora de Faro.</p>
+        ${button('go','Gerir tarefas','ListChecks','secondary','tarefas')}</section>
+        <section class="card panel"><h2>Aspeto</h2><p>Tema atual · ${state.theme==='dark'?'Escuro':'Claro'}</p>
+          ${button('theme',state.theme==='dark'?'Usar modo claro':'Usar modo escuro',state.theme==='dark'?'Sun':'Moon','secondary')}</section>
+      </div>
+      <section class="card panel"><span class="tile blue">${icon('Database')}</span>
+        <h2>Dados e cópias</h2><p>Os teus registos ficam apenas neste navegador. Não há sincronização entre dispositivos. Se limpares os dados do site, perdes os registos.</p>
+        <p>Evita dados pessoais de clientes. Guarda a cópia num local seguro. O ficheiro inclui as notas e não tem palavra-passe.</p>
+        <div class="button-stack">${button('download','Exportar cópia','Download','secondary') +button('import','Restaurar cópia','Upload','secondary')}</div>
+        <p class="hint">WoobzY · Projeto pessoal independente, sem ligação aos sistemas de loja.</p>
+      </section>
+    </div>`;
+}
+export function content(state,ui) {
+  const tasks=todayTasks(state,ui);
+  switch (ui.page) {
+    case 'tarefas': return pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'))+taskList(tasks,ui,false);
+    case 'ronda': return round(ui,tasks);
+    case 'agenda': return agenda(state,ui);
+    case 'notas': return collection(state,ui,'note');
+    case 'encomendas': return collection(state,ui,'order');
+    case 'ocorrencias': return collection(state,ui,'issue');
+    case 'relatorios': return reports(state,ui,tasks);
+    case 'definicoes': return settings(state,ui);
+    default: return home(state,ui,tasks);
+  }
+}
+
+export function dialog(title,body) {
+  return `<div class="modal-head"><h2 id="modal-heading">${html(title)}</h2>${glyph('close','Fechar','X')}</div>
+    <div class="discard" hidden>Sair sem guardar as alterações?<div class="actions">${button('stay','Continuar a editar','','secondary')+button('discard','Sair','','primary')}</div></div>
+    <div class="modal-body">${body}</div>`;
+}
+const options=(list,value)=>list.map(([val,text])=>`<option value="${html(val)}" ${String(value)===String(val)?'selected':''}>${html(text)}</option>`).join('');
+const zoneOptions=ZONES.map(zone=>[zone,zone]);
+const levels=PRIORITIES.map((text,i)=>[i,text]);
+const select=(name,title,entries,value)=>`<label>${title}<span class="select"><select name="${name}">${options(entries,value)}</select>${icon('ChevronDown',16)}</span></label>`;
+export function filterForm(ui) {
+  return `<form id="filters">
+    ${select('zone','Zona',[['','Todas as zonas'],...zoneOptions],ui.zone)}
+    ${select('priority','Prioridade',[['','Todas as prioridades'],...levels],ui.priority)}
+    ${select('sort','Ordenar por',[['priority','Prioridade'],['time','Hora'],['zone','Zona']],ui.sort)}
+    <div class="actions">${button('close','Cancelar')}<button class="btn primary" type="submit">Aplicar filtros</button></div>
+  </form>`;
+}
+export function recordForm({kind,date,item,zone,today}) {
+  const task=kind==='task', note=kind==='note';
+  const examples={task:'O que precisa de ser feito?',order:'Referência da encomenda',issue:'O que aconteceu?',note:'Título da nota'};
+  const day=item?.date||date;
+  return `<form id="editor" data-kind="${kind}" data-id="${item?.id||''}">
+    <label>${kind==='order'?'Referência':'Título'}<input type="text" name="title" autocomplete="off" required maxlength="120" placeholder="${examples[kind]}" value="${html(item?.title)}" autofocus></label>
+    ${note?'':`<div class="grid-form">
+      ${select('zone','Zona',zoneOptions,item?.zone||zone||ZONES[0])}
+      ${select('priority','Prioridade',levels,item?.priority??1)}
+      <label>${kind==='order'?'Levantamento previsto':'Data'}<input type="date" name="date" min="1900-01-01" max="9900-01-01" value="${day}" required ${item?.routine?'readonly':''}></label>
+      <label>Hora<input type="time" name="time" value="${item?.time||''}"></label>
+    </div>`}
+    ${task&&(!item?.routine||day===today)?`<label class="repeat"><input id="repeat" name="repeat" type="checkbox" ${item?.routine?'checked':''} ${day!==today?'disabled':''}>Repetir todos os dias a partir de hoje</label>`:''}
+    ${!note&&!task?select('status','Estado',STATES[kind].map((s,i)=>[i,s]),item?.status??0):''}
+    <label>${note?'Nota':'Observações'}<textarea rows="${note?7:3}" name="body" maxlength="3000" placeholder="Acrescenta detalhes, se necessário.">${html(item?.body)}</textarea></label>
+    ${kind==='order'||note?'<p class="hint">Usa referências internas e evita dados pessoais.</p>':''}
+    <div class="actions">${button('close','Cancelar')}<button class="btn primary" type="submit">${icon('Check')}Guardar</button></div>
+  </form>`;
+}
+export function detail(r,clock) {
+  const task=r.kind==='task',note=r.kind==='note';
+  const action=task?(isDone(r)?'Reabrir':'Concluir'):isDone(r)?'Reabrir':STATES[r.kind][r.status+1];
+  return `<div class="record-view">
+      <h3>${html(r.title)}</h3>${metadata(r,clock,true)}
+      ${note?'':`<div class="tags">${priority(r)}<span class="badge state">${STATES[r.kind][r.status]}</span>${r.routine?'<span class="badge state">Diária</span>':''}</div>`}
+      ${r.body?`<p class="free-text">${html(r.body)}</p>`:''}
+      <div class="actions">
+        ${glyph('remove','Eliminar','Trash2','remove',r.id)}
+        ${button('edit','Editar','SquarePen',note?'primary':'secondary','',r.id)}
+        ${note?'':button(task?'toggle':'advance',action,isDone(r)?'RotateCcw':'Check','primary','',r.id)}
+      </div></div>`;
+}
+export function results(state,q,clock,custom) {
+  const all=custom || state.records.filter(r=>(!r.routine || r.date===clock.date) && matches(r,q))
+    .reverse().sort((a,b)=>Number(isDone(a))-Number(isDone(b)) || Number(b.date===clock.date)-Number(a.date===clock.date)||b.date.localeCompare(a.date));
+  if (!all.length) return empty('SearchX','Sem resultados','Experimenta outro título ou outra zona.');
+  return `<div class="result-list">${all.map(r=>`<button class="result" data-act="open" data-id="${r.id}">
+    ${icon(types[r.kind][1])}<span><strong>${html(r.title)}</strong><small>${[types[r.kind][0],dateShort(r.date),r.time,r.kind==='note'?'':STATES[r.kind][r.status]].filter(Boolean).join(' · ')}</small></span></button>`).join('')}</div>`;
+}

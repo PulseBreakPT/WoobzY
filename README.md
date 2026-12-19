@@ -1,1 +1,61 @@
-# WoobzY
+# WoobzY · Bricomarché Faro
+
+**[Abrir o site no GitHub Pages](https://pulsebreakpt.github.io/WoobzY/)** · [Ronda de loja](https://pulsebreakpt.github.io/WoobzY/#ronda) · [Agenda](https://pulsebreakpt.github.io/WoobzY/#agenda) · [Relatórios](https://pulsebreakpt.github.io/WoobzY/#relatorios)
+
+[![Ilustração da fachada do Bricomarché inspirada em Faro](assets/faro.webp)](https://pulsebreakpt.github.io/WoobzY/)
+
+O WoobzY é um painel pessoal para quem organiza o dia na loja de Faro. Mostra o que está pendente, destaca as prioridades e prepara um resumo para a passagem de turno. Funciona no telemóvel e no computador.
+
+## Primeiro turno
+
+Escolhe o teu nome em [Definições](https://pulsebreakpt.github.io/WoobzY/#definicoes) e revê as **14 verificações sugeridas**. Toca numa tarefa para alterar a hora, a zona, a prioridade ou a repetição. Estes horários são exemplos editáveis. Não representam procedimentos oficiais.
+
+Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. A lista do dia, o gráfico e os relatórios usam os mesmos registos. Podes desfazer uma conclusão ou reabrir a tarefa mais tarde.
+
+| Área | Como usar |
+| --- | --- |
+| Visão geral | Consultar a próxima tarefa, as prioridades e a distribuição por zona. |
+| Tarefas | Filtrar por zona, estado e prioridade ou ordenar por hora. |
+| Agenda | Rever dias anteriores e programar os próximos. |
+| Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
+| Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
+| Encomendas | Acompanhar referências até ao levantamento. |
+| Ocorrências | Registar situações e acompanhar a resolução. |
+| Relatórios | Copiar o resumo ou descarregar um ficheiro de texto. |
+| Definições | Alterar o perfil, escolher o tema e gerir cópias de segurança. |
+
+O dia muda à meia-noite de Faro. O painel cria a rotina quando é aberto num novo dia. As tarefas pontuais em atraso mantêm-se na lista até serem concluídas. O histórico das rondas anteriores fica na agenda.
+
+## No telemóvel
+
+Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** permite criar registos a partir de qualquer página. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para pesquisar.
+
+## Dados pessoais
+
+O site e o código são públicos. A aplicação guarda os registos no `localStorage` do navegador. Não envia tarefas, notas ou encomendas para o GitHub. Não há autenticação, encriptação dos registos nem sincronização entre dispositivos. Quem usar o mesmo perfil do navegador pode consultar os dados. Outros sites na mesma origem também podem aceder ao armazenamento local.
+
+Usa referências internas e evita informações pessoais de clientes ou dados confidenciais. Em **Definições**, exporta uma cópia JSON antes de mudares de dispositivo ou limpares o navegador. A importação valida a cópia e pede confirmação antes de substituir os registos. Guarda o ficheiro num local seguro.
+
+A cache offline inclui apenas os ficheiros públicos da aplicação. Depois de concluído o primeiro carregamento com internet, o painel pode abrir sem rede em navegadores com suporte para service workers.
+
+## Desenvolvimento
+
+HTML, CSS e JavaScript nativo. O site funciona diretamente a partir da raiz de `main` no GitHub Pages, sem compilação nem chaves de API.
+
+```sh
+python3 -m http.server 8000
+```
+
+Abre [localhost:8000](http://localhost:8000). Para executar os testes, usa Node.js 20 ou superior.
+
+```sh
+npm test
+```
+
+O módulo `src/model.js` contém as regras da rotina, estados, datas e validação. As vistas ficam em `src/views.js` e as interações em `src/app.js`. Ao alterar os ficheiros do site, atualiza a versão da cache e a lista de recursos em `sw.js`. Fecha os separadores antigos para ativar uma nova versão instalada.
+
+## Identidade visual
+
+A paleta segue o [site português](https://www.bricomarche.pt/) e o [logótipo do Bricomarché](https://bricomarchecdnprd.azureedge.net/wp-content/themes/bricomarche/dist/images/bricomarche_2025.png). O vermelho `#E21F26`, o amarelo `#FBD801` e o carvão `#1B2226` vêm do logótipo. Os tons de apoio distinguem estados e zonas. A ilustração é uma interpretação artística inspirada em Faro.
+
+Projeto pessoal independente, sem ligação aos sistemas internos da loja. As marcas pertencem aos respetivos titulares. [Licenças de DM Sans, Manrope e Lucide](assets/LICENCAS.txt).

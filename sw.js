@@ -1,0 +1,28 @@
+// A cache contém apenas os ficheiros públicos desta versão. Os registos não saem do navegador.
+const PREFIX = 'woobzy-faro-shell-';
+const VERSION = PREFIX+'1.0.0';
+const ROOT = self.registration.scope;
+const ASSETS = [
+  './', 'index.html', 'styles.css', 'app.webmanifest',
+  'src/app.js', 'src/model.js', 'src/views.js', 'src/icons.js',
+  'assets/icone.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/faro.webp', 'assets/marca.webp', 'assets/Manrope_700Bold.woff',
+  'assets/DMSans_400Regular.woff', 'assets/DMSans_700Bold.woff'
+].map(path => new URL(path, ROOT).href);
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(VERSION).then(cache =>
+    cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})))));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key!==VERSION).map(k=>caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method!=='GET'||!ASSETS.includes(request.url)) return;
+  event.respondWith(caches.open(VERSION).then(cache=>cache.match(request)).then(hit=>hit || fetch(request)));
+});

@@ -1,0 +1,355 @@
+import sprite from './icons.js';
+import {
+  STORE_KEY, ZONES, now, shift, validDate, createState, startDay,
+  tasksFor, totals, isDone, alerts, putRecord, setStatus, dayReport, parseBackup
+} from './model.js';
+import {shell, content, nav, view, dialog, detail, recordForm, results, filterForm, button, icon, html, empty} from './views.js';
+
+const $ = selector => document.querySelector(selector);
+const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
+$('#icons').innerHTML = sprite;
+let clock = now();
+let state, saved, blocked = false, conflict = false;
+let timer, undo, focusBefore, restore, dirty = false;
+const profile = $('meta[name=profile]').content;
+try {
+  saved = localStorage.getItem(STORE_KEY);
+  state = saved ? parseBackup(saved) : createState(profile);
+} catch {
+  blocked = true;
+  state = createState(profile);
+}
+const ui = {
+  page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
+  date:clock.date, chart:'ring', collapsed:false, roundZone:'', clock, blocked
+};
+
+function persist() {
+  if (blocked || conflict) return;
+  try {
+    if (localStorage.getItem(STORE_KEY)!==saved) {
+      conflict = true;
+      return;
+    }
+    const raw = JSON.stringify(state);
+    localStorage.setItem(STORE_KEY,raw);
+    saved = raw;
+  } catch {blocked = true;}
+}
+if (startDay(state,clock.date)) persist();
+function render() {
+  ui.clock = clock;
+  ui.blocked = blocked || conflict;
+  document.documentElement.dataset.theme = state.theme;
+  document.title = view(ui.page)[0] + ' · WoobzY Faro';
+  $('meta[name=theme-color]').content = state.theme === 'dark' ? '#181b21' : '#ffffff';
+  app.innerHTML = shell(state,ui,content(state,ui));
+}
+function toast(text, before, action='Desfazer') {
+  clearTimeout(timer);
+  undo = before;
+  toastBox.innerHTML = html(text) + (before ? button('undo',action,'','undo') : '');
+  toastBox.classList.add('visible');
+  timer = setTimeout(clearToast, before ? 6500 : 3600);
+}
+function clearToast() {
+  toastBox.classList.remove('visible');
+  toastBox.innerHTML='';
+  undo=null;
+}
+function dismiss() {
+  dirty = false;
+  modal.close();
+  modal.innerHTML = '';
+  modal.className = '';
+  if (focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
+}
+function pop(title,body,style='') {
+  if (!modal.open) focusBefore = document.activeElement;
+  dirty = false;
+  modal.className=style;
+  modal.innerHTML = dialog(title,body);
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+  const target = modal.querySelector('[autofocus], [data-start]');
+  if (target) target.focus({preventScroll:true});
+}
+function close() {
+  if (dirty) {
+    const panel = modal.querySelector('.discard');
+    panel.hidden = false;
+    panel.querySelector('button').focus();
+    return;
+  }
+  dismiss();
+}
+function update(message,edit,canUndo=false) {
+  const prior = canUndo ? structuredClone(state) : null;
+  edit();
+  persist();
+  if (modal.open) dismiss();
+  render();
+  toast(blocked || conflict ? 'Alteração só nesta janela. Exporta uma cópia.' : message,prior);
+}
+function resetFilter(tab='pending',zone='') {
+  Object.assign(ui,{tab,zone,priority:'',sort:'priority'});
+}
+function route({keep=false}={}) {
+  const page = location.hash.slice(1);
+  ui.page = Object.hasOwn(nav,page) ? page : 'inicio';
+  if (!keep) {
+    resetFilter();
+    ui.date=clock.date;
+    ui.list='open';
+    ui.roundZone='';
+  }
+  if (modal.open) dismiss();
+  render();
+  window.scrollTo(0,0);
+}
+function go(page,keep=false) {
+  if (location.hash!=='#'+page) history.pushState(null,'','#'+page);
+  route({keep});
+  $('#main').focus({preventScroll:true});
+}
+window.addEventListener('popstate',()=>route());
+window.addEventListener('hashchange',()=>route());
+window.addEventListener('storage',e=>{
+  if (e.key!==STORE_KEY && e.key!==null) return;
+  if (dirty || blocked || conflict || !e.newValue) {
+    conflict=true; render(); return;
+  }
+  try {
+    const raw=localStorage.getItem(STORE_KEY);
+    state=parseBackup(raw);
+    saved=raw;
+    if (modal.open) dismiss();
+    clearToast();
+    render();
+  } catch {conflict=true;render();}
+});
+function tick() {
+  const latest = now();
+  if (latest.date===clock.date && latest.time===clock.time) return;
+  const rollover = latest.date!==clock.date;
+  if (rollover && ui.date===clock.date) ui.date=latest.date;
+  clock = latest;
+  ui.clock=clock;
+  if (rollover) { startDay(state,clock.date); persist(); clearToast(); }
+  if (!modal.open && !document.activeElement?.matches('input,textarea,select') && (rollover || ui.page==='inicio')) {
+    const focus = document.activeElement;
+    const idx = [...app.querySelectorAll('button,a')].indexOf(focus);
+    render();
+    if (idx>=0) app.querySelectorAll('button,a')[idx]?.focus({preventScroll:true});
+  }
+}
+setInterval(tick,15000);
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) tick(); });
+function form(kind, item, zone) {
+  const title = {task:'tarefa',order:'encomenda',issue:'ocorrência',note:'nota'}[kind];
+  const date = ui.page==='agenda' ? ui.date : clock.date;
+  pop((item?'Editar ':'Nova ')+title,recordForm({kind,date,item,zone,today:clock.date}), 'editor');
+}
+function findRecord(id) { return state.records.find(r=>r.id===id); }
+function showRecord(item) {
+  if (!item) return;
+  pop({task:'Tarefa',order:'Encomenda',issue:'Ocorrência',note:'Nota'}[item.kind],detail(item,clock));
+}
+function search() {
+  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar registos" placeholder="Tarefas, notas, encomendas…" autocomplete="off" autofocus></div>
+    <div id="results" class="results">${results(state,'',clock)}</div>`, 'search-dialog');
+}
+function saveFile(filename,data,type) {
+  const url=URL.createObjectURL(new Blob([data],{type}));
+  const link=document.createElement('a');
+  link.href=url; link.download=filename; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function summary() {
+  return dayReport(state,clock.date,tasksFor(state,clock.date,{carry:true}));
+}
+function copyReport() {
+  navigator.clipboard?.writeText(summary()).then(()=>toast('Resumo copiado.')).catch(manualCopy)
+    ?? manualCopy();
+}
+function manualCopy() {
+  pop('Copiar resumo','<textarea class="summary" aria-label="Resumo do dia" readonly>'+html(summary())+'</textarea>');
+  modal.querySelector('textarea').select();
+}
+function handle(btn) {
+  const {act,id,value} = btn.dataset;
+  const record=findRecord(id);
+  switch (act) {
+    case 'go': return go(value);
+    case 'new': return form(value, null, ui.page==='ronda'?ui.roundZone:ui.zone);
+    case 'open': return showRecord(record);
+    case 'edit': return form(record.kind,record);
+    case 'close': return close();
+    case 'discard': return dismiss();
+    case 'stay': modal.querySelector('.discard').hidden=true; return;
+    case 'undo': {
+      if (!undo) return;
+      const previous = undo;
+      return update('Alteração desfeita.',()=>{state=previous;});
+    }
+    case 'toggle': {
+      if (!record) return;
+      const done = isDone(record);
+      return update(done?'Tarefa reaberta.':'Tarefa concluída.',()=>{
+        setStatus(record,done ? 0 : 1,clock.date);
+      },true);
+    }
+    case 'advance':
+      return update('Estado atualizado.',()=>{
+        setStatus(record,isDone(record)?0:record.status+1,clock.date);
+      },true);
+    case 'remove':
+      return pop('Eliminar registo?',`<p class="paragraph">${html(record.title)}</p>
+        <div class="actions">${button('close','Cancelar','','secondary')}${button('delete','Eliminar','Trash2','primary','',id)}
+        ${record.routine && state.routines.some(r=>r.id===record.routine) ? button('delete-all','Eliminar e parar a repetição','','danger-link','',id):''}</div>`);
+    case 'delete':
+    case 'delete-all':
+      return update('Registo eliminado.',()=>{
+        state.records=state.records.filter(r=>r.id!==id);
+        if (act==='delete-all') state.routines=state.routines.filter(r=>r.id!==record.routine);
+      },true);
+    case 'menu': return pop('Menu',shell(state,ui,'',true),'drawer');
+    case 'collapse': ui.collapsed=!ui.collapsed; render(); return;
+    case 'theme': return update(state.theme==='light'?'Modo escuro ativo.':'Modo claro ativo.',()=>{
+      state.theme = state.theme==='light' ? 'dark' : 'light';
+    });
+    case 'search': return search();
+    case 'alert': {
+      const list=alerts(state.records,clock.date,clock.time).filter(r=>!r.routine||r.date===clock.date);
+      return pop('Atenção hoje',list.length?
+        '<p class="paragraph">Prioridades, atrasos, ocorrências e encomendas prontas.</p>'+results(state,'',clock,list):
+        empty('Bell','Sem alertas','Está tudo em dia.'));
+    }
+    case 'quick': return pop('Criar registo',
+      '<div class="quick menu-quick">'+[['task','Tarefa','ListChecks'],['order','Encomenda','Package'],['issue','Ocorrência','TriangleAlert'],['note','Nota','NotebookPen']].map(([key,title,ic])=>button('new',title,ic,'quick-btn',key)).join('')+'</div>');
+    case 'tab': ui.tab=value; break;
+    case 'scope': ui.list=value; break;
+    case 'reset': resetFilter(); break;
+    case 'select-zone':
+      resetFilter('all',value); go('tarefas',true); return;
+    case 'filter': return pop('Filtrar tarefas',filterForm(ui));
+    case 'summary': resetFilter(value); go('tarefas',true); return;
+    case 'full-list': resetFilter('all'); return go('tarefas',true);
+    case 'chart': ui.chart=ui.chart==='ring'?'bars':'ring'; break;
+    case 'round-zone': ui.roundZone=value; break;
+    case 'next-zone': {
+      const groups=totals(tasksFor(state,clock.date,{carry:true})).zones;
+      const start=groups.findIndex(z=>z.zone===ui.roundZone);
+      ui.roundZone=[...groups.slice(start+1),...groups.slice(0,start+1)].find(z=>z.done<z.total)?.zone||'';
+      window.scrollTo(0,0);
+      break;
+    }
+    case 'day': ui.date=value; break;
+    case 'shift': {
+      const target=shift(ui.date,Number(value));
+      if (target>='1900-01-01' && target<='9900-01-01') ui.date=target;
+      break;
+    }
+    case 'today': ui.date=clock.date; break;
+    case 'download': saveFile('woobzy-'+clock.date+'.json',JSON.stringify(state,null,2),'application/json');return;
+    case 'download-report': saveFile('ronda-'+clock.date+'.txt',summary(),'text/plain;charset=utf-8');return;
+    case 'copy': return copyReport();
+    case 'import': $('#import').click();return;
+    case 'confirm-import': return update('Cópia restaurada.',()=>{state=restore;startDay(state,clock.date);},true);
+    case 'reload': return location.reload();
+    case 'help': return pop('Como usar o painel',`<div class="help">
+      <h3>Organiza o dia</h3><p>As 14 tarefas iniciais são sugestões. Toca numa tarefa e escolhe Editar para ajustar a zona, a hora ou a repetição. As horas seguem o fuso de Faro.</p>
+      <h3>Faz a ronda</h3><p>Marca as verificações por zona. As mesmas tarefas aparecem na visão geral. À meia-noite a rotina é renovada e os pendentes sem repetição continuam visíveis.</p>
+      <h3>Fecha o turno</h3><p>Em Relatórios, podes copiar o resumo para a equipa. Revê o texto antes de o enviares. Consulta os dias anteriores na Agenda.</p>
+      <h3>Protege os registos</h3><p>Os dados ficam neste navegador. Usa referências internas em vez de dados de clientes e guarda cópias nas Definições.</p>
+      </div>`);
+    default: return;
+  }
+  render();
+  [...app.querySelectorAll('[data-act]')].find(el=>el.dataset.act===act && el.dataset.value===value)?.focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{
+  if (e.target.closest('.skip')) { e.preventDefault(); $('#main').focus(); return; }
+  const btn=e.target.closest('[data-act]');
+  if (btn) {e.preventDefault();handle(btn);}
+  else if (e.target===modal) {
+    const r=modal.getBoundingClientRect();
+    if (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) close();
+  }
+});
+modal.addEventListener('cancel',e=>{e.preventDefault();close();});
+document.addEventListener('keydown',e=>{
+  if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k') {
+    e.preventDefault(); if (!modal.open) search();
+  }
+});
+document.addEventListener('input',e=>{
+  if (e.target.id==='query') $('#results').innerHTML=results(state,e.target.value,clock);
+  if (e.target.closest('#editor')) dirty=true;
+  if (e.target.name==='title') e.target.setCustomValidity('');
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if (el.id==='agenda-date' && el.validity.valid && validDate(el.value)) {ui.date=el.value;render();}
+  if (el.name==='date' && $('#repeat')) {
+    $('#repeat').disabled=el.value!==clock.date;
+    if ($('#repeat').disabled) $('#repeat').checked=false;
+  }
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  const el=e.target;
+  const fields=Object.fromEntries(new FormData(el));
+  if (el.id==='filters') {
+    Object.assign(ui,fields); dismiss();render();return;
+  }
+  if (el.id==='profile-form') {
+    update('Perfil guardado.',()=>{state.name=fields.name.trim();});
+    return;
+  }
+  if (el.id!=='editor') return;
+  const previous=findRecord(el.dataset.id);
+  if (!fields.title.trim()) {
+    el.elements.title.setCustomValidity('Indica um título.'); el.elements.title.reportValidity(); return;
+  }
+  const kind=el.dataset.kind;
+  const item={
+    id:previous?.id||crypto.randomUUID(),kind,
+    date:fields.date||previous?.date||clock.date, time:fields.time||'',
+    status:Number(fields.status??previous?.status??0),
+    title:fields.title.trim(),body:fields.body.trim(),zone:fields.zone||ZONES[0],
+    priority:Number(fields.priority??1),routine:previous?.routine||'',closed:previous?.closed||''
+  };
+  if (!validDate(item.date)) return toast('Indica uma data válida.');
+  setStatus(item,item.status,clock.date);
+  const oldRoutine = item.routine && item.date!==clock.date;
+  if (!previous && kind==='task') resetFilter('all');
+  if (ui.page==='agenda' && item.date!==ui.date) ui.date=item.date;
+  if (ui.page==='ronda' && ui.roundZone && kind==='task') ui.roundZone=item.zone;
+  if (!previous && kind!=='task') ui.list='open';
+  const confirmation = {task:'Tarefa guardada.',issue:'Ocorrência guardada.',order:'Encomenda guardada.',note:'Nota guardada.'};
+  update(confirmation[kind],()=>{
+    if (oldRoutine) Object.assign(previous,item);
+    else putRecord(state,item,fields.repeat==='on'&&item.date===clock.date);
+  },true);
+  if (!previous && kind==='task' && item.date>clock.date && ui.page!=='agenda') {
+    ui.date=item.date; go('agenda',true);
+  }
+});
+$('#import').addEventListener('change',async e=>{
+  const file=e.target.files[0]; e.target.value='';
+  if (!file) return;
+  try {
+    if (file.size>12*1024*1024) throw Error();
+    restore=parseBackup(await file.text());
+    if (blocked||conflict) throw Error();
+    pop('Restaurar cópia?',`<p class="paragraph">Os dados atuais serão substituídos por ${restore.records.length} registos do ficheiro ${html(file.name)}. Guarda uma cópia dos dados atuais antes de continuar.</p>
+    <div class="actions">${button('download','Guardar cópia','Download','secondary')}${button('confirm-import','Restaurar','','primary')}</div>`);
+  } catch {toast('Cópia inválida, demasiado grande ou armazenamento indisponível.');}
+});
+route();
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
+    .catch(()=>console.warn('Sem cache offline. O painel continua disponível com ligação à internet.'));
+}
