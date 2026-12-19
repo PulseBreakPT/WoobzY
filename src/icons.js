@@ -41,4 +41,11 @@ export default `<svg xmlns="http://www.w3.org/2000/svg"><symbol viewBox="0 0 24 
 <symbol viewBox="0 0 24 24" id="i-TriangleAlert"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-Upload"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-UserRound"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
-<symbol viewBox="0 0 24 24" id="i-X"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol></svg>`;
+<symbol viewBox="0 0 24 24" id="i-X"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Contact"><rect x="4" y="4" width="17" height="17" rx="3"/><path d="M2 9h4M2 16h4"/><circle cx="13" cy="10" r="2.4"/><path d="M9 17c0-3.8 8-3.8 8 0"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-ArrowUpRight"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Lock"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Shield"><path d="M12 2c3 2 6 3.2 9 3.5v5c0 5-3 9-9 11.5-6-2.5-9-6.5-9-11.5v-5C6 5.2 9 4 12 2Z"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Phone"><path d="m7.5 3 2.1 4.8c.3.8 0 1.5-.6 2l-1.3 1c1.2 2.3 3.2 4.3 5.5 5.5l1-1.3c.5-.6 1.2-.9 2-.6L21 16.5v3a2 2 0 0 1-2.2 2A18.7 18.7 0 0 1 2.5 5.2a2 2 0 0 1 2-2.2Z"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Mail"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Eye"><path d="M2 12c4.5-9 15.5-9 20 0-4.5 9-15.5 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol></svg>`;

@@ -161,3 +161,31 @@ test('O relatório e a cópia mostram os mesmos pendentes e ocorrências em aber
     assert.doesNotMatch(output,/Nota futura|extintores/);
   }
 });
+
+test('O filtro de atrasos respeita a hora, a zona, a prioridade e o fecho da tarefa',()=>{
+  const data=structuredClone(state);
+  const ui={...homeUI,page:'tarefas',clock:{...clock,time:'09:30'},tab:'late'};
+  const overdue=options=>content(data,{...ui,...options});
+  assert.match(overdue(),/4 em atraso/);
+  assert.doesNotMatch(overdue(),/Recolher carrinhos e cestos/);
+  assert.match(overdue({zone:'Exterior'}),/1 em atraso/);
+  assert.match(overdue({zone:'Exterior',priority:'0'}),/Sem resultados/);
+  setStatus(data.records[3],1,clock.date);
+  assert.match(overdue({zone:'Exterior'}),/0 em atraso/);
+  const carried={...data.records[0],id:'anterior',routine:'',date:'2026-12-18',time:'',title:'Pendente de ontem'};
+  data.records.push(carried);
+  assert.match(overdue(),/Pendente de ontem/);
+  const early=content(state,{...homeUI,clock:{...clock,time:'08:30'}});
+  assert.doesNotMatch(early,/data-act="overdue"/);
+});
+
+test('As ações rápidas levam ao cofre e o progresso da ronda reflete cada zona',()=>{
+  const data=structuredClone(state);
+  setStatus(data.records[1],1,clock.date);
+  const home=content(data,homeUI);
+  assert.match(home,/class="shortcut [^"]+" data-act="go" data-value="pedidos"/);
+  const round=content(data,{...homeUI,page:'ronda',roundZone:'Caixas'});
+  assert.match(round,/progress aria-label="Caixas" max="3" value="1"/);
+  assert.match(round,/progress aria-label="Exterior" max="3" value="0"/);
+  assert.match(round,/progress aria-label="Progresso da ronda" max="14" value="1"/);
+});

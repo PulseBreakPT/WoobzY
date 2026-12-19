@@ -8,7 +8,7 @@ export const nav = {
   agenda:['Agenda','CalendarDays'], notas:['Notas','NotebookPen'],
   ronda:['Ronda de loja','ScanLine'],
   ocorrencias:['Ocorrências','TriangleAlert'], relatorios:['Relatórios','ChartNoAxesColumn'],
-  pedidos:['Pedidos de cliente','NotebookPen'], definicoes:['Definições','Settings']
+  pedidos:['Pedidos de cliente','Contact'], definicoes:['Definições','Settings']
 };
 export const types = {
   task:['Tarefa','ListChecks'],
@@ -47,7 +47,7 @@ function sideMenu(state,ui) {
       ${['ronda','ocorrencias','pedidos','relatorios'].map(link).join('')}</div>
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
-        ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','','aria-label="Alternar tema" title="Alternar tema"')}
+        ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" ${pressed(state.theme==='dark')}`)}
         ${link('definicoes')}
       </div>
     </nav>`;
@@ -75,15 +75,15 @@ export function shell(state,ui,body,menuOnly=false) {
         <div class="top-left">
           ${glyph('collapse',ui.collapsed?'Expandir menu':'Recolher menu','PanelLeft','collapse')}
           <span class="divider"></span>
-          <div class="location">${icon('Store',19)}Loja de Faro ${icon('ChevronRight',15)}<strong>${view(ui.page)[0]}</strong></div>
+          <div class="location"><a href="#inicio" data-act="go" data-value="inicio">${icon('Store',19)}Loja de Faro</a>${icon('ChevronRight',15)}<strong>${view(ui.page)[0]}</strong></div>
           <img class="mobile-brand" src="assets/marca.webp" width="640" height="226" alt="Bricomarché">
         </div>
         <div class="tools">
-          <button class="search" data-act="search" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar…</span><kbd>Ctrl K</kbd></button>
-          <button class="icon-btn bell" data-act="alert" aria-label="Alertas de hoje (${unread})">${icon('Bell',22)}${unread?'<i></i>':''}</button>
+          <button class="search" data-act="search" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar no painel</span><kbd>Ctrl K</kbd></button>
+          <button class="icon-btn bell" data-act="alert" aria-label="Alertas de hoje (${unread})">${icon('Bell',22)}${unread?`<i>${unread>99?'99+':unread}</i>`:''}</button>
           <span class="divider"></span>
           <button class="profile" title="Perfil e definições" data-act="go" data-value="definicoes" aria-label="Perfil e definições">
-            <span class="avatar">${profileIcon(state.name)}</span><span class="identity"><strong>${html(state.name||'O meu perfil')}</strong><small>Responsável de loja</small></span>
+            <span class="avatar">${profileIcon(state.name)}</span><span class="identity"><strong>${html(state.name||'O meu perfil')}</strong><small>Responsável de loja</small></span>${icon('ChevronDown',16)}
           </button>
         </div>
       </header>
@@ -100,12 +100,12 @@ function hero(state,ui,tasks) {
   const name=state.name.trim().split(' ')[0]||'Faro';
   const action=!tasks.length||tasks.every(isDone)?'Ver ronda':tasks.some(isDone)?'Continuar ronda':'Iniciar ronda';
   const date=ui.clock.date;
-  return `<section class="overview card">
+  return `<section class="overview" aria-label="Resumo de hoje">
     <div class="hero">
       <img class="storefront" src="assets/faro.webp" alt="" width="1800" height="600" fetchpriority="high">
       <div class="greeting">
         <time class="date" datetime="${date}">${icon('CalendarDays',18)}<span>${label(date)}</span><span>${compactDay(date)}</span></time>
-        <h1>${welcome}, <b>${html(name)}<span>!</span></b></h1>
+        <h1>${welcome}, <b>${html(name)}!<svg class="underline" aria-hidden="true" viewBox="0 0 160 14" preserveAspectRatio="none"><path d="M2 9Q54 -2 144 3L160 6 150 8 155 10Q75 7 6 14Z"/></svg></b></h1>
         <div class="hero-buttons">${button('go',action,'ScanLine','primary','ronda') + button('new','Nova tarefa','Plus','secondary','task')}</div>
       </div>
     </div>
@@ -127,16 +127,16 @@ function metrics(tasks,clock) {
   const subtitle=record?.title||'Ver resumo do dia';
   return `<div class="stats">
     ${counters.map(([ic,title,value,color,key])=>
-      `<button class="metric ${color}" data-act="summary" data-value="${key}">
+      `<button class="card metric ${color}" data-act="summary" data-value="${key}">
         <span class="tile">${icon(ic,23)}</span>
         <strong>${value}</strong><span class="stat-label">${title}</span>
         ${key==='done'?`<span class="percentage">${stats.percent}%</span>`:''}
       </button>`).join('')}
-    <button class="upcoming" title="${html(subtitle)}"
+    <button class="card upcoming" title="${html(subtitle)}"
       ${record?`data-act="open" data-id="${html(record.id)}"`:'data-act="go" data-value="relatorios"'}>
       <span class="next-icon">${icon(record?'Clock3':'FileText',21)}</span>
       <span class="next-info"><strong>${heading}${next?`<time>${next.time}</time>`:''}</strong>
-      <span>${html(subtitle)}</span></span>${icon('ChevronRight',18)}
+      <span>${html(subtitle)}</span></span>${icon('ArrowUpRight',19)}
     </button>
   </div>`;
 }
@@ -175,13 +175,18 @@ function tabs(list,selected,act) {
 }
 function taskList(tasks,ui,home) {
   const {tab,zone,priority:level,sort,clock}=ui;
-  const subset=tasks.filter(r=>(!zone||r.zone===zone) && (level===''||String(r.priority)===level) &&
-    (tab==='all'||(tab==='done'?isDone(r):open(r)&&(tab!=='high'||r.priority===0))));
+  const scope=tasks.filter(r=>(!zone||r.zone===zone) && (level===''||String(r.priority)===level));
+  const overdue=scope.filter(r=>isLate(r,clock.date,clock.time));
+  const subset=tab==='late'?overdue:scope.filter(r=>tab==='all' ||
+    (tab==='done'?isDone(r):open(r)&&(tab!=='high'||r.priority===0)));
   if (sort==='time') subset.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99'));
   if (sort==='zone') subset.sort((a,b)=>a.zone.localeCompare(b.zone,'pt'));
   const filters=Boolean(zone||level!==''||sort!=='priority');
-  const filter=button('filter',filters?'Filtros ativos':'Filtrar','SlidersHorizontal','filter-btn'+active(filters));
-  const heading = cardTitle(home?'Tarefas de hoje':'Lista do dia',filter);
+  const filter=button('filter',filters?'Filtros ativos':'Filtrar','SlidersHorizontal','filter-btn'+active(filters),'','',`aria-label="${filters?'Filtros ativos':'Filtrar tarefas'}"`);
+  const late=overdue.length||tab==='late'?
+    button('overdue',`${overdue.length} em atraso`,tab==='late'?'X':'Clock3','late-btn'+active(tab==='late'),
+      '','',pressed(tab==='late')):'';
+  const heading = cardTitle(home?'Tarefas de hoje':'Lista do dia',`<div class="task-tools">${late}${filter}</div>`);
   const list=home?subset.slice(0,5):subset;
   const footer=subset.length>list.length||filters ?
     button('full-list',`Ver lista completa (${subset.length})`,'ChevronRight','text-btn forward') :
@@ -190,7 +195,7 @@ function taskList(tasks,ui,home) {
     ${heading}
     ${tabs([['pending','Pendentes'],['high','Prioritárias'],['done','Concluídas'],['all','Todas']],tab,'tab')}
     ${filters?`<div class="filters">${[zone,PRIORITIES[level],sort==='time'?'Por hora':sort==='zone'?'Por zona':''].filter(Boolean).map(html).join(' · ')}${button('reset','Limpar','X','text-btn')}</div>`:''}
-    <div class="rows">${list.map(r=>row(r,clock)).join('') || empty(tab==='done'?'CircleCheckBig':'ListChecks',filters?'Sem resultados':tab==='done'?'Ainda sem tarefas concluídas':tab==='high'?'Sem prioridades em aberto':'Tudo em dia',filters?'Altera os filtros para ver mais tarefas.':tab==='done'?'As tarefas que marcares aparecem aqui.':'Podes acrescentar uma tarefa a qualquer momento.',filters?button('reset','Limpar filtros','','secondary'):'')}</div>
+    <div class="rows">${list.map(r=>row(r,clock)).join('') || empty(tab==='done'?'CircleCheckBig':'ListChecks',filters?'Sem resultados':tab==='done'?'Ainda sem tarefas concluídas':tab==='high'?'Sem prioridades em aberto':tab==='late'?'Sem tarefas em atraso':'Tudo em dia',filters?'Altera os filtros para ver mais tarefas.':tab==='done'?'As tarefas que marcares aparecem aqui.':'Podes acrescentar uma tarefa a qualquer momento.',filters?button('reset','Limpar filtros','','secondary'):'')}</div>
     ${home&&tasks.length&&(!filters||subset.length)?`<div class="card-foot">${footer}</div>`:''}
   </section>`;
 }
@@ -199,13 +204,14 @@ function ring(stats) {
   const parts=stats.zones.map(({total},i)=>{
     if (!total) return '';
     const n=total*100/stats.total;
-    const gap=total===stats.total?0:Math.min(1.05,n/3);
-    const el=`<circle class="sector z${i}" data-act="select-zone" data-value="${ZONES[i]}" cx="90" cy="90" r="77" pathLength="100" stroke-dasharray="${n-gap} ${100-n+gap}" stroke-dashoffset="${-offset}"/>`;
+    const gap=total===stats.total?0:Math.min(1.1,n/3);
+    const el=`<circle class="sector z${i}" data-act="select-zone" data-value="${ZONES[i]}" cx="90" cy="90" r="77" pathLength="100" stroke-dasharray="${n-gap} ${100-n+gap}" stroke-dashoffset="${-offset}"><title>${ZONES[i]} · ${total}</title></circle>`;
     offset+=n;return el;
   });
   return `<div class="ring"><svg viewBox="0 0 180 180" aria-hidden="true">
     ${stats.total?parts.join(''):'<circle class="track" cx="90" cy="90" r="77"/>'}
-    </svg><div><strong>${stats.total}</strong><span>${stats.total===1?'tarefa':'tarefas'}</span></div></div>`;
+    </svg><div class="ring-total"><strong>${stats.total}</strong><span>${stats.total===1?'tarefa':'tarefas'}</span></div>
+    ${stats.zones.map(({zone,total},i)=>`<div class="ring-focus z${i}" aria-hidden="true"><strong>${total}</strong><span>${zone}</span></div>`).join('')}</div>`;
 }
 function zoneChart(tasks,ui) {
   const stats=totals(tasks);
@@ -225,10 +231,15 @@ function zoneChart(tasks,ui) {
   </section>`;
 }
 function shortcuts() {
+  const links=[
+    ['new','note','NotebookPen','Nova nota','blue'],
+    ['go','pedidos','Contact','Pedidos','purple'],
+    ['new','issue','TriangleAlert','Ocorrência','red'],
+    ['go','relatorios','FileText','Ver resumo','amber']
+  ];
   return `<section class="card shortcuts">${cardTitle('Ações rápidas')}<div class="quick">
-    ${button('new','Nova nota','NotebookPen','quick-btn blue','note')}
-    ${button('go','Ver resumo','FileText','quick-btn amber','relatorios')}
-    ${button('new','Ocorrência','TriangleAlert','quick-btn red','issue')}
+    ${links.map(([act,value,ic,title,color])=>
+      `<button class="shortcut ${color}" data-act="${act}" data-value="${value}"><span>${icon(ic,19)}</span>${title}${icon('ChevronRight',15)}</button>`).join('')}
   </div></section>`;
 }
 function home(state,ui,tasks) {
@@ -246,7 +257,8 @@ function round(ui,tasks) {
   const stats=totals(filtered);
   const groups=`<div class="zone-list">${button('round-zone','Todas as zonas','Layers','round-filter'+active(!zone),'','',pressed(!zone))}
     ${stat.zones.map(({zone:z,done,total},i)=>`<button class="round-filter z${i}${active(z===zone)}" data-act="round-zone" data-value="${html(z)}" ${pressed(z===zone)}>
-      <span class="swatch"></span><span>${z}</span><span class="push">${done}/${total}</span></button>`).join('')}</div>`;
+      <span class="swatch"></span><span>${z}</span><span class="push">${done}/${total}</span>
+      <progress aria-label="${z}" max="${total||1}" value="${done}"></progress></button>`).join('')}</div>`;
   return `${pageHeading(ui,button('new','Nova tarefa','Plus','primary','task'))}
     <section class="card panel round-summary">
       <div class="spread"><h2>${stat.left?'Progresso da ronda':stat.total?'Ronda concluída':'Ronda sem tarefas'}</h2><strong>${stat.percent}%</strong></div>
@@ -313,6 +325,7 @@ function reports(state,ui,tasks) {
     <div class="columns"><section class="card panel report">
       <div class="spread"><h2>Passagem de turno</h2>${glyph('download-report','Guardar texto','FileDown')}</div>
       <p>${stats.done} de ${stats.total} tarefas concluídas <strong>· ${stats.percent}%</strong></p>
+      <progress aria-label="Progresso da loja" max="${stats.total||1}" value="${stats.done}"></progress>
       ${sections.filter(([,list])=>list.length).map(([title,list])=>
         `<h3>${title}<span>${list.length}</span></h3>${list.map(r=>row(r,ui.clock)).join('')}`).join('')||
           empty('CircleCheckBig','Tudo em dia','Sem tarefas ou ocorrências em aberto.')}
@@ -351,7 +364,7 @@ export function content(state,ui) {
     case 'notas': return collection(state,ui,'note');
     case 'ocorrencias': return collection(state,ui,'issue');
     case 'relatorios': return reports(state,ui,tasks);
-    case 'pedidos': return pageHeading(ui,'','Contactos, prazos e seguimentos num só sítio.')+'<div id="requests-mount"></div>';
+    case 'pedidos': return pageHeading(ui,'','Contactos, prazos e próximas ações')+'<div id="requests-mount"></div>';
     case 'definicoes': return settings(state,ui);
     default: return home(state,ui,tasks);
   }

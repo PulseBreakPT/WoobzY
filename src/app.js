@@ -45,7 +45,7 @@ function render() {
   document.documentElement.dataset.theme = state.theme;
   document.title = view(ui.page)[0] + ' · WoobzY Faro';
   $('meta[name=theme-color]').content = state.theme === 'dark' ? '#19222e' : '#ffffff';
-  if (ui.page==='pedidos') requests ??= createRequests($('#requests-template'));
+  if (ui.page==='pedidos') requests ??= createRequests($('#requests-template'),toast);
   else requests?.leave();
   requests?.element.remove();
   app.innerHTML = shell(state,ui,content(state,ui));
@@ -157,7 +157,7 @@ function tick() {
   clock = latest;
   ui.clock=clock;
   if (rollover) { startDay(state,clock.date); persist(); clearToast(); }
-  if (!modal.open && !document.activeElement?.matches('input,textarea,select') && (rollover || ui.page==='inicio')) {
+  if (!modal.open && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas'].includes(ui.page))) {
     const focus = document.activeElement;
     const idx = [...app.querySelectorAll('button,a')].indexOf(focus);
     render();
@@ -250,8 +250,14 @@ function handle(btn) {
     case 'quick': {
       const colors={task:'blue',note:'amber',issue:'red'};
       const items=Object.entries(types).map(([key,[title,ic]])=>button('new',title,ic,'quick-btn '+colors[key],key));
+      items.push(button('customer-request','Pedido de cliente','Contact','quick-btn purple'));
       return pop('Criar registo','<div class="quick menu-quick">'+items.join('')+'</div>');
     }
+    case 'customer-request':
+      if (!requests?.isOpen()) return go('pedidos');
+      dismiss();
+      return requests.showNew();
+    case 'overdue': ui.tab=ui.tab==='late'?'pending':'late'; break;
     case 'tab': ui.tab=value; break;
     case 'scope': ui.list=value; break;
     case 'reset': resetFilter(); break;

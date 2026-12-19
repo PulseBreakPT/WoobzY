@@ -1,4 +1,35 @@
-export function createRequests(template) {
+import {empty, html as escape, icon} from '../src/views.js';
+
+const closed=r=>['Resolvido','Cancelado'].includes(r.status);
+const late=(r,d)=>!closed(r)&&Boolean(r.due)&&r.due<d;
+
+export function requestEntry(r,today){
+  const phone=r.phone.replace(/[^\d+]/g,'');
+  const due=r.due?r.due.split('-').reverse().join('/'):'Sem prazo';
+  const status=closed(r)?(r.status==='Resolvido'?'green':''):late(r,today)?'red':'blue';
+  const priority=r.priority==='Urgente'?'red':r.priority==='Alta'?'amber':'';
+  return `<article class="ped-entry">
+    <div class="ped-details">
+      <div class="tags">
+        <span class="badge ${status}">${escape(r.status)}</span>
+        <span class="badge ${priority}">${icon('Flag',13)}${escape(r.priority)}</span>
+      </div>
+      <h3>${escape(r.subject)}</h3>
+      <p>${escape(r.name)} · ${escape(r.owner)}${r.zone?' · '+escape(r.zone):''}</p>
+    </div>
+    <div class="ped-next">
+      <strong class="${late(r,today)?'late':''}">${icon('CalendarDays',16)}${late(r,today)?'Em atraso · ':''}${escape(due)}</strong>
+      ${r.next?`<p>${escape(r.next)}</p>`:''}
+    </div>
+    <div class="ped-contact">
+      ${/^\+?\d{6,15}$/.test(phone)?`<a href="tel:${escape(phone)}" class="icon-btn" title="Ligar" aria-label="Ligar a ${escape(r.name)}">${icon('Phone',18)}</a>`:''}
+      ${r.email?`<a href="mailto:${escape(encodeURIComponent(r.email))}" class="icon-btn" title="Email" aria-label="Email para ${escape(r.name)}">${icon('Mail',19)}</a>`:''}
+      <button type="button" class="btn secondary" data-edit="${escape(r.id)}">Abrir ficha${icon('ChevronRight',15)}</button>
+    </div>
+  </article>`;
+}
+
+export function createRequests(template,notify) {
 const element=document.createElement('div');
 element.className='pedidos';
 element.append(template.content.cloneNode(true));
@@ -10,9 +41,6 @@ const fields=['name','phone','email','subject','category','reference','owner','z
 const limits=[100,32,120,130,45,64,90,60,45,45,10,180,2000];
 const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const closed=r=>['Resolvido','Cancelado'].includes(r.status);
-const late=(r,d)=>!closed(r)&&r.due<d;
 const fill=(node,list)=>list.forEach(v=>node.add(new Option(v,v)));
 let rows=[],key,salt,saved,editId,metric='',busy=false,timeout;
 const encode=a=>btoa(Array.from(new Uint8Array(a),x=>String.fromCharCode(x)).join(''));
@@ -29,25 +57,35 @@ async function commit(next){
   const raw=JSON.stringify({v:1,salt:encode(salt),iv:encode(iv),cipher:encode(cipher)});
   localStorage.setItem(keyName,raw);saved=raw;rows=next;
 }
-function say(s){$('#message').textContent=s;}
+function reveal(visible){
+  $('#pass').type=visible?'text':'password';
+  $('#reveal').setAttribute('aria-pressed',String(visible));
+}
+$('#reveal').onclick=()=>reveal($('#pass').type==='password');
 function mode(){
   let exists=false;try{exists=localStorage.getItem(keyName)!==null;}catch{}
   $('#gate-title').textContent=exists?'Abrir cofre local':'Criar cofre local';
-  $('#enter').textContent=exists?'Abrir':'Criar cofre';
+  $('#enter').textContent=exists?'Abrir cofre':'Criar cofre';
+  $('#pass-hint').textContent=exists?'Introduz a frase-passe que usaste para criar o cofre.':'Usa uma frase-passe única com pelo menos 12 caracteres.';
   $('#pass').autocomplete=exists?'current-password':'new-password';
 }
 function resetTimer(){clearTimeout(timeout);if(key)timeout=setTimeout(lock,5*60*1000);}
 function lock(silent=false){
-  if(!key)return;
+  $('#pass').value='';reveal(false);
+  if(silent)$('#message').textContent='';
   if(busy){if(silent)leavePending=true;else resetTimer();return;}
+  if(!key)return;
   if(modal.open)modal.close();form.reset();$('#history').replaceChildren();$('#edit-error').textContent='';
-  $('#ped-query').value='';$('#list').replaceChildren();$('#metrics').replaceChildren();$('#count').textContent='';
-  key=null;salt=null;saved=null;rows=[];editId=null;metric='';clearTimeout(timeout);
-  $('#actions').hidden=$('#board').hidden=true;gate.hidden=false;mode();say(silent?'':'Cofre bloqueado.');if(!silent&&element.isConnected)$('#pass').focus();
+  clearFilters();
+  $('#toggle-ped').setAttribute('aria-expanded','false');
+  $('#list').replaceChildren();$('#metrics').replaceChildren();$('#count').textContent='';
+  key=null;salt=null;saved=null;rows=[];editId=null;clearTimeout(timeout);
+  $('#actions').hidden=$('#board').hidden=true;gate.hidden=false;mode();
+  if(!silent&&element.isConnected){notify('Cofre bloqueado.');$('#pass').focus();}
 }
 $('#unlock').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;busy=true;$('#enter').disabled=true;say('');
-  const input=$('#pass');const pass=input.value;input.value='';
+  e.preventDefault();if(busy)return;busy=true;$('#enter').disabled=true;$('#message').textContent='';
+  const input=$('#pass');const pass=input.value;input.value='';reveal(false);
   try{
     saved=localStorage.getItem(keyName);
     const box=saved?JSON.parse(saved):null;
@@ -59,8 +97,11 @@ $('#unlock').addEventListener('submit',async e=>{
       rows=JSON.parse(decoder.decode(plain));if(!Array.isArray(rows))throw Error();
     }else await commit([]);
     gate.hidden=true;$('#actions').hidden=$('#board').hidden=false;render();resetTimer();$('#new').focus();
-  }catch{key=null;salt=null;rows=[];say('Não foi possível abrir o cofre. Confirma a frase-passe e se o navegador permite guardar dados.');}
-  finally{busy=false;$('#enter').disabled=false;if(leavePending){leavePending=false;lock(true);}}
+  }catch{
+    key=null;salt=null;rows=[];
+    $('#message').textContent='Não foi possível abrir o cofre. Confirma a frase-passe e se o navegador permite guardar dados.';
+    if(element.isConnected)input.focus();
+  }finally{busy=false;$('#enter').disabled=false;if(leavePending){leavePending=false;lock(true);}}
 });
 for(const evt of ['pointerdown','keydown','input'])document.addEventListener(evt,resetTimer,{passive:true});
 window.addEventListener('storage',e=>{if(e.key===keyName&&!busy){lock();mode();}});
@@ -68,30 +109,66 @@ $('#lock').onclick=()=>lock();
 for(const k of Object.keys(values))fill(form.elements.namedItem(k),values[k]);
 fill($('#status-filter'),values.status);fill($('#priority-filter'),values.priority);
 const get=(id)=>rows.find(r=>r.id===id);
+$('#toggle-ped').onclick=()=>{
+  const toggle=$('#toggle-ped');
+  toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+};
+function clearFilters(){
+  metric='';
+  for(const name of ['#ped-query','#priority-filter','#status-filter']) $(name).value='';
+}
+$('#reset-ped').onclick=()=>{
+  clearFilters();
+  render();
+  $('#ped-query').focus();
+};
 function render(){
   const today=clock.format(new Date());const q=norm($('#ped-query').value.trim());
   const s=$('#status-filter').value,p=$('#priority-filter').value;
   const overdue=rows.filter(r=>late(r,today)).length,pending=rows.filter(r=>!closed(r)).length;
-  $('#metrics').innerHTML=[['','Total',rows.length],['open','Em aberto',pending],['late','Em atraso',overdue]].map(([k,v,n])=>'<button type="button" class="card" data-metric="'+k+'" aria-pressed="'+(k===metric)+'"><b>'+n+'</b>'+v+'</button>').join('');
+  const counts=[
+    ['','Total',rows.length,'Contact','blue'],
+    ['open','Em aberto',pending,'Clock3','amber'],
+    ['late','Em atraso',overdue,'TriangleAlert','red']
+  ];
+  $('#metrics').innerHTML=counts.map(([k,v,n,ic,color])=>
+    `<button type="button" class="metric card ${color}" data-metric="${k}" aria-pressed="${k===metric}">
+      <span class="tile">${icon(ic,23)}</span><strong>${n}</strong><span class="stat-label">${v}</span>
+    </button>`).join('');
+  $('#reset-ped').hidden=!(s||p||q||metric);
+  $('#toggle-ped').classList.toggle('active',Boolean(s||p));
+  $('#toggle-ped').setAttribute('aria-label',s||p?'Filtros de pedidos ativos':'Filtrar pedidos');
   const digits=t=>t.replace(/\D/g,'');
-  const results=rows.filter(r=>(!s||r.status===s)&&(!p||r.priority===p)&&(metric!=='open'||!closed(r))&&(metric!=='late'||late(r,today))&&(!q||norm([r.name,r.phone,r.email,r.subject,r.reference,r.owner,r.zone].join(' ')).includes(q)||(/^\d[\d\s()+-]+$/.test(q)&&digits(r.phone).includes(digits(q))))).sort((a,b)=>Number(closed(a))-Number(closed(b))||Number(late(b,today))-Number(late(a,today))||values.priority.indexOf(b.priority)-values.priority.indexOf(a.priority)||(a.due||'9999').localeCompare(b.due||'9999')||b.updated.localeCompare(a.updated));
-  $('#count').textContent=results.length+' de '+rows.length+' pedidos';
-  $('#list').innerHTML=results.length?results.map(r=>{
-    const phone=r.phone.replace(/[^\d+]/g,'');
-    const due=r.due?r.due.split('-').reverse().join('/'):'Sem prazo';
-    return '<article class="ped-entry"><div><span class="ped-badge">'+escape(r.status)+(late(r,today)?' · Em atraso':'')+'</span><h3>'+escape(r.subject)+'</h3><p>'+escape(r.name)+' · '+escape(r.owner)+' · '+escape(r.priority)+'</p><p><strong>'+escape(due)+'</strong>'+(r.next?' · '+escape(r.next):'')+'</p>'+
-      (/^\+?\d{6,15}$/.test(phone)?'<a href="tel:'+escape(phone)+'">Ligar</a>':'')+(r.email?'<a href="mailto:'+escape(encodeURIComponent(r.email))+'">Email</a>':'')+'</div><button type="button" class="btn secondary" data-edit="'+escape(r.id)+'">Abrir ficha</button></article>';
-  }).join(''):'<p>'+(rows.length?'Nenhum pedido corresponde a estes filtros.':'Ainda não há pedidos. Cria o primeiro para começares.')+'</p>';
+  const results=rows.filter(r=>
+    (!s||r.status===s)&&(!p||r.priority===p)&&
+    (metric!=='open'||!closed(r))&&(metric!=='late'||late(r,today))&&
+    (!q||norm([r.name,r.phone,r.email,r.subject,r.reference,r.owner,r.zone].join(' ')).includes(q)||
+      (/^\d[\d\s()+-]+$/.test(q)&&digits(r.phone).includes(digits(q))))
+  ).sort((a,b)=>
+    Number(closed(a))-Number(closed(b))||Number(late(b,today))-Number(late(a,today))||
+    values.priority.indexOf(b.priority)-values.priority.indexOf(a.priority)||
+    (a.due||'9999').localeCompare(b.due||'9999')||b.updated.localeCompare(a.updated));
+  const total=rows.length+(rows.length===1?' pedido':' pedidos');
+  $('#count').textContent=results.length===rows.length?total:results.length+' de '+total;
+  $('#list').innerHTML=results.length?results.map(r=>requestEntry(r,today)).join(''):
+    rows.length?empty('SearchX','Sem resultados','Experimenta outro nome ou limpa os filtros.'):
+      empty('Contact','Ainda sem pedidos','Escolhe «Novo pedido» para registar o primeiro contacto.');
 }
 for(const s of ['#ped-query','#status-filter','#priority-filter'])$(s).addEventListener('input',render);
 $('#metrics').onclick=e=>{const b=e.target.closest('[data-metric]');if(!b)return;metric=metric===b.dataset.metric?'':b.dataset.metric;render();[...$('#metrics').children].find(x=>x.dataset.metric===b.dataset.metric)?.focus();};
+function updateRequired(){
+  const required=!closed({status:form.elements.namedItem('status').value});
+  for(const field of ['due','next']) form.elements.namedItem(field).required=required;
+}
+form.elements.namedItem('status').addEventListener('change',updateRequired);
 function show(row){
   form.reset();editId=row?.id??null;$('#edit-error').textContent='';
   $('#edit-title').textContent=row?'Ficha do pedido':'Novo pedido';$('#delete').hidden=!row;
   const hist=$('#history');
   hist.innerHTML=row?.history?.length?'<h3>Histórico</h3><ul>'+row.history.slice().reverse().map(h=>'<li><time>'+escape(new Date(h.at).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}))+'</time> · '+escape(h.text)+'</li>').join('')+'</ul>':'';
   if(row)for(const k of fields)form.elements.namedItem(k).value=row[k]??'';
-  modal.showModal();form.elements.namedItem('name').focus();
+  updateRequired();
+  modal.showModal();modal.scrollTop=0;form.elements.namedItem('name').focus({preventScroll:true});
 }
 $('#new').onclick=()=>show();
 $('#list').onclick=e=>{const b=e.target.closest('[data-edit]');if(b){const row=get(b.dataset.edit);if(row)show(row);}};
@@ -99,7 +176,7 @@ $('#close').onclick=()=>{if(!busy)modal.close();};
 modal.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 async function change(next,message){
   busy=true;$('#save').disabled=$('#delete').disabled=true;
-  try{await commit(next);modal.close();render();say(message);$('#new').focus();}
+  try{await commit(next);modal.close();render();notify(message);$('#new').focus();}
   catch(e){$('#edit-error').textContent=e?.message||'O pedido não foi guardado. Tenta novamente.';}
   finally{busy=false;$('#save').disabled=$('#delete').disabled=false;if(leavePending){leavePending=false;lock(true);}}
 }
@@ -117,5 +194,5 @@ form.onsubmit=async e=>{
 $('#delete').onclick=()=>{if(!busy&&key&&editId&&confirm('Eliminar este pedido e o seu histórico do cofre local?'))void change(rows.filter(r=>r.id!==editId),'Pedido eliminado.');};
 mode();
 
-return {element,leave:()=>lock(true)};
+return {element,leave:()=>lock(true),isOpen:()=>Boolean(key)&&gate.hidden,showNew:()=>show()};
 }
