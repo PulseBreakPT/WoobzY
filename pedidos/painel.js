@@ -1,24 +1,35 @@
+import {shift} from '../src/model.js';
 import {empty, html as escape, icon} from '../src/views.js';
 
 const closed=r=>['Resolvido','Cancelado'].includes(r.status);
 const late=(r,d)=>!closed(r)&&Boolean(r.due)&&r.due<d;
 
+export function requestPeriod(r,today) {
+  if(closed(r))return 'closed';
+  if(late(r,today))return 'late';
+  if(r.due===today)return 'today';
+  return 'open';
+}
+
 export function requestEntry(r,today){
   const phone=r.phone.replace(/[^\d+]/g,'');
   const due=r.due?r.due.split('-').reverse().join('/'):'Sem prazo';
-  const status=closed(r)?(r.status==='Resolvido'?'green':''):late(r,today)?'red':'blue';
+  const period=requestPeriod(r,today);
+  const timing=period==='late'?'Em atraso · ':period==='today'?'Hoje · ':
+    period==='open'&&r.due===shift(today,1)?'Amanhã · ':'';
+  const status=closed(r)?(r.status==='Resolvido'?'green':''):'blue';
   const priority=r.priority==='Urgente'?'red':r.priority==='Alta'?'amber':'';
-  return `<article class="ped-entry">
+  return `<article class="ped-entry" data-period="${period}">
     <div class="ped-details">
       <div class="tags">
         <span class="badge ${status}">${escape(r.status)}</span>
         <span class="badge ${priority}">${icon('Flag',13)}${escape(r.priority)}</span>
       </div>
       <h3>${escape(r.subject)}</h3>
-      <p>${escape(r.name)} · ${escape(r.owner)}${r.zone?' · '+escape(r.zone):''}</p>
+      <p><b>${escape(r.name)}</b> · ${escape(r.owner)}${r.zone?' · '+escape(r.zone):''}</p>
     </div>
     <div class="ped-next">
-      <strong class="${late(r,today)?'late':''}">${icon('CalendarDays',16)}${late(r,today)?'Em atraso · ':''}${escape(due)}</strong>
+      <strong>${icon('CalendarDays',16)}${timing}${escape(due)}</strong>
       ${r.next?`<p>${escape(r.next)}</p>`:''}
     </div>
     <div class="ped-contact">
@@ -34,7 +45,7 @@ const element=document.createElement('div');
 element.className='pedidos';
 element.append(template.content.cloneNode(true));
 const $ = s=>element.querySelector(s);
-let leavePending=false;
+let leavePending=false,dirty=false;
 const form=$('#request'), modal=$('#edit'), gate=$('#gate'), keyName='woobzy-faro.pedidos.cofre.v1';
 const values={status:['Novo','Em tratamento','A aguardar cliente','A aguardar fornecedor','Resolvido','Cancelado'],priority:['Normal','Alta','Urgente'],category:['Informação','Orçamento','Disponibilidade','Pós-venda','Outro']};
 const fields=['name','phone','email','subject','category','reference','owner','zone','status','priority','due','next','notes'];
@@ -126,9 +137,11 @@ function render(){
   const today=clock.format(new Date());const q=norm($('#ped-query').value.trim());
   const s=$('#status-filter').value,p=$('#priority-filter').value;
   const overdue=rows.filter(r=>late(r,today)).length,pending=rows.filter(r=>!closed(r)).length;
+  const dueToday=rows.filter(r=>requestPeriod(r,today)==='today').length;
   const counts=[
     ['','Total',rows.length,'Contact','blue'],
-    ['open','Em aberto',pending,'Clock3','amber'],
+    ['open','Abertos',pending,'Clock3','purple'],
+    ['today','Hoje',dueToday,'CalendarDays','amber'],
     ['late','Em atraso',overdue,'TriangleAlert','red']
   ];
   $('#metrics').innerHTML=counts.map(([k,v,n,ic,color])=>
@@ -141,11 +154,12 @@ function render(){
   const digits=t=>t.replace(/\D/g,'');
   const results=rows.filter(r=>
     (!s||r.status===s)&&(!p||r.priority===p)&&
-    (metric!=='open'||!closed(r))&&(metric!=='late'||late(r,today))&&
+    (!metric||(metric==='open'?!closed(r):requestPeriod(r,today)===metric))&&
     (!q||norm([r.name,r.phone,r.email,r.subject,r.reference,r.owner,r.zone].join(' ')).includes(q)||
       (/^\d[\d\s()+-]+$/.test(q)&&digits(r.phone).includes(digits(q))))
   ).sort((a,b)=>
     Number(closed(a))-Number(closed(b))||Number(late(b,today))-Number(late(a,today))||
+    Number(requestPeriod(b,today)==='today')-Number(requestPeriod(a,today)==='today')||
     values.priority.indexOf(b.priority)-values.priority.indexOf(a.priority)||
     (a.due||'9999').localeCompare(b.due||'9999')||b.updated.localeCompare(a.updated));
   const total=rows.length+(rows.length===1?' pedido':' pedidos');
@@ -162,7 +176,7 @@ function updateRequired(){
 }
 form.elements.namedItem('status').addEventListener('change',updateRequired);
 function show(row){
-  form.reset();editId=row?.id??null;$('#edit-error').textContent='';
+  form.reset();dirty=false;$('#ped-discard').hidden=true;editId=row?.id??null;$('#edit-error').textContent='';
   $('#edit-title').textContent=row?'Ficha do pedido':'Novo pedido';$('#delete').hidden=!row;
   const hist=$('#history');
   hist.innerHTML=row?.history?.length?'<h3>Histórico</h3><ul>'+row.history.slice().reverse().map(h=>'<li><time>'+escape(new Date(h.at).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}))+'</time> · '+escape(h.text)+'</li>').join('')+'</ul>':'';
@@ -172,8 +186,23 @@ function show(row){
 }
 $('#new').onclick=()=>show();
 $('#list').onclick=e=>{const b=e.target.closest('[data-edit]');if(b){const row=get(b.dataset.edit);if(row)show(row);}};
-$('#close').onclick=()=>{if(!busy)modal.close();};
-modal.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+form.addEventListener('input',()=>{dirty=true;});
+for(const shortcut of form.querySelectorAll('[data-due]'))shortcut.onclick=()=>{
+  const due=form.elements.namedItem('due');
+  due.value=shift(clock.format(new Date()),Number(shortcut.dataset.due));
+  due.dispatchEvent(new Event('input',{bubbles:true}));
+};
+function closeEdit(){
+  if(busy)return;
+  if(!dirty){modal.close();return;}
+  $('#ped-discard').hidden=false;
+  modal.scrollTop=0;
+  $('#ped-stay').focus();
+}
+$('#close').onclick=closeEdit;
+$('#ped-stay').onclick=()=>{$('#ped-discard').hidden=true;$('#close').focus();};
+$('#ped-exit').onclick=()=>{if(!busy)modal.close();};
+modal.addEventListener('cancel',e=>{e.preventDefault();closeEdit();});
 async function change(next,message){
   busy=true;$('#save').disabled=$('#delete').disabled=true;
   try{await commit(next);modal.close();render();notify(message);$('#new').focus();}
@@ -194,5 +223,8 @@ form.onsubmit=async e=>{
 $('#delete').onclick=()=>{if(!busy&&key&&editId&&confirm('Eliminar este pedido e o seu histórico do cofre local?'))void change(rows.filter(r=>r.id!==editId),'Pedido eliminado.');};
 mode();
 
-return {element,leave:()=>lock(true),isOpen:()=>Boolean(key)&&gate.hidden,showNew:()=>show()};
+return {
+  element,leave:()=>lock(true),isOpen:()=>Boolean(key)&&gate.hidden,showNew:()=>show(),
+  refreshDay:()=>{if(key&&!gate.hidden)render();}
+};
 }

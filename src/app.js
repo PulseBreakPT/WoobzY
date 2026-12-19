@@ -1,7 +1,7 @@
 import {createRequests} from '../pedidos/painel.js';
 import sprite from './icons.js';
 import {
-  STORE_KEY, ZONES, now, shift, validDate, createState, startDay,
+  STORE_KEY, ZONES, now, shift, shiftMonth, validDate, createState, startDay,
   tasksFor, totals, isDone, isActive, alerts, putRecord, setStatus, dayReport, parseBackup
 } from './model.js';
 import {shell, content, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, empty} from './views.js';
@@ -23,7 +23,8 @@ try {
 }
 const ui = {
   page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
-  date:clock.date, chart:'ring', collapsed:false, roundZone:'', clock, blocked
+  calendar:matchMedia('(min-width:860px)').matches?'month':'week',
+  date:clock.date, chart:'ring', collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, clock, blocked
 };
 
 function persist() {
@@ -104,6 +105,10 @@ function update(message,edit,canUndo=false) {
     const row=rows[Math.min(position,rows.length-1)];
     const target=row?.querySelector(origin.classList.contains('checkbox')?'.checkbox':'.row-label');
     (target||row?.querySelector('button')||$('#main')).focus({preventScroll:true});
+  } else if ($('.guided')) {
+    focusStep();
+  } else if (origin?.classList.contains('finish-next')) {
+    $('.upcoming')?.focus({preventScroll:true});
   } else if (origin?.dataset.act==='theme') {
     const toggles=app.querySelectorAll('[data-act="theme"]');
     const toggle=[...toggles].find(el=>el.offsetWidth && el.className===origin.className);
@@ -123,6 +128,8 @@ function route({keep=false}={}) {
     ui.date=clock.date;
     ui.list='open';
     ui.roundZone='';
+    ui.roundMode='list';
+    ui.roundIndex=0;
   }
   if (modal.open) dismiss();
   render();
@@ -156,8 +163,14 @@ function tick() {
   if (rollover && ui.date===clock.date) ui.date=latest.date;
   clock = latest;
   ui.clock=clock;
-  if (rollover) { startDay(state,clock.date); persist(); clearToast(); }
-  if (!modal.open && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas'].includes(ui.page))) {
+  if (rollover) {
+    startDay(state,clock.date);
+    persist();
+    clearToast();
+    ui.roundIndex=0;
+    if (ui.page==='pedidos') requests?.refreshDay();
+  }
+  if (!modal.open && !$('#edit[open]') && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas','agenda','ronda'].includes(ui.page))) {
     const focus = document.activeElement;
     const idx = [...app.querySelectorAll('button,a')].indexOf(focus);
     render();
@@ -178,7 +191,7 @@ function showRecord(item) {
   pop(types[item.kind][0],detail(item,clock));
 }
 function search() {
-  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar registos" placeholder="Tarefas, notas e ocorrências…" autocomplete="off" autofocus></div>
+  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar páginas e registos" placeholder="Páginas, tarefas, notas…" autocomplete="off" autofocus></div>
     <div id="results" class="results">${results(state,'',clock)}</div>`, 'search-dialog');
 }
 function saveFile(filename,data,type) {
@@ -197,6 +210,11 @@ function copyReport() {
 function manualCopy() {
   pop('Copiar resumo','<textarea class="summary" aria-label="Resumo do dia" readonly>'+html(summary())+'</textarea>');
   modal.querySelector('textarea').select();
+}
+function focusStep() {
+  const target=$('.focus-step h2')||$('.guided');
+  target?.focus({preventScroll:true});
+  if (target && target.getBoundingClientRect().top<0) window.scrollTo(0,0);
 }
 function handle(btn) {
   const {act,id,value} = btn.dataset;
@@ -259,25 +277,57 @@ function handle(btn) {
       return requests.showNew();
     case 'overdue': ui.tab=ui.tab==='late'?'pending':'late'; break;
     case 'tab': ui.tab=value; break;
+    case 'sort': ui.sort=value; break;
+    case 'task-zone': ui.zone=ui.zone===value?'':value; break;
     case 'scope': ui.list=value; break;
-    case 'reset': resetFilter(); break;
+    case 'reset': {
+      const sort=ui.sort;
+      resetFilter();
+      if (ui.page==='tarefas') ui.sort=sort;
+      break;
+    }
     case 'select-zone':
       resetFilter('all',value); go('tarefas',true); return;
     case 'filter': return pop('Filtrar tarefas',filterForm(ui));
     case 'summary': resetFilter(value); go('tarefas',true); return;
     case 'full-list': return go('tarefas',true);
     case 'chart': ui.chart=value; break;
+    case 'round-mode':
+      ui.roundMode=value;
+      ui.roundIndex=0;
+      render();
+      window.scrollTo(0,0);
+      if (value==='focus') focusStep();
+      else ($('[data-act=round-mode]')||$('#main')).focus({preventScroll:true});
+      return;
+    case 'skip-step':
+      ui.roundIndex=Number(value);
+      render();
+      focusStep();
+      return;
     case 'round-zone': ui.roundZone=value; break;
     case 'next-zone': {
+      ui.roundIndex=0;
       const groups=totals(tasksFor(state,clock.date,{carry:true})).zones;
       const start=groups.findIndex(z=>z.zone===ui.roundZone);
       ui.roundZone=[...groups.slice(start+1),...groups.slice(0,start+1)].find(z=>z.done<z.total)?.zone||'';
+      render();
       window.scrollTo(0,0);
-      break;
+      if (ui.roundMode==='focus') focusStep();
+      else $('.round-filter.active')?.focus({preventScroll:true});
+      return;
     }
+    case 'now': {
+      const line=$('#now-line');
+      line?.focus({preventScroll:true});
+      line?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      return;
+    }
+    case 'calendar': ui.calendar=value; break;
     case 'day': ui.date=value; break;
+    case 'shift-month':
     case 'shift': {
-      const target=shift(ui.date,Number(value));
+      const target=(act==='shift'?shift:shiftMonth)(ui.date,Number(value));
       if (target>='1900-01-01' && target<='9900-01-01') ui.date=target;
       break;
     }
@@ -310,18 +360,26 @@ document.addEventListener('click',e=>{
 });
 modal.addEventListener('cancel',e=>{e.preventDefault();close();});
 document.addEventListener('keydown',e=>{
+  if (e.target.id==='query' && e.key==='Enter' && !e.isComposing && e.target.value.trim()) {
+    e.preventDefault();
+    $('#results button')?.click();
+    return;
+  }
   if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k') {
     e.preventDefault(); if (!modal.open && !$('#edit[open]')) search();
   }
 });
 document.addEventListener('input',e=>{
-  if (e.target.id==='query') $('#results').innerHTML=results(state,e.target.value,clock);
+  if (e.target.id==='query') {
+    $('#results').innerHTML=results(state,e.target.value,clock);
+    $('#results').scrollTop=0;
+  }
   if (e.target.closest('#editor')) dirty=true;
   if (e.target.name==='title') e.target.setCustomValidity('');
 });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if (el.id==='agenda-date' && el.validity.valid && validDate(el.value)) {ui.date=el.value;render();}
+  if (el.id==='agenda-date' && el.validity.valid && validDate(el.value)) {ui.date=el.value;render();$('.weekday.active').focus({preventScroll:true});}
   if (el.name==='date' && $('#repeat')) {
     $('#repeat').disabled=el.value!==clock.date;
     if ($('#repeat').disabled) $('#repeat').checked=false;

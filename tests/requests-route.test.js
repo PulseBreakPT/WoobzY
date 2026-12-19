@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createState,now} from '../src/model.js';
 import {content,shell,nav} from '../src/views.js';
-import {requestEntry} from '../pedidos/painel.js';
+import {requestEntry,requestPeriod} from '../pedidos/painel.js';
 import sprite from '../src/icons.js';
 
 test('Os pedidos usam o menu, o cabeçalho e a navegação móvel do WoobzY',()=>{
@@ -47,5 +47,19 @@ test('Os contactos têm nomes acessíveis e a ficha apresenta o texto como foi e
   const template=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   for(const [,name] of (output+template).matchAll(/href="#i-(\w+)"/g)) {
     assert.ok(sprite.includes('id="i-'+name+'"'),name);
+  }
+});
+
+test('Os prazos de hoje não incluem pedidos encerrados e distinguem amanhã',()=>{
+  const day='2026-12-19';
+  const row=changes=>({...sample,due:day,...changes});
+  assert.equal(requestPeriod(sample,day),'late');
+  assert.equal(requestPeriod(row(),day),'today');
+  assert.equal(requestPeriod(row({due:''}),day),'open');
+  assert.match(requestEntry(row(),day),/Hoje · 19\/12\/2026/);
+  assert.match(requestEntry(row({due:'2026-12-20'}),day),/Amanhã · 20\/12\/2026/);
+  for (const status of ['Resolvido','Cancelado']) {
+    assert.equal(requestPeriod(row({status}),day),'closed');
+    assert.doesNotMatch(requestEntry(row({status}),day),/Hoje ·/);
   }
 });

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createState, startDay, shift, validDate, tasksFor, totals, now, setStatus,
+  createState, startDay, shift, shiftMonth, calendarDays, validDate, tasksFor, totals, now, setStatus,
   parseBackup, alerts, putRecord, matches, nextTask, dayReport, isDone
 } from '../src/model.js';
 
@@ -153,4 +153,26 @@ test('Cópias danificadas são rejeitadas antes de alterar os dados',()=>{
   bad.records.push(bad.records[0]);
   assert.throws(()=>parseBackup(JSON.stringify(bad)));
   assert.throws(()=>parseBackup('{"version":2}'));
+});
+
+test('Saltar entre meses respeita os anos bissextos e os limites de cada mês',()=>{
+  assert.equal(shiftMonth('2027-01-31',1),'2027-02-28');
+  assert.equal(shiftMonth('2028-03-31',-1),'2028-02-29');
+  assert.equal(shiftMonth('2026-12-19',1),'2027-01-19');
+  assert.equal(shiftMonth('2026-01-01',-1),'2025-12-01');
+});
+
+test('As semanas do calendário vão de segunda-feira a domingo sem repetir dias',()=>{
+  assert.deepEqual(calendarDays(date,false),Array.from({length:7},(_,i)=>'2026-12-'+(14+i)));
+  for(const [month,first,last] of [
+    ['2027-02-16','2027-02-01','2027-02-28'],
+    ['2026-12-19','2026-11-30','2027-01-03'],
+    ['2026-03-01','2026-02-23','2026-04-05']
+  ]) {
+    const days=calendarDays(month,true);
+    assert.equal(days[0],first);
+    assert.equal(days.at(-1),last);
+    assert.equal(days.length%7,0);
+    days.forEach((value,i)=>assert.equal(value,shift(first,i)));
+  }
 });

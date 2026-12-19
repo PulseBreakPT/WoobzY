@@ -90,6 +90,13 @@
           <h2 id="edit-title">Novo pedido</h2>
           <button class="btn icon-btn" type="button" id="close" aria-label="Fechar ficha"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-X"/></svg></button>
         </header>
+        <div class="discard" id="ped-discard" hidden>
+          Sair sem guardar as alterações?
+          <div class="actions">
+            <button type="button" class="btn secondary" id="ped-stay">Continuar a editar</button>
+            <button type="button" class="btn primary" id="ped-exit">Sair</button>
+          </div>
+        </div>
         <div class="modal-body">
           <p class="hint">Os campos com * são obrigatórios.</p>
           <fieldset>
@@ -115,8 +122,14 @@
             <div class="ped-fields">
               <label>Estado <select name="status"></select></label>
               <label>Prioridade <select name="priority"></select></label>
-              <label><span>Próximo prazo</span><input name="due" type="date"></label>
-              <label><span>Próxima ação</span><input name="next" maxlength="180"></label>
+              <div class="wide due-tools">
+                <label><span>Próximo prazo</span><input name="due" type="date"></label>
+                <div role="group" aria-label="Definir prazo">
+                  <button type="button" data-due="0" class="btn secondary">Hoje</button>
+                  <button type="button" data-due="1" class="btn secondary">Amanhã</button>
+                </div>
+              </div>
+              <label class="wide"><span>Próxima ação</span><input name="next" maxlength="180"></label>
               <label class="wide">Observações <textarea name="notes" rows="3" maxlength="2000"></textarea></label>
               <label class="wide">Nota de seguimento <input name="followup" maxlength="350" placeholder="Ex. Cliente avisado. Voltar a ligar na segunda."></label>
             </div>

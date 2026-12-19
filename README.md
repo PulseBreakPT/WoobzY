@@ -10,19 +10,19 @@ O WoobzY é um painel pessoal para quem organiza o dia na loja de Faro. Mostra o
 
 Escolhe o teu nome em [Definições](https://pulsebreakpt.github.io/WoobzY/#definicoes) e revê as **14 verificações sugeridas**. Toca numa tarefa para alterar a hora, a zona, a prioridade ou a repetição. Estes horários são exemplos editáveis. Não representam procedimentos oficiais.
 
-No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente. O botão **Em atraso** mostra apenas as tarefas pendentes cujo prazo já passou, mantendo os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
+No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. O visto amarelo conclui-a de imediato. Usa **Desfazer** se te enganares. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente. O botão **Em atraso** mostra apenas as tarefas pendentes cujo prazo já passou, mantendo os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
 
-Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Podes desfazer uma conclusão ou reabrir a tarefa mais tarde. O gráfico mostra a distribuição das tarefas pelas zonas. Toca numa fatia, numa barra ou no nome da zona para abrir a lista filtrada.
+Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. O gráfico mostra a distribuição das tarefas pelas zonas. Toca numa fatia, numa barra ou no nome da zona para abrir a lista filtrada.
 
 | Área | Como usar |
 | --- | --- |
 | Visão geral | Consultar a próxima tarefa, as prioridades e a distribuição por zona. |
-| Tarefas | Filtrar por zona, estado e prioridade ou ordenar por hora. |
-| Agenda | Rever dias anteriores e programar os próximos. O ponto assinala dias com registos ou rotinas previstas. |
+| Tarefas | Alternar entre prioridade, linha do tempo e grupos por zona, sem perder os filtros. |
+| Agenda | Alternar entre semana e mês. Um ponto cheio indica registos e um ponto vazio indica uma rotina prevista. **Agora** salta para a hora atual de Faro. |
 | Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
 | Ocorrências | Registar situações e acompanhar a resolução. |
-| Pedidos de cliente | Consultar prazos e registar o seguimento num cofre local separado. |
+| Pedidos de cliente | Consultar os prazos de **Hoje** ou **Em atraso**. Registar o seguimento num cofre local separado. |
 | Relatórios | Rever pendentes e ocorrências, copiar o resumo ou descarregar um ficheiro de texto. |
 | Definições | Alterar o perfil, escolher o tema e gerir cópias de segurança. |
 
@@ -32,7 +32,7 @@ O dia muda à meia-noite de Faro. O painel cria a rotina quando é aberto num no
 
 ## No telemóvel
 
-Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para pesquisar.
+Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para procurar páginas e registos. A pesquisa geral não lê os dados do cofre.
 
 ## Dados pessoais
 

@@ -42,6 +42,20 @@ export function shift(date, days) {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
+// A mudança de mês preserva o dia, limitado ao último dia do mês de destino.
+export function shiftMonth(date, offset) {
+  const first=new Date(date.slice(0,7)+'-01T12:00Z');
+  first.setUTCMonth(first.getUTCMonth()+offset+1,0);
+  first.setUTCDate(Math.min(first.getUTCDate(),Number(date.slice(8))));
+  return first.toISOString().slice(0,10);
+}
+export function calendarDays(date, month) {
+  const first=month ? date.slice(0,7)+'-01' : date;
+  const mondayOffset=(new Date(first+'T12:00Z').getUTCDay()+6)%7;
+  const count=month ? Number(shift(shiftMonth(first,1),-1).slice(8)) : 7;
+  const length=month ? Math.ceil((mondayOffset+count)/7)*7 : 7;
+  return Array.from({length},(_,i)=>shift(first,i-mondayOffset));
+}
 export function label(date, options = {dateStyle:'full'}) {
   const result = new Date(date + 'T12:00:00Z').toLocaleDateString('pt-PT', {...options, timeZone:'Europe/Lisbon'});
   return result.charAt(0).toUpperCase() + result.slice(1);
