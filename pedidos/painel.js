@@ -1,8 +1,17 @@
-import {shift} from '../src/model.js';
+import {syncSiteSelects} from '../src/ui-select.js';
+import {shift, matchTerms} from '../src/model.js';
 import {empty, html as escape, icon} from '../src/views.js';
 
 const closed=r=>['Resolvido','Cancelado'].includes(r.status);
 const late=(r,d)=>!closed(r)&&Boolean(r.due)&&r.due<d;
+
+export function requestMatches(row,query) {
+  const q=String(query??'').trim();
+  const digits=value=>String(value??'').replace(/\D/g,'');
+  const phone=digits(row.phone);
+  if (digits(q).length>=3 && /^[+\d\s()-]+$/.test(q) && phone.includes(digits(q))) return true;
+  return matchTerms(q,[row.name,row.phone,phone,row.email,row.subject,row.reference,row.owner,row.zone,row.status,row.priority,row.category]);
+}
 
 export function requestPeriod(r,today) {
   if(closed(r))return 'closed';
@@ -51,7 +60,7 @@ const values={status:['Novo','Em tratamento','A aguardar cliente','A aguardar fo
 const fields=['name','phone','email','subject','category','reference','owner','zone','status','priority','due','next','notes'];
 const limits=[100,32,120,130,45,64,90,60,45,45,10,180,2000];
 const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});
-const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+
 const fill=(node,list)=>list.forEach(v=>node.add(new Option(v,v)));
 let rows=[],key,salt,saved,editId,metric='',busy=false,timeout;
 const encode=a=>btoa(Array.from(new Uint8Array(a),x=>String.fromCharCode(x)).join(''));
@@ -210,6 +219,7 @@ $('#toggle-ped').onclick=()=>{
 function clearFilters(){
   metric='';
   for(const name of ['#ped-query','#priority-filter','#status-filter']) $(name).value='';
+  syncSiteSelects(element);
 }
 $('#reset-ped').onclick=()=>{
   clearFilters();
@@ -217,7 +227,7 @@ $('#reset-ped').onclick=()=>{
   $('#ped-query').focus();
 };
 function render(){
-  const today=clock.format(new Date());const q=norm($('#ped-query').value.trim());
+  const today=clock.format(new Date());const q=$('#ped-query').value.trim();
   const s=$('#status-filter').value,p=$('#priority-filter').value;
   const overdue=rows.filter(r=>late(r,today)).length,pending=rows.filter(r=>!closed(r)).length;
   const dueToday=rows.filter(r=>requestPeriod(r,today)==='today').length;
@@ -234,12 +244,10 @@ function render(){
   $('#reset-ped').hidden=!(s||p||q||metric);
   $('#toggle-ped').classList.toggle('active',Boolean(s||p));
   $('#toggle-ped').setAttribute('aria-label',s||p?'Filtros de pedidos ativos':'Filtrar pedidos');
-  const digits=t=>t.replace(/\D/g,'');
   const results=rows.filter(r=>
     (!s||r.status===s)&&(!p||r.priority===p)&&
     (!metric||(metric==='open'?!closed(r):requestPeriod(r,today)===metric))&&
-    (!q||norm([r.name,r.phone,r.email,r.subject,r.reference,r.owner,r.zone].join(' ')).includes(q)||
-      (/^\d[\d\s()+-]+$/.test(q)&&digits(r.phone).includes(digits(q))))
+    requestMatches(r,q)
   ).sort((a,b)=>
     Number(closed(a))-Number(closed(b))||Number(late(b,today))-Number(late(a,today))||
     Number(requestPeriod(b,today)==='today')-Number(requestPeriod(a,today)==='today')||
@@ -259,12 +267,13 @@ function updateRequired(){
 }
 form.elements.namedItem('status').addEventListener('change',updateRequired);
 function show(row){
-  form.reset();dirty=false;$('#ped-discard').hidden=true;editId=row?.id??null;$('#edit-error').textContent='';
+  form.reset();dirty=false;$('#save').disabled=false;$('#ped-discard').hidden=true;$('#ped-delete-panel').hidden=true;editId=row?.id??null;$('#edit-error').textContent='';
   $('#edit-title').textContent=row?'Ficha do pedido':'Novo pedido';$('#delete').hidden=!row;
   const hist=$('#history');
   hist.innerHTML=row?.history?.length?'<h3>Histórico</h3><ul>'+row.history.slice().reverse().map(h=>'<li><time>'+escape(new Date(h.at).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}))+'</time> · '+escape(h.text)+'</li>').join('')+'</ul>':'';
   if(row)for(const k of fields)form.elements.namedItem(k).value=row[k]??'';
   updateRequired();
+  syncSiteSelects(element);
   modal.showModal();modal.scrollTop=0;form.elements.namedItem('name').focus({preventScroll:true});
 }
 $('#new').onclick=()=>show();
@@ -277,6 +286,7 @@ for(const shortcut of form.querySelectorAll('[data-due]'))shortcut.onclick=()=>{
 };
 function closeEdit(){
   if(busy)return;
+  if(!$('#ped-delete-panel').hidden){cancelDelete();return;}
   if(!dirty){modal.close();return;}
   $('#ped-discard').hidden=false;
   modal.scrollTop=0;
@@ -287,13 +297,13 @@ $('#ped-stay').onclick=()=>{$('#ped-discard').hidden=true;$('#close').focus();};
 $('#ped-exit').onclick=()=>{if(!busy)modal.close();};
 modal.addEventListener('cancel',e=>{e.preventDefault();closeEdit();});
 async function change(next,message){
-  busy=true;$('#save').disabled=$('#delete').disabled=true;
+  busy=true;$('#save').disabled=$('#delete').disabled=$('#ped-delete-confirm').disabled=true;
   try{await commit(next);modal.close();render();notify(message);$('#new').focus();}
   catch(e){$('#edit-error').textContent=e?.message||'O pedido não foi guardado. Tenta novamente.';}
-  finally{busy=false;$('#save').disabled=$('#delete').disabled=false;if(leavePending){leavePending=false;lock(true);}}
+  finally{busy=false;$('#delete').disabled=$('#ped-delete-confirm').disabled=false;$('#save').disabled=!$('#ped-delete-panel').hidden;if(leavePending){leavePending=false;lock(true);}}
 }
 form.onsubmit=async e=>{
-  e.preventDefault();if(busy||!key)return;
+  e.preventDefault();if(busy||!key||!$('#ped-delete-panel').hidden)return;
   const data=new FormData(form);const row=Object.fromEntries(fields.map((k,i)=>[k,String(data.get(k)??'').trim().slice(0,limits[i])]));
   if(!row.name||!row.subject||!row.owner){$('#edit-error').textContent='Preenche o nome, o assunto e o responsável.';return;}
   if(!closed(row)&&(!row.next||!row.due)){$('#edit-error').textContent='Um pedido aberto precisa de próxima ação e prazo.';return;}
@@ -303,7 +313,23 @@ form.onsubmit=async e=>{
   const record={...row,id:old?.id??crypto.randomUUID(),created:old?.created??at,updated:at,history:[...(old?.history??[]),{at,text:event+(note?' · '+note:'')}]};
   await change(old?rows.map(r=>r.id===old.id?record:r):[...rows,record],'Pedido guardado neste dispositivo.');
 };
-$('#delete').onclick=()=>{if(!busy&&key&&editId&&confirm('Eliminar este pedido e o seu histórico do cofre local?'))void change(rows.filter(r=>r.id!==editId),'Pedido eliminado.');};
+function cancelDelete(){
+  if(busy)return;
+  $('#ped-delete-panel').hidden=true;
+  $('#save').disabled=false;
+  $('#delete').focus();
+}
+$('#delete').onclick=()=>{
+  if(busy||!key||!editId)return;
+  $('#ped-delete-panel').hidden=false;
+  $('#save').disabled=true;
+  $('#ped-delete-cancel').focus();
+};
+$('#ped-delete-cancel').onclick=cancelDelete;
+$('#ped-delete-confirm').onclick=()=>{
+  if(!busy&&key&&editId&&!$('#ped-delete-panel').hidden)
+    void change(rows.filter(r=>r.id!==editId),'Pedido eliminado.');
+};
 mode();
 
 return {

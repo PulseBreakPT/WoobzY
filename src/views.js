@@ -2,7 +2,7 @@ import {PLAN_ART, PREVIOUS_ART, PLAN_COUNT, PLAN_SECTIONS, PLAN_ZOOM, planResult
 import {FARO_DEPARTMENTS, FARO_ZOOM, faroDepartment, faroTasks} from './faro-map.js';
 import {
   ZONES, PRIORITIES, STATES, label, calendarDays, totals, tasksFor, matches, nextTask,
-  todayAlerts, timeDistance, open, isDone, isActive, isLate, reportSections, dayReport, fold
+  todayAlerts, timeDistance, open, isDone, isActive, isLate, reportSections, dayReport, fold, matchTerms
 } from './model.js';
 
 export const nav = {
@@ -910,7 +910,7 @@ export function results(state,q,clock,custom) {
     .reverse().sort((a,b)=>Number(isDone(a))-Number(isDone(b)) || Number(b.date===clock.date)-Number(a.date===clock.date)||b.date.localeCompare(a.date));
   const term=fold(q);
   const pages=custom?[]:Object.entries(nav).filter(([page,[title]])=>term?
-    fold(page+' '+title).includes(term):['ronda','pedidos','relatorios'].includes(page));
+    matchTerms(term,[page,title]):['ronda','pedidos','relatorios'].includes(page));
   if(!all.length&&!pages.length) return empty('SearchX','Sem resultados','Experimenta outra página, título ou zona.');
   const links=pages.length?`<div class="page-results" role="group" aria-label="Páginas">${pages.map(([page,[title,ic]])=>
     button('go',title,ic,'page-result',page)).join('')}</div>`:'';
