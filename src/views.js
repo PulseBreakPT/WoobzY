@@ -44,7 +44,8 @@ function sideMenu(state,ui) {
       <div class="group"><div class="section-label">O meu dia</div>
       ${['inicio','tarefas','agenda','notas'].map(link).join('')}</div>
       <div class="group"><div class="section-label">Loja</div>
-      ${['ronda','ocorrencias','relatorios'].map(link).join('')}</div>
+      ${['ronda','ocorrencias','relatorios'].map(link).join('')}
+      <a class="nav-link" href="pedidos/">${icon('NotebookPen',21)}<span>Pedidos de cliente</span></a></div>
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','','aria-label="Alternar tema" title="Alternar tema"')}

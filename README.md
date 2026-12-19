@@ -62,3 +62,7 @@ O módulo `src/model.js` contém as regras da rotina, estados, datas e validaç�
 A paleta segue o [site português](https://www.bricomarche.pt/) e o [logótipo do Bricomarché](https://bricomarchecdnprd.azureedge.net/wp-content/themes/bricomarche/dist/images/bricomarche_2025.png). O vermelho `#E21F26`, o amarelo `#FBD801` e o carvão `#1B2226` vêm do logótipo. Os tons de apoio distinguem estados e zonas. A ilustração é uma interpretação artística inspirada em Faro.
 
 Projeto pessoal independente, sem ligação aos sistemas internos da loja. As marcas pertencem aos respetivos titulares. [Licenças de DM Sans, Manrope e Lucide](assets/LICENCAS.txt).
+
+## Pedidos de cliente
+
+A área [Pedidos de cliente](https://pulsebreakpt.github.io/WoobzY/pedidos/) é separada das encomendas. Permite gerir pedidos individuais, estados, prazos, responsáveis, contactos e histórico. Os registos são cifrados e guardados apenas no navegador; não entram no Git, nem no backup geral do painel. Não existe sincronização, conta de equipa ou recuperação da frase-passe. Usa dados fictícios ou autorizados pela loja.
