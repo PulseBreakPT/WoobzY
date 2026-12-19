@@ -130,6 +130,17 @@ export function nextTask(tasks,date,time) {
   return tasks.filter(r=>open(r)&&r.date===date && r.time && r.time>=time)
     .sort((a,b)=>a.time.localeCompare(b.time))[0];
 }
+// Intervalos no relógio da loja. Para dias diferentes a interface mostra a data.
+export function timeDistance(from,to) {
+  const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
+  const diff=Math.abs(minutes(to)-minutes(from));
+  if(!diff)return 'agora';
+  const hours=Math.floor(diff/60),rest=diff%60;
+  return [hours?hours+' h':'',rest?rest+' min':''].filter(Boolean).join(' ');
+}
+export function todayAlerts(records,clock) {
+  return alerts(records,clock.date,clock.time).filter(r=>!r.routine||r.date===clock.date);
+}
 export function alerts(records,date,time) {
   return records.filter(r=>open(r) && r.date<=date &&
     (r.priority===0 || isLate(r,date,time) || r.kind==='issue'))
@@ -140,8 +151,8 @@ export function matches(r,q) {
 }
 export function reportSections(state,date,tasks) {
   return [
-    ['Pendentes',tasks.filter(open)],
-    ['Ocorrências em aberto',state.records.filter(r=>r.kind==='issue'&&open(r)&&r.date<=date)]
+    ['Ocorrências em aberto',state.records.filter(r=>r.kind==='issue'&&open(r)&&r.date<=date)],
+    ['Pendentes',tasks.filter(open)]
   ];
 }
 

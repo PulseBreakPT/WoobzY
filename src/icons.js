@@ -48,4 +48,7 @@ export default `<svg xmlns="http://www.w3.org/2000/svg"><symbol viewBox="0 0 24 
 <symbol viewBox="0 0 24 24" id="i-Shield"><path d="M12 2c3 2 6 3.2 9 3.5v5c0 5-3 9-9 11.5-6-2.5-9-6.5-9-11.5v-5C6 5.2 9 4 12 2Z"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-Phone"><path d="m7.5 3 2.1 4.8c.3.8 0 1.5-.6 2l-1.3 1c1.2 2.3 3.2 4.3 5.5 5.5l1-1.3c.5-.6 1.2-.9 2-.6L21 16.5v3a2 2 0 0 1-2.2 2A18.7 18.7 0 0 1 2.5 5.2a2 2 0 0 1 2-2.2Z"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-Mail"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
-<symbol viewBox="0 0 24 24" id="i-Eye"><path d="M2 12c4.5-9 15.5-9 20 0-4.5 9-15.5 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol></svg>`;
+<symbol viewBox="0 0 24 24" id="i-Eye"><path d="M2 12c4.5-9 15.5-9 20 0-4.5 9-15.5 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Map"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-Printer"><path d="M6 9V3h12v6M6 17H2v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6h-4M6 14h12v7H6zM18 11.6h.1"/></symbol>
+</svg>`;
