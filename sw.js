@@ -1,11 +1,11 @@
 // A cache contém apenas os ficheiros públicos desta versão. Os registos não saem do navegador.
 const PREFIX = 'woobzy-faro-shell-';
-const VERSION = PREFIX+'1.6.0';
+const VERSION = PREFIX+'1.7.0';
 const ROOT = self.registration.scope;
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.webmanifest',
   'src/app.js', 'src/model.js', 'src/views.js', 'src/icons.js', 'src/faro-map.js',
-  'src/faro-plan.js', 'src/faro-data.js', 'assets/faro-isometrica.svg',
+  'src/faro-plan.js', 'src/faro-data.js', 'assets/faro-isometrica.svg','assets/faro-loja.svg',
   'pedidos/painel.js', 'pedidos/painel.css', 'pedidos/', 'pedidos/index.html',
   'assets/icone.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/faro.webp', 'assets/loja.svg', 'assets/faro-planta-publica.webp', 'assets/marca.webp', 'assets/Manrope_700Bold.woff',

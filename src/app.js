@@ -26,7 +26,7 @@ try {
 const ui = {
   page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
   calendar:matchMedia('(min-width:860px)').matches?'month':'week',
-  plan:{zoom:0,section:'',code:'',query:''},
+  plan:{zoom:0,section:'',code:'',query:'',previous:false,hideNames:false,expanded:false},
   date:clock.date, chart:'iso', faroZoom:0, faroArea:'corredor', faroPan:null, faroNext:null, collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
 };
 
@@ -52,12 +52,25 @@ function centerMap(viewport,target) {
   viewport.scrollLeft=target[0]*viewport.scrollWidth-viewport.clientWidth/2;
   viewport.scrollTop=target[1]*viewport.scrollHeight-viewport.clientHeight/2;
 }
-// Mantém o marcador à vista se a largura mudar, por exemplo ao rodar o telemóvel.
-let planWidth=0;
+// O centro do ponto é fixo. Só a legenda se desloca junto aos limites da planta.
+function fitMarker(viewport) {
+  const marker=viewport.querySelector('.plan-marker');
+  if (!marker) return;
+  const label=marker.querySelector('b');
+  const inset=label.offsetWidth/2+6;
+  const x=marker.offsetLeft;
+  const width=marker.offsetParent.clientWidth;
+  label.style.setProperty('--shift',Math.max(inset-x,Math.min(0,width-inset-x))+'px');
+  label.classList.toggle('below',marker.offsetTop<label.offsetHeight+20);
+}
+// Mantém o marcador à vista ao rodar o telemóvel ou ao abrir o mapa grande.
+let planWidth=0, planHeight=0;
 const planResize=new ResizeObserver(([entry])=>{
   const viewport=entry.target;
-  if (!viewport.isConnected || viewport.clientWidth===planWidth) return;
+  if (!viewport.isConnected || (viewport.clientWidth===planWidth && viewport.clientHeight===planHeight)) return;
   planWidth=viewport.clientWidth;
+  planHeight=viewport.clientHeight;
+  fitMarker(viewport);
   if (ui.plan.zoom) centerMap(viewport,selection(ui.plan).position);
 });
 function render() {
@@ -80,8 +93,10 @@ function render() {
   app.innerHTML = shell(state,ui,content(state,ui));
   const nextPlan=$('.plan-viewport');
   if (nextPlan) {
+    fitMarker(nextPlan);
     centerMap(nextPlan,ui.plan.next??ui.plan.pan);
     planWidth=nextPlan.clientWidth;
+    planHeight=nextPlan.clientHeight;
     planResize.observe(nextPlan);
     if (listTop) $('.plan-list').scrollTop=listTop;
     ui.plan.next=null;
@@ -163,6 +178,7 @@ function resetFilter(tab='pending',zone='') {
 function route({keep=false}={}) {
   const page = location.hash.slice(1);
   ui.page = Object.hasOwn(nav,page) ? page : 'inicio';
+  ui.plan.expanded=false;
   if (page && page!==ui.page) history.replaceState(null,'','#inicio');
   if (!keep) {
     resetFilter();
@@ -357,6 +373,32 @@ function handle(btn) {
       if (!['iso','map','faro','zones-list'].includes(ui.chart)) {ui.chart='iso';render();}
       return scrollToPanel($('#zones'),'start');
     case 'chart': ui.chart=value; break;
+    case 'plan-art': ui.plan.previous=!ui.plan.previous; break;
+    case 'plan-names': ui.plan.hideNames=!ui.plan.hideNames; break;
+    case 'plan-expand':
+    case 'plan-list': {
+      const plan=ui.plan;
+      plan.expanded=act==='plan-expand'&&!plan.expanded;
+      plan.next=selection(plan).position;
+      if (act==='plan-list') plan.query='';
+      render();
+      const target=act==='plan-list'?$('.plan-row[aria-pressed=true]')||$('.plan-row'):$('.plan-expand');
+      target?.focus({preventScroll:true});
+      if (act==='plan-list') {
+        $('#plan-directory').scrollIntoView({block:'start'});
+        target?.scrollIntoView({block:'nearest'});
+      } else if (!plan.expanded) $('.plan-map').scrollIntoView({block:'nearest'});
+      return;
+    }
+    case 'plan-locate': {
+      const {section,point}=selection(ui.plan);
+      if (!section) return;
+      const plan=ui.plan;
+      if (plan.zoom && (point||section.id!=='Topo')) centerMap($('.plan-viewport'),point?.position??section.position);
+      else if (selectLocation(plan,section.id,point?.code)) render();
+      $('.plan-viewport').focus({preventScroll:true});
+      return;
+    }
     case 'plan-reset':
     case 'plan-clear':
       Object.assign(ui.plan,{zoom:0,section:'',code:'',query:'',next:[.5,.5]});
@@ -496,6 +538,11 @@ document.addEventListener('click',e=>{
 });
 modal.addEventListener('cancel',e=>{e.preventDefault();close();});
 document.addEventListener('keydown',e=>{
+  if (ui.plan.expanded&&!modal.open&&e.key==='Escape') {
+    e.preventDefault();
+    $('.plan-expand').click();
+    return;
+  }
   if (e.target.id==='plan-query' && e.key==='Enter' && !e.isComposing && e.target.value.trim()) {
     e.preventDefault();
     $('.plan-row')?.click();

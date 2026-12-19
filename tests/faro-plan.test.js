@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PLAN_ART, PLAN_SECTIONS, PLAN_ZOOM, planResults, planSection, project, selection, selectLocation} from '../src/faro-plan.js';
+import {PLAN_ART, PREVIOUS_ART, PLAN_COUNT, PLAN_SECTIONS, PLAN_ZOOM, planResults, planSection, project, selection, selectLocation} from '../src/faro-plan.js';
 import {content, shell} from '../src/views.js';
 import {createState, startDay, ZONES} from '../src/model.js';
 
@@ -19,6 +19,7 @@ test('Os códigos da planta são únicos, pesquisáveis e ficam dentro das respe
   assert.equal(PLAN_SECTIONS.length,30);
   assert.equal(new Set(PLAN_SECTIONS.map(s=>s.id)).size,30);
   assert.equal(records.length,621);
+  assert.equal(PLAN_COUNT,records.length);
   assert.equal(planSection('Topo').points.length,32);
   assert.equal(new Set(records.map(p=>p.code)).size,621);
   for (const point of records) {
@@ -78,10 +79,40 @@ test('O painel mantém os dois desenhos anteriores, os cinco filtros e o acesso 
   assert.match(content(state,{...ui,chart:'map'}),/class="shop">\s*<img src="assets\/loja.svg"/);
   assert.match(content(state,{...ui,chart:'faro'}),/faro-planta-publica.webp/);
   const worker=read('sw.js');
-  for(const path of [PLAN_ART,'src/faro-plan.js','src/faro-data.js','assets/loja.svg','assets/faro-planta-publica.webp']){
+  for(const path of [PLAN_ART,PREVIOUS_ART,'src/faro-plan.js','src/faro-data.js','assets/loja.svg','assets/faro-planta-publica.webp']){
     assert.ok(worker.includes(path));
   }
   assert.doesNotMatch(worker,/\.xlsx/i);
+});
+
+test('Os dois desenhos partilham a grelha e mantêm a seleção e o zoom',()=>{
+  const state=makeState();
+  const plan={query:'silicone',zoom:0};
+  selectLocation(plan,'PT','PT 41');
+  assert.notEqual(PLAN_ART,PREVIOUS_ART);
+  for (const art of [PLAN_ART,PREVIOUS_ART]) {
+    const svg=read(art);
+    assert.match(svg,/viewBox="0 0 1500 800"/);
+    assert.ok(svg.includes('matrix(1 .46 -1 .46 500 90)'));
+    plan.previous=art===PREVIOUS_ART;
+    const page=content(state,{page:'planta',clock,plan});
+    assert.ok(page.includes('src="'+art+'"'));
+    assert.match(page,/class="plan-marker"[^>]*><b>PT 41<\/b>/);
+    assert.match(page,/>325%<\/button>/);
+    assert.match(page,/class="plan-locator"/);
+  }
+});
+
+test('As placas abrem secções válidas e podem ser ocultadas sem retirar a lista',()=>{
+  const state=makeState();
+  const plan={query:'',zoom:0,expanded:true};
+  const page=()=>content(state,{page:'planta',clock,plan});
+  const labels=[...page().matchAll(/class="plan-tag"[^>]*data-value="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(labels).size,8);
+  assert.ok(labels.every(planSection));
+  plan.hideNames=true;
+  assert.doesNotMatch(page(),/class="plan-tag"/);
+  assert.equal(page().match(/class="plan-row"/g).length,30);
 });
 
 test('A vista apresenta tarefas da zona inteira sem replicar pendentes por linear',()=>{

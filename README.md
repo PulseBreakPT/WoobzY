@@ -16,7 +16,9 @@ Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe 
 
 Em **Zonas da loja**, toca em **Explorar planta** ou abre a [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) no menu. Pesquisa por artigo, secção ou referência. Por exemplo, **silicone** mostra os lineares **PT 41**, **PT 42** e **PT 43**. Toca num resultado para centrar o marcador ou usa as setas para percorrer a secção. Podes arrastar o mapa, ampliá-lo até 600% e tocar em **Vista geral** para recomeçar.
 
-A vista isométrica usa a disposição da área de venda do projeto de **19/01/2024**. As posições são aproximadas e podem ter mudado. A lista inclui 589 referências de lineares e 32 topos com número explícito. Uma referência indica a família de produtos prevista no projeto. A disponibilidade em loja pode variar.
+Toca no olho para mostrar ou ocultar os nomes e no ícone de expansão para ver a planta em ecrã inteiro. A miniatura volta a centrar a seleção. **Ver anterior** e **Ver atual** alternam os desenhos sem perder o artigo nem a ampliação.
+
+A disposição segue o projeto da área de venda de **19/01/2024**. A fachada, a sinalética e as exposições foram redesenhadas a partir de fotografias da loja. A planta é ilustrativa, sem escala. A lista inclui 589 referências de lineares e 32 topos numerados. Uma referência indica a família de produtos prevista no projeto. A disponibilidade em loja pode variar.
 
 Só o **Corredor central** e os **Topos** estão associados a contagens na nova ilustração. Cada contagem representa a zona inteira. As cinco zonas operacionais continuam disponíveis na lista. No cartão inicial, **Vista 2D** abre a planta simplificada anterior e **Ilustração** mostra o desenho original.
 

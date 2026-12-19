@@ -37,7 +37,8 @@ const sections = [
 ];
 
 export const PLAN_ZOOM = [1,1.5,2.25,3.25,4.5,6];
-export const PLAN_ART = 'assets/faro-isometrica.svg';
+export const PLAN_ART = 'assets/faro-loja.svg';
+export const PREVIOUS_ART = 'assets/faro-isometrica.svg';
 
 // Mesma projeção do SVG (1500 × 800). As duas coordenadas são frações da imagem.
 export function project(x,y) {
@@ -52,7 +53,8 @@ export const PLAN_SECTIONS = sections.map(([id,name,blocks,taskZone])=>{
     }))
   )).sort((a,b)=>a.number-b.number);
   // A primeira localização de um topo serve apenas de âncora ao abrir o grupo.
-  const [x,y,w,h]=blocks[0]||[points[0].x,points[0].y,0,0];
+  const largest=blocks.reduce((best,block)=>!best || block[2]*block[3]>best[2]*best[3]?block:best,null);
+  const [x,y,w,h]=largest||[points[0].x,points[0].y,0,0];
   return {id,name,blocks,points,taskZone,position:project(x+w/2,y+h/2)};
 });
 const byId=new Map(PLAN_SECTIONS.map(s=>[s.id,s]));
@@ -62,6 +64,7 @@ const compact=text=>normalize(text).replaceAll(' ','');
 const entries=PLAN_SECTIONS.flatMap(section=>section.points.map(point=>({
   point, code:compact(point.code), text:normalize(point.label+' '+section.name)
 })));
+export const PLAN_COUNT=entries.length;
 
 export function planResults(query='',sectionId='') {
   const term=normalize(query);
