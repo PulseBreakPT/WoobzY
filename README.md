@@ -14,6 +14,8 @@ No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. 
 
 Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. Em **Ver zonas**, o esquema ilustrativo da loja indica quantas tarefas faltam por zona. Toca num marcador para abrir os pendentes ou, numa zona concluída, consultar todas as tarefas. Os gráficos continuam disponíveis para comparar o total de tarefas por zona.
 
+Em **Ver zonas → Planta de Faro**, explora a disposição simplificada dos departamentos públicos com os marcadores, a lista e os controlos de ampliação. A planta não está à escala. A lista operacional mantém as cinco zonas de tarefas; um departamento sem zona correspondente não apresenta uma contagem inventada. A vista **Ilustração** conserva o esquema original.
+
 O sino agrupa as ocorrências abertas, as tarefas em atraso e as prioridades altas. Uma tarefa prioritária em atraso aparece uma só vez. Em **Notas** e **Ocorrências**, podes começar com um modelo editável. Só fica registado quando tocas em **Guardar**.
 
 | Área | Como usar |

@@ -1,3 +1,4 @@
+import {FARO_DEPARTMENTS, FARO_ZOOM, faroDepartment, faroTasks} from './faro-map.js';
 import {
   ZONES, PRIORITIES, STATES, label, calendarDays, totals, tasksFor, matches, nextTask,
   todayAlerts, timeDistance, open, isDone, isActive, isLate, reportSections, dayReport, fold
@@ -273,7 +274,7 @@ function ring(stats) {
     </svg><div class="ring-total"><strong>${stats.total}</strong><span>${stats.total===1?'tarefa':'tarefas'}</span></div>
     ${stats.zones.map(({zone,total},i)=>`<div class="ring-focus z${i}" aria-hidden="true"><strong>${total}</strong><span>${zone}</span></div>`).join('')}</div>`;
 }
-function areaMap(stats) {
+function areaMap(stats,showImage=true) {
   const pendingText=({total,done})=>!total?'Sem tarefas':done===total?'Concluída':`${total-done} por fazer`;
   const pins=stats.zones.map((item,i)=>{
     const {zone,total,done}=item;
@@ -289,30 +290,72 @@ function areaMap(stats) {
       <span class="area-status${done===total&&total?' complete':''}">${done===total&&total?icon('CircleCheck',16):''}${pendingText(item)}</span>
       ${icon('ChevronRight',15)}</button>`;
   }).join('');
-  return `<div class="area-map">
-    <div class="shop">
+  return `<div class="area-map${showImage?'':' zones-list'}">
+    ${showImage?`<div class="shop">
       <img src="assets/loja.svg" width="720" height="380" alt="Esquema ilustrativo da loja. Os marcadores mostram as tarefas por fazer.">
       ${pins}
-    </div>
+    </div>`: ''}
     <div class="legend">${list}</div>
+  </div>`;
+}
+function zoneModes(mode) {
+  return `<div class="faro-modes" role="group" aria-label="Vistas das zonas">
+    ${[['map','Ilustração'],['faro','Planta de Faro'],['zones-list','Lista']].map(([key,title])=>
+      button('chart',title,'','faro-mode'+active(mode===key),key,'',pressed(mode===key))).join('')}
+  </div>`;
+}
+function faroMap(stats,ui) {
+  const idx=ui.faroZoom??0, zoom=FARO_ZOOM[idx]??1;
+  const selected=faroDepartment(ui.faroArea)??faroDepartment('corredor');
+  const task=faroTasks(selected,stats.zones);
+  const labelFor=(area,index)=>`${index+1}. ${area.name}`;
+  const targetAttrs=area=>`data-act="faro-area" data-value="${area.id}" ${pressed(area.id===selected.id)}`;
+  const pending=task?task.total-task.done:0;
+  return `<div class="faro-map">
+    <div class="faro-map-head">
+      <div><h3>Planta de Faro</h3><p class="muted">Vista simplificada, sem escala. Arrasta para explorar ou escolhe uma secção na lista.</p></div>
+      <div class="faro-zoom" role="group" aria-label="Controlos de ampliação">
+        <button type="button" class="btn" data-act="faro-zoom" data-value="out" aria-label="Afastar" aria-disabled="${idx===0}">−</button>
+        <button type="button" class="btn faro-reset" data-act="faro-zoom" data-value="reset" aria-label="Repor vista, ampliação atual ${Math.round(zoom*100)}%">${Math.round(zoom*100)}%</button>
+        <button type="button" class="btn" data-act="faro-zoom" data-value="in" aria-label="Aproximar" aria-disabled="${idx===FARO_ZOOM.length-1}">+</button>
+      </div>
+    </div>
+    <div class="faro-scroll" tabindex="0" role="region" aria-label="Planta da loja. Usa as setas para deslocar.">
+      <div class="faro-stage" style="--faro-zoom:${zoom}">
+        <img src="assets/faro-planta-publica.webp" loading="lazy" decoding="async" width="1400" height="758" alt="Vista geral dos departamentos públicos da loja de Faro.">
+        ${FARO_DEPARTMENTS.map((area,i)=>`<button type="button" class="faro-pin" style="--faro-x:${area.x}%;--faro-y:${area.y}%" ${targetAttrs(area)} aria-label="${labelFor(area,i)}" title="${area.name}"><span>${i+1}</span></button>`).join('')}
+      </div>
+    </div>
+    <div class="faro-detail">
+      <div aria-live="polite"><strong>${selected.name}</strong><p class="muted">${selected.detail}</p>
+        ${task?`<p class="faro-count">${task.total?pending+' por fazer · '+task.done+' concluídas':'Sem tarefas nesta zona'}</p>`:'<p class="muted">Secção de referência, sem contagem própria de tarefas.</p>'}
+      </div>
+      ${task?button('select-zone',pending?'Ver pendentes':'Ver tarefas','ChevronRight','secondary',task.zone,'',`data-scope="${pending?'pending':'all'}"`):''}
+    </div>
+    <div class="faro-departments" role="group" aria-label="Secções representadas na planta">
+      ${FARO_DEPARTMENTS.map((area,i)=>`<button type="button" class="faro-department" ${targetAttrs(area)}><span>${i+1}</span>${area.name}</button>`).join('')}
+    </div>
   </div>`;
 }
 function zoneChart(tasks,ui) {
   const stats=totals(tasks);
   const bars=ui.chart==='bars';
   const map=ui.chart==='map';
+  const faro=ui.chart==='faro';
+  const list=ui.chart==='zones-list';
+  const area=map||faro||list;
   const modes=`<div class="chart-options" role="group" aria-label="Tipo de gráfico">
       ${[['map','Map','Esquema da loja'],['ring','ChartPie','Gráfico circular'],['bars','ChartBar','Barras por zona']].map(([key,ic,label])=>
-        button('chart','',ic,'icon-btn'+active(key===ui.chart),key,'',`${pressed(key===ui.chart)} aria-label="${label}" title="${label}"`)).join('')}
+        button('chart','',ic,'icon-btn'+active(key===ui.chart||(key==='map'&&area)),key,'',`${pressed(key===ui.chart||(key==='map'&&area))} aria-label="${label}" title="${label}"`)).join('')}
     </div>`;
-  const title=cardTitle(map?'Zonas da loja':'Tarefas por zona',modes);
-  const chart=map?areaMap(stats):`<div class="chart${bars?' bars':''}">${bars?'':ring(stats)}
+  const title=cardTitle(area?'Zonas da loja':'Tarefas por zona',modes);
+  const chart=faro?faroMap(stats,ui):map||list?areaMap(stats,map):`<div class="chart${bars?' bars':''}">${bars?'':ring(stats)}
     <div class="legend">${stats.zones.map(({zone,total},i)=>`<button class="zone z${i}" data-act="select-zone" data-value="${html(zone)}">
       <span class="swatch"></span><span>${html(zone)}</span>
       ${bars?`<progress aria-label="${html(zone)}" max="${stats.total||1}" value="${total}"></progress>`:''}
       <b>${total}</b></button>`).join('')}</div>
     </div>`;
-  return `<section class="card chart-panel" id="zones" tabindex="-1">${title}${chart}</section>`;
+  return `<section class="card chart-panel" id="zones" tabindex="-1">${title}${area?zoneModes(ui.chart):''}${chart}</section>`;
 }
 function shortcuts() {
   const links=[

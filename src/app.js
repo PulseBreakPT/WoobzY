@@ -1,3 +1,4 @@
+import {FARO_ZOOM, faroDepartment} from './faro-map.js';
 import {createRequests} from '../pedidos/painel.js';
 import sprite from './icons.js';
 import {
@@ -24,7 +25,7 @@ try {
 const ui = {
   page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
   calendar:matchMedia('(min-width:860px)').matches?'month':'week',
-  date:clock.date, chart:'map', collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
+  date:clock.date, chart:'map', faroZoom:0, faroArea:'corredor', faroPan:null, faroNext:null, collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
 };
 
 function persist() {
@@ -49,7 +50,21 @@ function render() {
   if (ui.page==='pedidos') requests ??= createRequests($('#requests-template'),toast);
   else requests?.leave();
   requests?.element.remove();
+  const currentMap=$('.faro-scroll');
+  if (currentMap) {
+    ui.faroPan=[(currentMap.scrollLeft+currentMap.clientWidth/2)/currentMap.scrollWidth,
+      (currentMap.scrollTop+currentMap.clientHeight/2)/currentMap.scrollHeight];
+  }
   app.innerHTML = shell(state,ui,content(state,ui));
+  const nextMap=$('.faro-scroll');
+  if (nextMap) {
+    const target=ui.faroNext??ui.faroPan;
+    if (target) {
+      nextMap.scrollLeft=target[0]*nextMap.scrollWidth-nextMap.clientWidth/2;
+      nextMap.scrollTop=target[1]*nextMap.scrollHeight-nextMap.clientHeight/2;
+    }
+    ui.faroNext=null;
+  }
   if(ui.page==='pedidos') $('#requests-mount').append(requests.element);
 }
 function toast(text, before, action='Desfazer') {
@@ -311,9 +326,24 @@ function handle(btn) {
     case 'summary': resetFilter(value); go('tarefas',true); return;
     case 'full-list': return go('tarefas',true);
     case 'areas':
-      if (ui.chart!=='map') {ui.chart='map';render();}
+      if (!['map','faro','zones-list'].includes(ui.chart)) {ui.chart='map';render();}
       return scrollToPanel($('#zones'),'start');
     case 'chart': ui.chart=value; break;
+    case 'faro-zoom':
+      if (btn.getAttribute('aria-disabled')==='true') return;
+      ui.faroZoom=value==='reset'?0:Math.min(FARO_ZOOM.length-1,Math.max(0,ui.faroZoom+(value==='in'?1:-1)));
+      if (value==='reset') ui.faroNext=[0,0];
+      break;
+    case 'faro-area': {
+      const area=faroDepartment(value);
+      if (!area) return;
+      ui.faroArea=value;
+      if (btn.classList.contains('faro-department')) ui.faroNext=[area.x/100,area.y/100];
+      render();
+      [...app.querySelectorAll('.'+(btn.classList.contains('faro-pin')?'faro-pin':'faro-department'))]
+        .find(el=>el.dataset.value===value)?.focus({preventScroll:true});
+      return;
+    }
     case 'round-mode':
       ui.roundMode=value;
       ui.roundIndex=0;
@@ -366,7 +396,23 @@ function handle(btn) {
     default: return;
   }
   render();
-  [...app.querySelectorAll('[data-act]')].find(el=>el.dataset.act===act && el.dataset.value===value)?.focus({preventScroll:true});
+  [...app.querySelectorAll('[data-act]')].find(el=>el.dataset.act===act && el.dataset.value===value && (act!=='chart'||el.classList.contains('faro-mode')===btn.classList.contains('faro-mode')))?.focus({preventScroll:true});
+}
+let faroDrag;
+document.addEventListener('pointerdown', e=>{
+  const viewport=e.target.closest('.faro-scroll');
+  if (!viewport||e.pointerType!=='mouse'||e.button!==0||e.target.closest('button')) return;
+  faroDrag={viewport,id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+  viewport.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', e=>{
+  if (!faroDrag||e.pointerId!==faroDrag.id) return;
+  const {viewport,x,y,left,top}=faroDrag;
+  viewport.scrollLeft=left+x-e.clientX;
+  viewport.scrollTop=top+y-e.clientY;
+});
+for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+  document.addEventListener(name, e=>{if(faroDrag?.id===e.pointerId) faroDrag=null;});
 }
 document.addEventListener('click',e=>{
   if (e.target.closest('.skip')) { e.preventDefault(); $('#main').focus(); return; }
