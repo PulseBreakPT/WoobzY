@@ -10,7 +10,7 @@ export const nav = {
   agenda:['Agenda','CalendarDays'], notas:['Notas','NotebookPen'],
   ronda:['Ronda de loja','ScanLine'], planta:['Planta de Faro','Map'],
   ocorrencias:['Ocorrências','TriangleAlert'], relatorios:['Relatórios','ChartNoAxesColumn'],
-  pedidos:['Pedidos de cliente','Contact'], definicoes:['Definições','Settings']
+  pedidos:['Pedidos de cliente','Contact'], oportunidades:['Oportunidades','Tag'], definicoes:['Definições','Settings']
 };
 export const types = {
   task:['Tarefa','ListChecks'],
@@ -46,7 +46,7 @@ function sideMenu(state,ui) {
       <div class="group"><div class="section-label">O meu dia</div>
       ${['inicio','tarefas','agenda','notas'].map(link).join('')}</div>
       <div class="group"><div class="section-label">Loja</div>
-      ${['ronda','planta','ocorrencias','pedidos','relatorios'].map(link).join('')}</div>
+      ${['ronda','planta','ocorrencias','pedidos','oportunidades','relatorios'].map(link).join('')}</div>
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" ${pressed(state.theme==='dark')}`)}
@@ -813,6 +813,7 @@ export function content(state,ui) {
     case 'ocorrencias': return collection(state,ui,'issue');
     case 'relatorios': return reports(state,ui,tasks);
     case 'pedidos': return pageHeading(ui,'','Contactos, prazos e próximas ações')+'<div id="requests-mount"></div>';
+    case 'oportunidades': return pageHeading(ui,'','Plano anual de encomendas, MEA e entrada de stock')+'<div id="opportunities-mount"></div>';
     case 'definicoes': return settings(state,ui);
     default: return home(state,ui,tasks);
   }
