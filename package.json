@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:worker": "node worker/build-assets.js",
     "start:private": "node server/private-server.js",
     "test": "node --test tests/*.test.js"
   },

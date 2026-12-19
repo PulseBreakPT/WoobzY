@@ -13,3 +13,9 @@ ronda-*.txt
 *.sqlite
 *.sqlite-*
 woobzy-plan.json
+
+# Cloudflare: compilação local e segredos nunca pertencem ao Git.
+.worker-assets/
+.wrangler/
+.dev.vars
+.dev.vars.*
