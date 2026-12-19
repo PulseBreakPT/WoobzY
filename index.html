@@ -14,6 +14,7 @@
   <link rel="preload" href="assets/faro.webp" as="image">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="pedidos/painel.css">
+  <link rel="stylesheet" href="ui.css">
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
@@ -142,6 +143,14 @@
           </fieldset>
           <div class="ped-history" id="history"></div>
         </div>
+        <section class="discard" id="ped-delete-panel" aria-label="Confirmar eliminação" hidden>
+          <strong>Eliminar pedido e histórico?</strong>
+          <p>Esta ação é permanente neste dispositivo.</p>
+          <div class="actions">
+            <button type="button" class="btn secondary" id="ped-delete-cancel">Cancelar</button>
+            <button type="button" class="btn primary" id="ped-delete-confirm">Eliminar definitivamente</button>
+          </div>
+        </section>
         <footer>
           <p id="edit-error" role="alert"></p>
           <button type="button" class="btn danger-link" id="delete" hidden>Eliminar pedido</button>

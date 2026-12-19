@@ -146,8 +146,15 @@ export function alerts(records,date,time) {
     (r.priority===0 || isLate(r,date,time) || r.kind==='issue'))
     .sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.time.localeCompare(b.time));
 }
+// Pesquisa local: todas as palavras têm de corresponder, independentemente da ordem.
+export function matchTerms(query, fields) {
+  const tokens=fold(String(query??'')).split(/\s+/).filter(Boolean);
+  if(!tokens.length) return true;
+  const index=fold(fields.join(' '));
+  return tokens.every(token=>index.includes(token));
+}
 export function matches(r,q) {
-  return isActive(r) && fold([r.title,r.body,r.zone,r.date,r.time,STATES[r.kind][r.status]].join(' ')).includes(fold(q));
+  return isActive(r) && matchTerms(q,[r.title,r.body,r.zone,r.date,r.time,STATES[r.kind][r.status]]);
 }
 export function reportSections(state,date,tasks) {
   return [

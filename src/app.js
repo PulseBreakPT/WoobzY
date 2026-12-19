@@ -1,3 +1,4 @@
+import {installSiteSelects} from './ui-select.js';
 import {PLAN_ZOOM, selection, selectLocation} from './faro-plan.js';
 import {FARO_ZOOM, faroDepartment} from './faro-map.js';
 import {createRequests} from '../pedidos/painel.js';
@@ -10,6 +11,7 @@ import {shell, content, planDirectory, nav, view, types, dialog, detail, recordF
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
+installSiteSelects();
 $('#icons').innerHTML = sprite;
 let clock = now();
 let state, saved, blocked = false, conflict = false;

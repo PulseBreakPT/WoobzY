@@ -82,3 +82,7 @@ Projeto pessoal independente, sem ligação aos sistemas internos da loja. As ma
 A área [Pedidos de cliente](https://pulsebreakpt.github.io/WoobzY/#pedidos) é separada das encomendas. Permite gerir pedidos individuais, estados, prazos, responsáveis, contactos e histórico. Os registos são cifrados e guardados apenas no navegador; não entram no Git, nem no backup geral do painel. Não existe sincronização, conta de equipa ou recuperação da frase-passe. Usa dados fictícios ou autorizados pela loja.
 
 No telemóvel, toca no ícone ao lado da pesquisa para filtrar por estado e prioridade. **Limpar filtros** repõe a lista. A ficha separa cliente, pedido e seguimento. Indica o prazo e a próxima ação para pedidos em aberto. Guarda antes de sair da página ou de deixar o cofre inativo durante cinco minutos.
+
+### Componentes de interface
+
+A camada `ui.css` adapta os padrões de [Theming](https://ui.shadcn.com/docs/theming) e [Select](https://ui.shadcn.com/docs/components/select) do shadcn/ui ao site estático, sem React nem dependências externas. Aplica-se a toda a navegação e aos componentes partilhados, mantendo a paleta e o tema WoobzY. As listas de opções são renderizadas no site com navegação por teclado e toque; os formulários conservam os seus valores e regras.
