@@ -1,3 +1,4 @@
+import {mountOpportunities} from './opportunities.js';
 import {installSiteDateTime} from './ui-date-time.js';
 import {installSiteSelects} from './ui-select.js';
 import {PLAN_ZOOM, selection, selectLocation} from './faro-plan.js';
@@ -111,6 +112,7 @@ function render() {
     ui.faroNext=null;
   }
   if(ui.page==='pedidos') $('#requests-mount').append(requests.element);
+  if(ui.page==='oportunidades') mountOpportunities($('#opportunities-mount'));
 }
 function toast(text, before, action='Desfazer') {
   clearTimeout(timer);

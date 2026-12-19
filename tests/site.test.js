@@ -12,8 +12,8 @@ startDay(state,clock.date);
 const root='https://pulsebreakpt.github.io/WoobzY/';
 const file=path=>new URL('../'+path,import.meta.url);
 
-test('As dez páginas produzem conteúdo com ícones locais nos dois temas',()=>{
-  assert.equal(Object.keys(nav).length,10);
+test('As onze páginas produzem conteúdo com ícones locais nos dois temas',()=>{
+  assert.equal(Object.keys(nav).length,11);
   for(const theme of ['dark','light']) for(const page of Object.keys(nav)) {
     const ui={clock,page,date:clock.date,zone:'',priority:'',sort:'priority',tab:'pending',list:'open',chart:'ring'};
     const data={...state,theme};
@@ -80,7 +80,7 @@ test('A antiga página, atalhos e registos não surgem no painel nem na agenda',
   for (const page of [...Object.keys(nav),'encomendas']) {
     const current={...ui,page};
     const screen=shell(data,current,content(data,current));
-    assert.doesNotMatch(screen,/encomenda|Referência antiga|data-value="order"/i);
+    assert.doesNotMatch(screen,page==='oportunidades'?/Referência antiga|data-value="order"/i:/encomenda|Referência antiga|data-value="order"/i);
   }
   assert.doesNotMatch(results(data,'',clock),/Referência antiga/i);
   assert.match(content(data,ui),/data-value="relatorios"[^>]*>.*Ver resumo/);

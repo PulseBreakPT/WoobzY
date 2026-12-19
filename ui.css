@@ -86,3 +86,33 @@ label>.site-picker{margin-top:5px}
 .picker-time-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px}
 .picker-time-options .btn{padding-inline:3px;justify-content:center}
 @media (hover:hover){.picker-calendar button:not(:disabled):hover{background:var(--ui-accent)}}
+
+/* Plano de oportunidades: cronologia local, sem incluir dados no site. */
+#opportunities-mount{display:grid;gap:14px;min-width:0}
+.op-welcome,.op-filter,.op-entry{padding:var(--inner)}
+.op-welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.op-welcome h2,.op-filter h2{margin:0 0 7px}
+.op-welcome p{margin:0}
+.op-welcome>div{flex:1 1 270px;min-width:0}
+.op-welcome details,.op-message{flex-basis:100%}
+.op-message:empty{display:none}
+.op-welcome details p{margin:6px 0}
+.op-import{position:relative;cursor:pointer;min-height:44px}
+.op-import input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0}
+.op-import:focus-within{outline:2px solid var(--ui-ring);outline-offset:3px}
+.op-fields,.op-counts,.op-list{display:grid;gap:10px}
+.op-counts,.op-fields{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.op-list{grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr))}
+.op-counts>div{padding:11px 14px;display:grid;gap:3px}
+.op-counts strong{font-size:clamp(1rem,3vw,1.3rem)}
+.op-counts small{color:var(--muted)}
+.op-filter .op-status{margin:8px 0 0}
+.op-entry{display:grid;gap:8px;align-content:start}
+.op-entry-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.op-entry-top p,.op-entry-top h3,.op-source,.op-dates{margin:0}
+.op-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0;border-block:1px solid var(--edge)}
+.op-dates dt{font-size:.77rem;color:var(--muted)}
+.op-dates dd{margin:2px 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+.op-entry-actions{display:flex;gap:8px;flex-wrap:wrap}
+.op-entry-actions .btn{min-height:44px}
+.op-none{color:var(--muted)}
