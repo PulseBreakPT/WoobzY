@@ -1,3 +1,4 @@
+import {PLAN_ART, PLAN_SECTIONS, PLAN_ZOOM, planResults, planSection, selection} from './faro-plan.js';
 import {FARO_DEPARTMENTS, FARO_ZOOM, faroDepartment, faroTasks} from './faro-map.js';
 import {
   ZONES, PRIORITIES, STATES, label, calendarDays, totals, tasksFor, matches, nextTask,
@@ -7,7 +8,7 @@ import {
 export const nav = {
   inicio:['Visão geral','LayoutGrid'], tarefas:['Tarefas','ListChecks'],
   agenda:['Agenda','CalendarDays'], notas:['Notas','NotebookPen'],
-  ronda:['Ronda de loja','ScanLine'],
+  ronda:['Ronda de loja','ScanLine'], planta:['Planta de Faro','Map'],
   ocorrencias:['Ocorrências','TriangleAlert'], relatorios:['Relatórios','ChartNoAxesColumn'],
   pedidos:['Pedidos de cliente','Contact'], definicoes:['Definições','Settings']
 };
@@ -45,7 +46,7 @@ function sideMenu(state,ui) {
       <div class="group"><div class="section-label">O meu dia</div>
       ${['inicio','tarefas','agenda','notas'].map(link).join('')}</div>
       <div class="group"><div class="section-label">Loja</div>
-      ${['ronda','ocorrencias','pedidos','relatorios'].map(link).join('')}</div>
+      ${['ronda','planta','ocorrencias','pedidos','relatorios'].map(link).join('')}</div>
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" ${pressed(state.theme==='dark')}`)}
@@ -274,10 +275,11 @@ function ring(stats) {
     </svg><div class="ring-total"><strong>${stats.total}</strong><span>${stats.total===1?'tarefa':'tarefas'}</span></div>
     ${stats.zones.map(({zone,total},i)=>`<div class="ring-focus z${i}" aria-hidden="true"><strong>${total}</strong><span>${zone}</span></div>`).join('')}</div>`;
 }
-function areaMap(stats,showImage=true) {
+function areaMap(stats,showImage=true,iso=false) {
   const pendingText=({total,done})=>!total?'Sem tarefas':done===total?'Concluída':`${total-done} por fazer`;
   const pins=stats.zones.map((item,i)=>{
     const {zone,total,done}=item;
+    if (iso && !['Corredor central','Topos'].includes(zone)) return '';
     const desc=zone+' · '+pendingText(item);
     const count=total-done;
     return `<button type="button" class="location-pin z${i}${!count?' clear':''}" data-act="select-zone" data-value="${html(zone)}" data-scope="${count?'pending':'all'}"
@@ -291,7 +293,15 @@ function areaMap(stats,showImage=true) {
       ${icon('ChevronRight',15)}</button>`;
   }).join('');
   return `<div class="area-map${showImage?'':' zones-list'}">
-    ${showImage?`<div class="shop">
+    ${iso?`<div class="iso-preview">
+      <div class="shop">
+        <button type="button" data-act="go" data-value="planta" aria-label="Explorar a planta isométrica de Faro">
+          <img src="${PLAN_ART}" width="1500" height="800" alt="Vista isométrica da área de venda da loja de Faro.">
+        </button>
+        ${pins}
+      </div>
+      ${button('go','Explorar planta','Map','secondary','planta')}
+    </div>`:showImage?`<div class="shop">
       <img src="assets/loja.svg" width="720" height="380" alt="Esquema ilustrativo da loja. Os marcadores mostram as tarefas por fazer.">
       ${pins}
     </div>`: ''}
@@ -300,7 +310,7 @@ function areaMap(stats,showImage=true) {
 }
 function zoneModes(mode) {
   return `<div class="faro-modes" role="group" aria-label="Vistas das zonas">
-    ${[['map','Ilustração'],['faro','Planta de Faro'],['zones-list','Lista']].map(([key,title])=>
+    ${[['iso','Planta de Faro'],['faro','Vista 2D'],['map','Ilustração'],['zones-list','Lista']].map(([key,title])=>
       button('chart',title,'','faro-mode'+active(mode===key),key,'',pressed(mode===key))).join('')}
   </div>`;
 }
@@ -337,19 +347,126 @@ function faroMap(stats,ui) {
     </div>
   </div>`;
 }
+function mapTag(section,zoom) {
+  const [x,y]=section.position;
+  const title={MD:'Madeiras',PT:'Pintura',F:'Ferramentas',JV:'Jardim vegetal',CZ:'Cozinhas',P:'Pet shop'};
+  const compact=['MD','PT','F','JV'].includes(section.id);
+  if (!compact && !zoom) return '';
+  return `<button type="button" class="plan-tag" style="left:${x*100}%;top:${y*100}%"
+    data-act="plan-select" data-value="${section.id}" aria-label="Localizar ${section.name}"><span>${title[section.id]}</span></button>`;
+}
+
+function planDrawing(plan) {
+  const {section,point,position}=selection(plan);
+  const zoom=PLAN_ZOOM[plan.zoom]||1;
+  const areas=PLAN_SECTIONS.map(s=>`<g class="plan-shape${active(section===s)}" data-act="plan-select" data-value="${s.id}">
+    <title>${s.name}</title>${s.blocks.map(([x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`).join('')}
+  </g>`).join('');
+  const topos=section?.id==='Topo'?section.points.map(item=>{
+    const [x,y]=item.position;
+    return `<circle cx="${1500*x}" cy="${800*y}" r="8" class="plan-end" data-act="plan-select" data-value="Topo" data-code="${item.code}"><title>${item.code}</title></circle>`;
+  }).join(''):'';
+  const marker=position && (section.id!=='Topo'||point)?`<span class="plan-marker" style="left:${100*position[0]}%;top:${100*position[1]}%">${point?.code??section.name}</span>`:'';
+  const tags=section?'':['MD','F','CZ','PT','P','JV'].map(id=>mapTag(planSection(id),plan.zoom)).join('');
+  return `<div class="plan-viewport" tabindex="0" role="region" aria-label="Planta isométrica. Usa as setas para deslocar ou escolhe uma secção na lista.">
+    <div class="plan-stage" style="width:${zoom*100}%">
+      <img src="${PLAN_ART}" alt="Madeiras e construção à esquerda, corredor central entre os lineares e jardim à direita." width="1500" height="800" draggable="false">
+      <svg viewBox="0 0 1500 800" aria-hidden="true">
+        <g transform="matrix(1 .46 -1 .46 500 90)">${areas}</g>${topos}
+      </svg>${tags}${marker}
+    </div>
+  </div>`;
+}
+
+export function planDirectory(plan) {
+  const list=planResults(plan.query,plan.section);
+  const section=planSection(plan.section);
+  const showPoints=section?.points.length>0;
+  const title=plan.query.trim()?(list.length===1?'resultado':'resultados'):showPoints?'referências':'secções';
+  const rows=list.map(entry=>{
+    const {id,code,label,name,points}=entry;
+    const group=id||entry.section;
+    const subtitle=code?planSection(group).name:points.length?points.length+' referências':'Tarefas da ronda';
+    const current=code?plan.code===code:plan.section===id;
+    return `<button type="button" class="plan-row" data-act="plan-select" data-value="${group}" data-code="${code||''}" ${pressed(current)}>
+      <span class="plan-code">${code||(id==='Topo'?'Topos':id)}</span>
+      <span>${label||name}<small>${subtitle}</small></span>${icon('ChevronRight',16)}</button>`;
+  }).join('');
+  const heading=(!plan.query.trim()&&showPoints)?section.name:list.length+' '+title;
+  return `<div class="plan-list-head">
+      <h3 aria-live="polite">${heading}</h3>
+      ${section||plan.query?button('plan-clear','Ver tudo','RotateCcw','text-btn'):''}
+    </div>
+    <div class="plan-list">${rows||empty('SearchX','Sem resultados','Experimenta o nome do artigo ou o código do linear.')}</div>`;
+}
+
+function planDetail(plan,stats) {
+  const {section,point}=selection(plan);
+  if (!section) return `<div class="plan-info">${icon('MapPin',22)}<p>Toca numa secção ou procura um artigo para o localizar na planta.</p></div>`;
+  const task=faroTasks(section,stats.zones);
+  const others=section.points;
+  const index=others.indexOf(point);
+  const heading=point?point.label:section.name;
+  const line=point?section.name:others.length?others.length+' referências · Escolhe uma na lista.':'';
+  return `<div class="plan-info">
+    <span class="plan-code">${point?.code??(section.id==='Topo'?'Topos':section.id)}</span>
+    <div class="plan-caption" role="status"><strong>${heading}</strong><p>${line}</p>
+      ${task?`<p>${task.total-task.done} por fazer · ${task.done} concluídas na zona</p>`:''}</div>
+    ${task?button('select-zone',task.total>task.done?'Ver pendentes':'Ver tarefas','ChevronRight','secondary',task.zone,'',`data-scope="${task.total>task.done?'pending':'all'}"`):''}
+    ${point?`<div class="plan-step">${[-1,1].map(delta=>{
+      const next=others[(index+delta+others.length)%others.length];
+      return glyph('plan-step',(delta===1?'Referência seguinte, ':'Referência anterior, ')+next.code,delta===1?'ChevronRight':'ChevronLeft','', '',String(delta));
+    }).join('')}</div>`:''}
+  </div>`;
+}
+
+function planPage(ui,tasks) {
+  const plan=ui.plan??{zoom:0,query:''};
+  const stats=totals(tasks);
+  const zoom=Math.round(100*PLAN_ZOOM[plan.zoom]);
+  return `${pageHeading(ui,'','Projeto de 19/01/2024 · Vista sem escala')}
+    <div class="plan-layout">
+      <section class="plan-search card" aria-label="Localizar na planta">
+        <label class="plan-field">${icon('Search',19)}
+          <input type="search" id="plan-query" aria-label="Pesquisar secção, artigo ou referência" placeholder="Artigo, secção ou código, ex. PT 41" maxlength="80"
+            value="${html(plan.query)}" autocomplete="off" enterkeyhint="search" aria-controls="plan-directory">
+        </label>
+        <div id="plan-directory">${planDirectory(plan)}</div>
+      </section>
+      <div class="plan-main">
+        <section class="card plan-map" aria-label="Mapa interativo">
+          <div class="plan-toolbar">
+            ${button('plan-reset','Vista geral','ScanLine','text-btn')}
+            <div class="faro-zoom" role="group" aria-label="Ampliação da planta">
+              ${button('plan-zoom','−','','','out','','aria-label="Afastar" aria-disabled="'+(plan.zoom===0)+'"')}
+              ${button('plan-zoom',zoom+'%','','faro-reset','reset','','aria-label="Repor ampliação"')}
+              ${button('plan-zoom','+','','','in','','aria-label="Aproximar" aria-disabled="'+(plan.zoom===PLAN_ZOOM.length-1)+'"')}
+            </div>
+          </div>
+          ${planDrawing(plan)}
+          ${planDetail(plan,stats)}
+        </section>
+        <section class="card plan-tasks">${cardTitle('Tarefas por zona',button('go','Ver ronda','ScanLine','text-btn','ronda'))}
+          ${areaMap(stats,false)}
+        </section>
+      </div>
+    </div>`;
+}
+
 function zoneChart(tasks,ui) {
   const stats=totals(tasks);
   const bars=ui.chart==='bars';
   const map=ui.chart==='map';
   const faro=ui.chart==='faro';
   const list=ui.chart==='zones-list';
-  const area=map||faro||list;
+  const iso=ui.chart==='iso';
+  const area=iso||map||faro||list;
   const modes=`<div class="chart-options" role="group" aria-label="Tipo de gráfico">
-      ${[['map','Map','Esquema da loja'],['ring','ChartPie','Gráfico circular'],['bars','ChartBar','Barras por zona']].map(([key,ic,label])=>
-        button('chart','',ic,'icon-btn'+active(key===ui.chart||(key==='map'&&area)),key,'',`${pressed(key===ui.chart||(key==='map'&&area))} aria-label="${label}" title="${label}"`)).join('')}
+      ${[[area?ui.chart:'iso','Map','Esquema da loja'],['ring','ChartPie','Gráfico circular'],['bars','ChartBar','Barras por zona']].map(([key,ic,label])=>
+        button('chart','',ic,'icon-btn'+active(key===ui.chart),key,'',`${pressed(key===ui.chart)} aria-label="${label}" title="${label}"`)).join('')}
     </div>`;
   const title=cardTitle(area?'Zonas da loja':'Tarefas por zona',modes);
-  const chart=faro?faroMap(stats,ui):map||list?areaMap(stats,map):`<div class="chart${bars?' bars':''}">${bars?'':ring(stats)}
+  const chart=faro?faroMap(stats,ui):map||list||iso?areaMap(stats,map,iso):`<div class="chart${bars?' bars':''}">${bars?'':ring(stats)}
     <div class="legend">${stats.zones.map(({zone,total},i)=>`<button class="zone z${i}" data-act="select-zone" data-value="${html(zone)}">
       <span class="swatch"></span><span>${html(zone)}</span>
       ${bars?`<progress aria-label="${html(zone)}" max="${stats.total||1}" value="${total}"></progress>`:''}
@@ -636,6 +753,7 @@ export function content(state,ui) {
   switch (ui.page) {
     case 'tarefas': return taskPage(ui,tasks);
     case 'ronda': return round(ui,tasks);
+    case 'planta': return planPage(ui,tasks);
     case 'agenda': return agenda(state,ui);
     case 'notas': return collection(state,ui,'note');
     case 'ocorrencias': return collection(state,ui,'issue');

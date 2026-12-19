@@ -1162,9 +1162,7 @@ body:has(#toast.visible) main{padding-bottom:calc(var(--bottom) + 112px)}
 }
 
 /* Planta ilustrativa de Faro: alternativa ao esquema e à lista originais. */
-.faro-modes{display:flex;flex-wrap:wrap;gap:6px;margin:0 var(--inner) 10px}
-.faro-mode{min-height:44px;padding-inline:12px;border:1px solid var(--edge);background:var(--wash);font-size:.875rem}
-.faro-mode.active,.faro-department[aria-pressed=true]{color:var(--red-ink);background:var(--warm);border-color:var(--red-ink)}
+.faro-department[aria-pressed=true]{color:var(--red-ink);background:var(--warm);border-color:var(--red-ink)}
 .area-map.zones-list{display:block}
 .faro-map{display:grid;gap:12px;padding:8px var(--inner) 20px;min-width:0}
 .faro-map-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
@@ -1190,3 +1188,101 @@ body:has(#toast.visible) main{padding-bottom:calc(var(--bottom) + 112px)}
 .faro-department span{flex:none;font-weight:700}
 .faro-stage img{user-select:none;-webkit-user-drag:none}
 @media (pointer:fine){.faro-scroll{cursor:grab}.faro-scroll:active{cursor:grabbing}.faro-pin{cursor:pointer}}
+
+/* Zonas da loja e acesso à planta isométrica */
+.faro-modes{display:grid;margin:0 var(--inner) 10px;grid-template-columns:1.45fr 1fr 1.15fr .68fr;gap:3px;border:1px solid var(--edge);background:var(--wash);padding:3px;border-radius:13px}
+.faro-mode{min-width:0;min-height:44px;border:1px solid transparent;padding:4px 2px;color:var(--muted);background:none;font-size:.81rem;text-align:center;border-radius:9px}
+.faro-mode.active{color:var(--red-ink);background:var(--paper);border-color:var(--edge);box-shadow:var(--shadow)}
+.faro-mode:hover{color:var(--red-ink)}
+.iso-preview{min-width:0;margin-bottom:16px}
+.iso-preview .shop{max-width:560px;margin:0 auto 12px}
+.iso-preview .shop>button:first-child{width:100%;display:block}
+.iso-preview .location-pin.z0{left:43%;top:42%}
+.iso-preview .location-pin.z3{left:70%;top:57%}
+.iso-preview .btn{width:100%;color:var(--red-ink)}
+@container areas (max-width:385px) {
+  .faro-mode{font-size:.75rem}
+  .faro-modes{margin-inline:11px}
+}
+@container areas (max-width:324px) {
+  .faro-modes{grid-template-columns:1fr 1fr}
+}
+
+/* Planta de Faro */
+.plan-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(325px,1fr);grid-template-areas:"main search";align-items:start;gap:var(--gap)}
+.plan-search{grid-area:search;padding:14px;min-width:0;position:sticky;top:14px}
+.plan-field{display:flex;flex-direction:row;margin:0;align-items:center;gap:9px;border-radius:12px;border:1px solid var(--edge);background:var(--wash);padding-left:12px;color:var(--muted)}
+.plan-field input{flex:1;padding:10px 10px 10px 0;background:none;border:none;outline:none}
+.plan-field:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+.plan-field input::placeholder{font-size:.875rem;color:var(--muted)}
+.plan-list-head{min-height:54px;padding:4px 4px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid var(--edge)}
+.plan-list-head h3{font-size:.95rem}
+.plan-list-head .text-btn{padding:0 3px;font-size:.84rem}
+.plan-list-head .icon{width:16px}
+.plan-list{max-height:min(705px,calc(100dvh - 160px));overflow:auto;scrollbar-width:thin;min-height:90px}
+.plan-row{display:flex;align-items:center;gap:11px;width:100%;min-height:64px;padding:9px 5px;line-height:1.28;letter-spacing:-.012em;font-size:.92rem;font-weight:700;overflow-wrap:anywhere;border-bottom:1px solid var(--rule)}
+.plan-row:last-child{border-bottom:0}
+.plan-row small{display:block;color:var(--muted);font-size:.8rem;font-weight:400;margin-top:3px}
+.plan-row:hover{background:var(--wash)}
+.plan-row[aria-pressed=true]{background:var(--warm);color:var(--red-ink)}
+.plan-row:focus-visible{outline-offset:-3px}
+.plan-row .icon{margin-left:auto;color:var(--muted)}
+.plan-code{display:grid;place-items:center;flex:none;min-width:56px;padding:0 6px;min-height:34px;background:var(--hover);color:var(--second);font:700 .83rem/1.2 var(--big);letter-spacing:-.02em;border-radius:8px;font-variant-numeric:tabular-nums}
+.plan-row[aria-pressed=true] .plan-code,.plan-info .plan-code{background:#bd1523;color:#fff}
+.plan-main{grid-area:main;min-width:0;display:grid;gap:var(--gap)}
+.plan-map{container:plan / inline-size;overflow:hidden}
+.plan-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 16px 8px;flex-wrap:wrap}
+.plan-toolbar .text-btn{padding:0 4px;color:var(--second)}
+.plan-toolbar .text-btn:hover{color:var(--red-ink)}
+.plan-toolbar .faro-zoom .btn:not([aria-disabled=true]):hover{background:var(--paper)}
+.plan-viewport{width:100%;max-height:min(59dvh,620px);overflow:auto;position:relative;cursor:grab;scrollbar-width:thin;scrollbar-color:#95a5b7 transparent;user-select:none;background:radial-gradient(var(--edge) .9px,transparent 1px) 50% 50%/17px 17px}
+.plan-viewport:focus-visible{outline-offset:-3px;outline-width:2px}
+.plan-viewport:active{cursor:grabbing}
+.plan-stage{position:relative;isolation:isolate;overflow:hidden}
+.plan-stage img{width:100%;height:auto;display:block;-webkit-user-drag:none}
+.plan-stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plan-shape rect{cursor:pointer;fill:transparent;vector-effect:non-scaling-stroke}
+.plan-shape.active rect{fill:#e21f261f;stroke:#d81429;stroke-width:2}
+@media (hover:hover) {
+  .plan-shape:not(.active):hover rect{fill:#ffc9284d;stroke:#c17300;stroke-width:1.5}
+}
+.plan-end{stroke:#fff;stroke-width:3;fill:#ba131e;cursor:pointer}
+.plan-tag,.plan-marker{position:absolute;translate:-50% -80%;display:grid;place-items:center;min-height:44px;font-weight:700;border-radius:8px}
+.plan-tag span,.plan-marker{background:#fff;color:#152637;font-size:.81rem;box-shadow:0 2px 6px #18355342,0 1px 2px #121d2b24;border-radius:8px;padding:5px 9px;white-space:nowrap;position:relative;line-height:1.24}
+.plan-tag span:after,.plan-marker:after{content:"";position:absolute;bottom:-6px;left:calc(50% - 6px);border-inline:6px solid transparent;border-top:7px solid #fff}
+.plan-tag:hover span{color:#bd1523}
+.plan-marker{position:absolute;pointer-events:none;background:#bd1523;color:#fff;translate:-50% calc(-100% - 7px);font-size:.96rem;min-height:34px;padding:7px 12px;box-shadow:0 0 0 2px #fff,0 3px 12px #49232e5c}
+.plan-marker:after{border-top-color:#bd1523}
+.plan-marker:before{content:"";position:absolute;bottom:-12px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px white;background:#bd1523}
+.plan-info{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px var(--inner);border-top:1px solid var(--rule);min-height:80px;color:var(--second);font-size:.91rem}
+.plan-info>p,.plan-caption{flex:1 1 159px}
+.plan-info>.icon{color:var(--red-ink)}
+.plan-caption strong{display:block;font:700 1rem/1.25 var(--big);color:var(--ink);overflow-wrap:anywhere}
+.plan-caption p{font-size:.86rem;color:var(--muted);margin-top:3px}
+.plan-step{display:flex;gap:4px;margin-left:auto}
+.plan-step .icon-btn{background:var(--wash);border:1px solid var(--edge)}
+.plan-tasks .area-map{display:block;padding-top:0}
+.plan-tasks .legend{border-top:1px solid var(--rule)}
+.plan-tasks .card-title{flex-wrap:wrap;gap:4px}
+.plan-tasks .text-btn{padding-inline:0}
+@container plan (max-width:460px){
+  .plan-toolbar{padding:9px 9px 8px}
+  .plan-toolbar .text-btn{font-size:.84rem;gap:5px}
+  .plan-info{gap:9px;padding:13px}
+  .plan-caption{flex-basis:108px}
+  .plan-tag span{font-size:.71rem;padding:4px 6px}
+  .plan-marker{font-size:.81rem;max-width:160px;white-space:normal;text-align:center;min-height:29px}
+}
+@media(max-width:859px){
+  .plan-layout,.plan-main{display:contents}
+  .plan-search{display:contents}
+  main:has(.plan-layout){display:flex;flex-direction:column;gap:13px}
+  .plan-field{background:var(--paper);min-width:0}
+  .plan-map{order:1}
+  #plan-directory{order:2;border:1px solid var(--edge);border-radius:var(--r);background:var(--paper);padding:0 12px 8px}
+  .plan-layout.searching #plan-directory{order:0}
+  .plan-layout.searching .plan-list{max-height:34dvh}
+  .plan-list{max-height:min(54dvh,465px)}
+  .plan-tasks{order:3}
+  .plan-viewport{max-height:min(42dvh,425px)}
+}

@@ -1,6 +1,6 @@
 # WoobzY · Bricomarché Faro
 
-**[Abrir o site no GitHub Pages](https://pulsebreakpt.github.io/WoobzY/)** · [Ronda de loja](https://pulsebreakpt.github.io/WoobzY/#ronda) · [Agenda](https://pulsebreakpt.github.io/WoobzY/#agenda) · [Relatórios](https://pulsebreakpt.github.io/WoobzY/#relatorios)
+**[Abrir o site no GitHub Pages](https://pulsebreakpt.github.io/WoobzY/)** · [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) · [Ronda de loja](https://pulsebreakpt.github.io/WoobzY/#ronda) · [Agenda](https://pulsebreakpt.github.io/WoobzY/#agenda) · [Relatórios](https://pulsebreakpt.github.io/WoobzY/#relatorios)
 
 [![Ilustração da fachada do Bricomarché inspirada em Faro](assets/faro.webp)](https://pulsebreakpt.github.io/WoobzY/)
 
@@ -14,7 +14,11 @@ No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. 
 
 Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. Em **Ver zonas**, o esquema ilustrativo da loja indica quantas tarefas faltam por zona. Toca num marcador para abrir os pendentes ou, numa zona concluída, consultar todas as tarefas. Os gráficos continuam disponíveis para comparar o total de tarefas por zona.
 
-Em **Ver zonas → Planta de Faro**, explora a disposição simplificada dos departamentos públicos com os marcadores, a lista e os controlos de ampliação. A planta não está à escala. A lista operacional mantém as cinco zonas de tarefas; um departamento sem zona correspondente não apresenta uma contagem inventada. A vista **Ilustração** conserva o esquema original.
+Em **Zonas da loja**, toca em **Explorar planta** ou abre a [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) no menu. Pesquisa por artigo, secção ou referência. Por exemplo, **silicone** mostra os lineares **PT 41**, **PT 42** e **PT 43**. Toca num resultado para centrar o marcador ou usa as setas para percorrer a secção. Podes arrastar o mapa, ampliá-lo até 600% e tocar em **Vista geral** para recomeçar.
+
+A vista isométrica usa a disposição da área de venda do projeto de **19/01/2024**. As posições são aproximadas e podem ter mudado. A lista inclui 589 referências de lineares e 32 topos com número explícito. Uma referência indica a família de produtos prevista no projeto. A disponibilidade em loja pode variar.
+
+Só o **Corredor central** e os **Topos** estão associados a contagens na nova ilustração. Cada contagem representa a zona inteira. As cinco zonas operacionais continuam disponíveis na lista. No cartão inicial, **Vista 2D** abre a planta simplificada anterior e **Ilustração** mostra o desenho original.
 
 O sino agrupa as ocorrências abertas, as tarefas em atraso e as prioridades altas. Uma tarefa prioritária em atraso aparece uma só vez. Em **Notas** e **Ocorrências**, podes começar com um modelo editável. Só fica registado quando tocas em **Guardar**.
 
@@ -24,6 +28,7 @@ O sino agrupa as ocorrências abertas, as tarefas em atraso e as prioridades alt
 | Tarefas | Alternar entre prioridade, linha do tempo e grupos por zona, sem perder os filtros. |
 | Agenda | Alternar entre semana e mês. Um ponto cheio indica registos e um ponto vazio indica uma rotina prevista. **Agora** salta para a hora atual de Faro. |
 | Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
+| Planta de Faro | Localizar artigos, lineares e topos na área de venda. |
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
 | Ocorrências | Registar situações e acompanhar a resolução. |
 | Pedidos de cliente | Consultar os prazos de **Hoje** ou **Em atraso**. Registar o seguimento num cofre local separado. |
@@ -61,6 +66,8 @@ npm test
 ```
 
 O módulo `src/model.js` contém as regras da rotina, estados, datas e validação. As vistas ficam em `src/views.js` e as interações em `src/app.js`. Ao alterar os ficheiros do site, atualiza a versão da cache e a lista de recursos em `sw.js`. Fecha os separadores antigos para ativar uma nova versão instalada.
+
+O desenho em `assets/faro-isometrica.svg` e as áreas de `src/faro-plan.js` usam a mesma projeção. O catálogo em `src/faro-data.js` inclui apenas códigos, famílias e posições no desenho. Para atualizar uma referência, altera o respetivo grupo no catálogo e verifica a pesquisa e o marcador. Mantém o ficheiro de origem e os espaços internos fora do repositório público.
 
 ## Identidade visual
 
