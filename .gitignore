@@ -6,3 +6,10 @@ coverage/
 *.log
 woobzy-*.json
 ronda-*.txt
+
+# Configuração e dados do servidor privado: só no alojamento.
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+woobzy-plan.json
