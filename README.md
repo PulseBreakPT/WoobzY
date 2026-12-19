@@ -103,3 +103,27 @@ A versão do GitHub Pages continua pública. O servidor Node.js 24+ é o ponto d
 4. Confirma que abrir a página, um JS da aplicação ou o plano sem sessão não devolve o conteúdo. Valida o acesso e a saída antes de desligar o Pages antigo. Os dados gravados localmente no endereço antigo não mudam automaticamente para outro domínio.
 
 O PIN é verificado no servidor e o limite global persiste no disco. Uma sessão dura até oito horas e é invalidada ao sair. Não é uma conta individual: quem souber o PIN pode entrar. O modo privado não instala service worker para não guardar páginas protegidas offline.
+
+### Alojamento privado Cloudflare Workers Free (opcional)
+
+A versão do GitHub Pages continua pública. Esta variante usa um Worker com um
+Durable Object SQLite do **Workers Free** para manter a sessão e o limite
+global de tentativas entre reinícios. O Worker é executado antes de todos os
+ficheiros estáticos; não deve ser substituído por uma publicação estática.
+
+- Compilar os recursos: `npm run build:worker`. Só se copiam os ficheiros públicos da aplicação.
+- Validar empacotamento sem publicar: `npx wrangler@4.176.0 deploy --dry-run`.
+- Na conta Cloudflare, confirmar o plano **Workers Free**, ligar o repositório, e executar a compilação antes do deploy. Não ativar Workers Paid.
+- Antes de usar o endereço, configurar os segredos `WOOBZY_PIN` (quatro algarismos), `WOOBZY_SERVER_SECRET` (aleatório, pelo menos 32 caracteres) e `WOOBZY_PLAN_GZIP_B64` (JSON normalizado e comprimido com gzip, depois Base64). Configurar na gestão segura de segredos, não no repositório, nos argumentos de comandos ou em chat. A aplicação não guarda o PIN nem o plano no Git. Não definir `WOOBZY_LOCAL_TEST` na produção.
+- Confirmar que HTML, JavaScript e `/plano-privado.json` não são servidos sem sessão. Confirmar entrada e saída, só depois desligar o endereço público antigo. Dados locais dos Pedidos e das Definições não migram automaticamente de domínio.
+
+No modo privado, o plano entra diretamente pela sessão autorizada e não é
+guardado em texto no navegador. Apenas as marcações são locais. Não é uma
+conta individual: quem conhecer o PIN pode entrar, sujeito ao limite de
+tentativas. A capacidade do serviço está sujeita às quotas do Workers Free.
+
+Para teste local, cria `.dev.vars` com dados fictícios apenas (não versionar),
+define `WOOBZY_LOCAL_TEST=1` e executa `npx wrangler@4.176.0 dev --local --ip 127.0.0.1 --port 8245`.
+O ensaio em `node worker/smoke-local.js` espera um plano fictício com o
+título `Plano sintético privado` e o PIN de teste que aparece nesse ficheiro;
+nunca usar valores de produção no modo de teste.
