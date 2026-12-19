@@ -12,6 +12,7 @@ import {
 import {shell, content, planDirectory, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, alertPanel} from './views.js';
 
 const $ = selector => document.querySelector(selector);
+const privateHost=Boolean($('meta[name=woobzy-private]'));
 const app = $('#app'), modal = $('#modal'), toastBox = $('#toast');
 installSiteSelects();
 installSiteDateTime();
@@ -29,7 +30,7 @@ try {
   state = createState(profile);
 }
 const ui = {
-  page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
+  privateHost, page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
   calendar:matchMedia('(min-width:860px)').matches?'month':'week',
   plan:{zoom:0,section:'',code:'',query:'',previous:false,hideNames:false,expanded:false},
   date:clock.date, chart:'iso', faroZoom:0, faroArea:'corredor', faroPan:null, faroNext:null, collapsed:false, roundZone:'', roundMode:'list', roundIndex:0, reportView:'list', clock, blocked
@@ -112,7 +113,7 @@ function render() {
     ui.faroNext=null;
   }
   if(ui.page==='pedidos') $('#requests-mount').append(requests.element);
-  if(ui.page==='oportunidades') mountOpportunities($('#opportunities-mount'));
+  if(ui.page==='oportunidades') mountOpportunities($('#opportunities-mount'),privateHost);
 }
 function toast(text, before, action='Desfazer') {
   clearTimeout(timer);
@@ -303,6 +304,12 @@ function handle(btn) {
   const record=findRecord(id);
   switch (act) {
     case 'go': return go(value);
+    case 'private-logout': {
+      if(!privateHost)return;
+      const form=document.createElement('form');
+      form.action='/sair';form.method='post';document.body.append(form);form.submit();
+      return;
+    }
     case 'new': return form(value, null, ui.page==='ronda'?ui.roundZone:ui.zone);
     case 'preset': return form(value,null,'',Number(id));
     case 'open': return showRecord(record);
@@ -640,7 +647,11 @@ $('#import').addEventListener('change',async e=>{
 });
 route();
 
-if ('serviceWorker' in navigator && window.isSecureContext) {
+if (!privateHost && 'serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
     .catch(()=>console.warn('Sem cache offline. O painel continua disponível com ligação à internet.'));
 }
+
+if(privateHost)window.addEventListener('pageshow',event=>{
+  if(event.persisted)fetch('/sessao',{cache:'no-store'}).then(r=>{if(r.status!==204)location.replace('/entrar');}).catch(()=>location.replace('/entrar'));
+});

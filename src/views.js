@@ -51,6 +51,7 @@ function sideMenu(state,ui) {
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',state.theme==='dark'?'Modo claro':'Modo escuro',state.theme==='dark'?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" ${pressed(state.theme==='dark')}`)}
         ${link('definicoes')}
+        ${ui.privateHost?button('private-logout','Sair da sessão','X','nav-link'):''}
       </div>
     </nav>`;
 }

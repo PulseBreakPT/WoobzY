@@ -92,3 +92,14 @@ A data e a hora também usam seletores do próprio site: calendário navegável,
 ### Oportunidades
 
 Em [Oportunidades](https://pulsebreakpt.github.io/WoobzY/#oportunidades), importa o plano JSON no próprio navegador. Pesquisa e filtra encomendas, entradas de stock e datas por confirmar. A informação importada e as marcações são locais; não são publicadas, sincronizadas nem incluídas na exportação geral. Guarda o ficheiro original para voltar a importar.
+
+### Alojamento privado (opcional)
+
+A versão do GitHub Pages continua pública. O servidor Node.js 24+ é o ponto de acesso para um alojamento **separado**; bloqueia HTML, recursos e o plano antes da sessão. O arquivo público nunca deve conter o plano.
+
+1. Configura um serviço Node de instância única com disco persistente e comando `npm run start:private`. Em produção, ativa HTTPS e indica a origem exata em `WOOBZY_ORIGIN`, sem barra final.
+2. Configura `WOOBZY_PIN` (quatro algarismos) e um `WOOBZY_SERVER_SECRET` aleatório com pelo menos 32 caracteres através da gestão de segredos do alojamento. Nunca os coloques no Git. Configura `WOOBZY_STATE_DIR` para a pasta já montada no disco persistente.
+3. Carrega o ficheiro convertido como segredo do alojamento, não como recurso estático. O caminho padrão é `/etc/secrets/woobzy-plan.json`; `WOOBZY_PLAN_FILE` pode sobrescrevê-lo.
+4. Confirma que abrir a página, um JS da aplicação ou o plano sem sessão não devolve o conteúdo. Valida o acesso e a saída antes de desligar o Pages antigo. Os dados gravados localmente no endereço antigo não mudam automaticamente para outro domínio.
+
+O PIN é verificado no servidor e o limite global persiste no disco. Uma sessão dura até oito horas e é invalidada ao sair. Não é uma conta individual: quem souber o PIN pode entrar. O modo privado não instala service worker para não guardar páginas protegidas offline.

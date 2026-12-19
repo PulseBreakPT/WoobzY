@@ -1,6 +1,7 @@
 import {label, matchTerms, now, validDate} from './model.js';
 
 const key='woobzy.faro.oportunidades.v1';
+const privateMarks='woobzy.faro.oportunidades.estados.v1';
 export const OP_LIMIT=500;
 const packSize=512_000;
 const empty=()=>({plan:null,marks:{}});
@@ -117,10 +118,34 @@ function draw(host,data,message=''){
       '<div class="op-list"></div>':'');
   if(data.plan)updateList(host,data);
 }
-export function mountOpportunities(host){
+export function mountOpportunities(host,privateHost=false){
   let data=empty(), loadingError='';
-  try{data=read();}catch{loadingError='Não foi possível ler o plano guardado. Podes voltar a importar o ficheiro.';}
+  try{if(!privateHost)data=read();}catch{loadingError='Não foi possível ler o plano guardado. Podes voltar a importar o ficheiro.';}
+  let usingProtected=false;
   draw(host,data,loadingError);
+  if(privateHost){
+    host.querySelector('.op-import').hidden=true;
+    host.querySelector('.op-welcome h2').textContent='A carregar o plano anual';
+    const target=host;
+    async function readProtectedPlan(){
+      try{
+        const res=await fetch('/plano-privado.json',{cache:'no-store'});
+        if(res.status===401){location.replace('/entrar');return;}
+        if(!res.ok)throw Error();
+        const plan=parseOpportunityPlan(await res.text());
+        if(!target.isConnected)return;
+        let previous={};try{previous=JSON.parse(localStorage.getItem(privateMarks)||'{}')??{};}catch{}
+        const marks=Object.fromEntries(plan.entries.filter(x=>x.status==='planned'&&['ordered','received'].includes(markFor(previous,x.id))).map(x=>[x.id,previous[x.id]]));
+        // A resposta privada não é guardada em texto no navegador.
+        data={plan,marks};usingProtected=true;
+        draw(host,data,'Plano carregado da sessão privada.');
+        host.querySelector('.op-import').hidden=true;
+        host.querySelector('.op-welcome details').hidden=true;
+      }catch{if(target.isConnected)host.querySelector('.op-message').textContent='Não foi possível carregar o plano privado.';}
+    }
+    void readProtectedPlan();
+  }
+
   const message=text=>{host.querySelector('.op-message').textContent=text;};
   host.addEventListener('change',async e=>{
     const el=e.target;
@@ -165,7 +190,9 @@ export function mountOpportunities(host){
       if(!['pending','ordered','received'].includes(action)||!data.plan?.entries.some(x=>x.id===id&&x.status==='planned'))return;
       const marks={...data.marks};
       if(action==='pending')delete marks[id];else marks[id]=action;
-      localStorage.setItem(key,JSON.stringify({plan:data.plan,marks}));data={...data,marks};
+      if(usingProtected)localStorage.setItem(privateMarks,JSON.stringify(marks));
+      else localStorage.setItem(key,JSON.stringify({plan:data.plan,marks}));
+      data={...data,marks};
       updateList(host,data);
       [...host.querySelectorAll('[data-op-id]')].find(x=>x.dataset.opId===id)?.querySelector('button')?.focus({preventScroll:true});
     }catch{message('Não foi possível alterar os dados neste navegador.');}
