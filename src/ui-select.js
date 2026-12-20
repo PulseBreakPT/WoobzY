@@ -1,3 +1,4 @@
+import {positionPopup, onViewportChange} from './ui.js';
 // Adaptação do padrão Select do shadcn/ui a HTML/JS: o <select> preserva a integração com FormData.
 const enhanced = new WeakMap();
 let current = null;
@@ -21,19 +22,7 @@ function accessibleLabel(select) {
   ).filter(Boolean).join(' ');
   return label || 'Selecionar opção';
 }
-function place(menu) {
-  const r=menu.trigger.getBoundingClientRect(), gap=6, inset=8;
-  const w=Math.min(r.width,innerWidth-2*inset);
-  const below=innerHeight-r.bottom-gap-inset, above=r.top-gap-inset;
-  const height=Math.min(320,Math.max(above,below));
-  const top=below>=Math.min(220,menu.popup.scrollHeight)||below>=above;
-  const available=Math.max(40,top?below:above);
-  const cap=Math.min(320,Math.max(40,height),available);
-  menu.popup.style.width=w+'px';
-  menu.popup.style.maxHeight=cap+'px';
-  menu.popup.style.left=Math.max(inset,Math.min(r.left,innerWidth-w-inset))+'px';
-  menu.popup.style.top=Math.max(inset,top?r.bottom+gap:r.top-gap-menu.popup.offsetHeight)+'px';
-}
+const place=menu=>positionPopup(menu.trigger,menu.popup,'list');
 function refresh(menu) {
   const {trigger,select,text}=menu;
   const label=select.selectedOptions[0]?.label || 'Selecionar…';
@@ -195,5 +184,5 @@ export function installSiteSelects() {
   document.addEventListener('reset',()=>queueMicrotask(()=>syncSiteSelects()),true);
   for(const name of ['pointerdown','focusin']) document.addEventListener(name,e=>{if(current&&!current.wrap.contains(e.target)) close();},true);
   document.addEventListener('scroll',e=>{if(current&&e.target!==current.popup&&!current.popup.contains(e.target)) place(current);},true);
-  window.addEventListener('resize',()=>{if(current) place(current);});
+  onViewportChange(()=>{if(current) place(current);});
 }

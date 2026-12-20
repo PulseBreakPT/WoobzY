@@ -1,3 +1,4 @@
+import {positionPopup, onViewportChange} from './ui.js';
 import {label, now, shift, shiftMonth, validDate} from './model.js';
 
 const selector='input[type="date"],input[type="time"]';
@@ -12,7 +13,7 @@ export function parseDateText(text) {
   const clean=String(text).trim();
   if(!clean)return '';
   let value=clean;
-  const local=/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(clean)||/^(\d{2})(\d{2})(\d{4})$/.exec(clean);
+  const local=/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(clean)||/^(\d{2})(\d{2})(\d{4})$/.exec(clean);
   if(local)value=local[3]+'-'+local[2].padStart(2,'0')+'-'+local[1].padStart(2,'0');
   return validDate(value)?value:null;
 }
@@ -46,17 +47,7 @@ function present(control) {
   if(value.textContent!==caption)value.textContent=caption;
   if(button.disabled!==(input.readOnly||input.matches(':disabled')))button.disabled=input.readOnly||input.matches(':disabled');
 }
-function place(menu){
-  const r=menu.button.getBoundingClientRect(), left=8, pad=8, gap=6;
-  const w=Math.min(340,innerWidth-left-pad);
-  menu.panel.style.width=w+'px';
-  menu.panel.style.left=Math.max(left,Math.min(r.left,innerWidth-w-pad))+'px';
-  menu.panel.style.maxHeight=Math.max(100,innerHeight-2*pad)+'px';
-  const need=menu.panel.offsetHeight;
-  const top=r.bottom+gap+need<innerHeight-pad?r.bottom+gap:
-    r.top-gap-need>pad?r.top-gap-need:Math.max(pad,(innerHeight-need)/2);
-  menu.panel.style.top=top+'px';
-}
+const place=menu=>positionPopup(menu.button,menu.panel,'picker');
 function close(menu=current,restore=false) {
   if(!menu)return;
   if(menu.topLayer&&menu.panel.matches(':popover-open'))menu.panel.hidePopover();
@@ -233,5 +224,5 @@ export function installSiteDateTime(){
     if(e.key==='Escape'&&current){e.preventDefault();e.stopImmediatePropagation();close(current,true);}
   },true);
   document.addEventListener('scroll',e=>{if(current&&!current.panel.contains(e.target))place(current);},true);
-  window.addEventListener('resize',()=>{if(current)place(current);});
+  onViewportChange(()=>{if(current)place(current);});
 }

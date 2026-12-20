@@ -10,11 +10,13 @@ O WoobzY é um painel pessoal para quem organiza o dia na loja de Faro. Mostra o
 
 Escolhe o teu nome em [Definições](https://pulsebreakpt.github.io/WoobzY/#definicoes) e revê as **14 verificações sugeridas**. Toca numa tarefa para alterar a hora, a zona, a prioridade ou a repetição. Estes horários são exemplos editáveis. Não representam procedimentos oficiais.
 
-No início, toca em **A seguir** para abrir a próxima tarefa com hora marcada. O visto amarelo conclui-a de imediato. Usa **Desfazer** se te enganares. Se já não houver tarefas com hora futura, **Por concluir** mostra o primeiro pendente. Os três contadores abrem a lista correspondente. O botão **Em atraso** mostra apenas as tarefas pendentes cujo prazo já passou, mantendo os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
+O início destaca primeiro as tarefas em atraso. Entre elas, mostra a de maior prioridade e, em caso de empate, a mais antiga. **A seguir** mantém visível o próximo compromisso. O visto amarelo conclui a tarefa em destaque. Usa **Desfazer** se te enganares. As ocorrências abertas têm um acesso direto aos alertas.
+
+Toca em **Em atraso**, **Prioritárias** ou **Concluídas** para abrir a lista respetiva. No computador, **Tarefas** dá acesso ao total. Na lista de tarefas, o botão de atraso mantém os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
 
 Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. Em **Ver zonas**, o esquema ilustrativo da loja indica quantas tarefas faltam por zona. Toca num marcador para abrir os pendentes ou, numa zona concluída, consultar todas as tarefas. Os gráficos continuam disponíveis para comparar o total de tarefas por zona.
 
-Em **Zonas da loja**, toca em **Explorar planta** ou abre a [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) no menu. Pesquisa por artigo, secção ou referência. Por exemplo, **silicone** mostra os lineares **PT 41**, **PT 42** e **PT 43**. Toca num resultado para centrar o marcador ou usa as setas para percorrer a secção. Podes arrastar o mapa, ampliá-lo até 600% e tocar em **Vista geral** para recomeçar.
+Toca em **Planta** no início, em **Explorar planta** na área de zonas ou abre a [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) no menu. Pesquisa por artigo, secção ou referência. Por exemplo, **silicone** mostra os lineares **PT 41**, **PT 42** e **PT 43**. Toca num resultado para centrar o marcador ou usa as setas para percorrer a secção. Podes arrastar o mapa, ampliá-lo até 600% e tocar em **Vista geral** para recomeçar.
 
 Toca no olho para mostrar ou ocultar os nomes e no ícone de expansão para ver a planta em ecrã inteiro. A miniatura volta a centrar a seleção. **Ver anterior** e **Ver atual** alternam os desenhos sem perder o artigo nem a ampliação.
 
@@ -43,11 +45,11 @@ O dia muda à meia-noite de Faro. O painel cria a rotina quando é aberto num no
 
 ## No telemóvel
 
-Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para procurar páginas e registos. A pesquisa geral não lê os dados do cofre.
+Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para procurar páginas, artigos, referências e registos. Usa as setas para escolher um resultado e Enter para o abrir. **Contactos** leva aos pedidos de cliente. A pesquisa geral não lê os dados do cofre.
 
 ## Dados pessoais
 
-O site e o código são públicos. A aplicação guarda os registos no `localStorage` do navegador. Não envia tarefas, notas ou ocorrências para o GitHub. Não há autenticação, encriptação dos registos nem sincronização entre dispositivos. Quem usar o mesmo perfil do navegador pode consultar os dados. Outros sites na mesma origem também podem aceder ao armazenamento local.
+A versão no GitHub Pages e o código são públicos. Para exigir PIN à entrada, usa o [alojamento privado](#alojamento-privado-opcional). A aplicação guarda os registos no `localStorage` do navegador. Não envia tarefas, notas ou ocorrências para o GitHub. No painel público, as tarefas, notas e ocorrências ficam sem autenticação, sem encriptação e sem sincronização entre dispositivos. Quem usar o mesmo perfil do navegador pode consultar os dados. Outros sites na mesma origem também podem aceder ao armazenamento local.
 
 Usa referências internas e evita informações pessoais de clientes ou dados confidenciais. Em **Definições**, exporta uma cópia JSON antes de mudares de dispositivo ou limpares o navegador. A importação valida a cópia e pede confirmação antes de substituir os registos. Guarda o ficheiro num local seguro.
 
@@ -61,7 +63,7 @@ HTML, CSS e JavaScript nativo. O site funciona diretamente a partir da raiz de `
 python3 -m http.server 8000
 ```
 
-Abre [localhost:8000](http://localhost:8000). Para executar os testes, usa Node.js 20 ou superior.
+Abre [localhost:8000](http://localhost:8000). Para executar a suite completa com o servidor privado e SQLite, usa Node.js 24 ou superior.
 
 ```sh
 npm test
@@ -69,13 +71,15 @@ npm test
 
 O módulo `src/model.js` contém as regras da rotina, estados, datas e validação. As vistas ficam em `src/views.js` e as interações em `src/app.js`. Ao alterar os ficheiros do site, atualiza a versão da cache e a lista de recursos em `sw.js`. Fecha os separadores antigos para ativar uma nova versão instalada.
 
-O desenho em `assets/faro-isometrica.svg` e as áreas de `src/faro-plan.js` usam a mesma projeção. O catálogo em `src/faro-data.js` inclui apenas códigos, famílias e posições no desenho. Para atualizar uma referência, altera o respetivo grupo no catálogo e verifica a pesquisa e o marcador. Mantém o ficheiro de origem e os espaços internos fora do repositório público.
+Os desenhos em `assets/faro-loja.svg` e `assets/faro-isometrica.svg` e as áreas de `src/faro-plan.js` usam a mesma projeção. O catálogo em `src/faro-data.js` inclui apenas códigos, famílias e posições no desenho. Para atualizar uma referência, altera o respetivo grupo no catálogo e verifica a pesquisa e o marcador. Mantém o ficheiro de origem e os espaços internos fora do repositório público.
 
 ## Identidade visual
 
-A paleta segue o [site português](https://www.bricomarche.pt/) e o [logótipo do Bricomarché](https://bricomarchecdnprd.azureedge.net/wp-content/themes/bricomarche/dist/images/bricomarche_2025.png). O vermelho `#E21F26`, o amarelo `#FBD801` e o carvão `#1B2226` vêm do logótipo. Os tons de apoio distinguem estados e zonas. A ilustração é uma interpretação artística inspirada em Faro.
+A paleta segue o [site português](https://www.bricomarche.pt/) e o [logótipo do Bricomarché](https://bricomarchecdnprd.azureedge.net/wp-content/themes/bricomarche/dist/images/bricomarche_2025.png). O vermelho `#E21F26`, o amarelo `#FBD801` e o carvão `#1B2226` vêm do logótipo. A interface usa o vermelho `#C7102E`, o amarelo `#FFDA08` e o antracite `#252122` sobre superfícies claras. Os títulos e indicadores usam Barlow Condensed. DM Sans e Manrope dão corpo aos textos, fichas e formulários. A ilustração é uma interpretação artística inspirada em Faro.
 
-Projeto pessoal independente, sem ligação aos sistemas internos da loja. As marcas pertencem aos respetivos titulares. [Licenças de DM Sans, Manrope e Lucide](assets/LICENCAS.txt).
+Os valores de cor, espaço, elevação, tipografia, foco e movimento partem de `styles.css`. O módulo `src/ui.js` reúne os botões, ícones, indicadores, estados vazios e posicionamento dos seletores. [Notas de desenho e validação](docs/interface.md).
+
+Projeto pessoal independente, sem ligação aos sistemas internos da loja. As marcas pertencem aos respetivos titulares. [Licenças de DM Sans, Manrope e Lucide](assets/LICENCAS.txt) · [Barlow Condensed, OFL 1.1](assets/Barlow-OFL.txt).
 
 ## Pedidos de cliente
 
@@ -91,7 +95,7 @@ A data e a hora também usam seletores do próprio site: calendário navegável,
 
 ### Oportunidades
 
-Em [Oportunidades](https://pulsebreakpt.github.io/WoobzY/#oportunidades), importa o plano JSON no próprio navegador. Pesquisa e filtra encomendas, entradas de stock e datas por confirmar. A informação importada e as marcações são locais; não são publicadas, sincronizadas nem incluídas na exportação geral. Guarda o ficheiro original para voltar a importar.
+Em [Oportunidades](https://pulsebreakpt.github.io/WoobzY/#oportunidades), importa o plano JSON no próprio navegador. Pesquisa e filtra encomendas, entradas de stock e datas por confirmar. Usa **Limpar filtros** para voltar ao plano inteiro e **Gerir dados locais** para o substituir ou remover. A informação importada e as marcações ficam neste navegador, fora da exportação geral. Guarda o ficheiro original para voltar a importar.
 
 ### Alojamento privado (opcional)
 

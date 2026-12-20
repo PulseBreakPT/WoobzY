@@ -1,3 +1,4 @@
+import {loginPage} from '../server/login-page.js';
 import {DurableObject} from 'cloudflare:workers';
 import {parseOpportunityPlan} from '../src/opportunities.js';
 
@@ -22,13 +23,6 @@ const json=value=>Response.json(value);
 function reply(status,body=null,headers={}){
   return new Response(body,{status,headers:{...sec,...headers}});
 }
-const loginPage=(message='')=>`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Entrar · WoobzY Faro</title><style>
-:root{color-scheme:light dark;font:16px system-ui;--paper:#fff;--ink:#17202a;--bg:#f4f6f8;--edge:#dadee5}
-@media(prefers-color-scheme:dark){:root{--paper:#19222e;--ink:#f7f8fb;--bg:#0e151f;--edge:#384654}}
-*{box-sizing:border-box}body{display:grid;margin:0;padding:24px;min-height:100dvh;place-items:center;background:var(--bg);color:var(--ink)}main{width:min(100%,390px);padding:26px;background:var(--paper);border:1px solid var(--edge);border-radius:18px}h1{margin:0 0 6px}label,input,button{display:block;width:100%}input,button{min-height:52px;font:inherit;border-radius:10px;padding:8px 12px}input{margin-top:5px;border:1px solid var(--edge)}button{margin-top:14px;border:0;background:#c01826;color:#fff;font-weight:700;cursor:pointer}small{display:block;margin-top:12px}input:focus-visible,button:focus-visible{outline:2px solid #3476cf;outline-offset:3px}
-</style></head><body><main><h1>WoobzY Faro</h1><p>Painel privado da loja.</p>
-<form action="/entrar" method="post"><label for="pin">PIN de 4 dígitos</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><button type="submit">Entrar</button></form>
-${message?'<p role="alert">'+message+'</p>':''}<small>O PIN é verificado no servidor. As tentativas são limitadas.</small></main></body></html>`;
 function loginResponse(status,message='',extra={},method='GET'){
   return reply(status,method==='HEAD'?null:loginPage(message),{'Content-Type':html,...extra});
 }
