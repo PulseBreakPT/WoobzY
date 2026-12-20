@@ -16,6 +16,10 @@ Toca em **Em atraso**, **Prioritárias** ou **Concluídas** para abrir a lista r
 
 No início, **Iniciar ronda** ou **Continuar ronda** abre diretamente a verificação em destaque. No modo guiado, **Mudar zona** mostra o progresso de cada área. **Nova ocorrência** abre a ficha com a zona da verificação já preenchida. Guardá-la mantém a verificação pendente.
 
+Em **Zonas**, toca no nome de uma área para consultar as tarefas ou em **Iniciar** para as percorrer. A opção **Planta** abre o mapa durante a ronda. **Retomar ronda** volta à última verificação se continuar pendente. Este atalho dura até mudares de dia, fechares ou recarregares a página. Os registos guardados não dependem do atalho.
+
+Em **Filtrar tarefas**, escolhe a zona, a prioridade e a ordem. O botão mostra quantas tarefas correspondem ao separador atual. **Limpar** repõe as opções do filtro. Fecha o painel sem aplicar para manter a seleção anterior.
+
 Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. Em **Ver zonas**, o esquema ilustrativo da loja indica quantas tarefas faltam por zona. Toca num marcador para abrir os pendentes ou, numa zona concluída, consultar todas as tarefas. Os gráficos continuam disponíveis para comparar o total de tarefas por zona.
 
 Toca em **Planta** no início, em **Explorar planta** na área de zonas ou abre a [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) no menu. Pesquisa por artigo, secção ou referência. Por exemplo, **silicone** mostra os lineares **PT 41**, **PT 42** e **PT 43**. Toca num resultado para centrar o marcador ou usa as setas para percorrer a secção. Podes arrastar o mapa, ampliá-lo até 600% e tocar em **Vista geral** para recomeçar.

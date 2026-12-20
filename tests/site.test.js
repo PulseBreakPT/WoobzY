@@ -83,7 +83,7 @@ test('A antiga página, atalhos e registos não surgem no painel nem na agenda',
     assert.doesNotMatch(screen,page==='oportunidades'?/Referência antiga|data-value="order"/i:/encomenda|Referência antiga|data-value="order"/i);
   }
   assert.doesNotMatch(results(data,'',clock),/Referência antiga/i);
-  assert.match(content(data,ui),/data-value="relatorios"[^>]*>.*Ver resumo/);
+  assert.match(content(data,ui),/data-value="relatorios" aria-label="Ver resumo"[^>]*>.*Resumo<\/button>/);
   assert.doesNotMatch(shell(data,ui,'',true),/encomenda/i);
   assert.ok(data.records.includes(old));
 });
