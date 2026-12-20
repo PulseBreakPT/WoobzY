@@ -9,8 +9,11 @@ import {
   STORE_KEY, ZONES, now, shift, shiftMonth, validDate, createState, startDay,
   tasksFor, totals, isDone, isActive, putRecord, setStatus, dayReport, parseBackup
 } from './model.js';
-import {button, icon, html} from './ui.js';
-import {shell, content, planDirectory, nav, view, types, dialog, detail, recordForm, results, filterForm, alertPanel} from './views.js';
+import {button, html} from './ui.js';
+import {
+  shell, mobile, content, planDirectory, nav, view, types, dialog, detail, recordForm,
+  searchPanel, results, filterForm, alertPanel, barKey, barOptions, zoneButtons
+} from './views.js';
 
 const $ = selector => document.querySelector(selector);
 const privateHost=Boolean($('meta[name=woobzy-private]'));
@@ -30,7 +33,14 @@ try {
   blocked = true;
   state = createState(profile);
 }
+// Preferência do dispositivo, independente dos registos e da cópia de segurança.
+const BAR_KEY='woobzy.faro.shortcut';
+function readShortcut() {
+  try {return barKey(localStorage.getItem(BAR_KEY));}
+  catch {return 'agenda';}
+}
 const ui = {
+  shortcut:readShortcut(),
   privateHost, page:'inicio', tab:'pending', zone:'', priority:'', sort:'priority', list:'open',
   calendar:matchMedia('(min-width:860px)').matches?'month':'week',
   plan:{zoom:0,section:'',code:'',query:'',previous:false,hideNames:false,expanded:false},
@@ -97,7 +107,13 @@ function render() {
   }
   const currentMap=$('.faro-scroll');
   if (currentMap) ui.faroPan=mapCenter(currentMap);
+  const folded=new Set([...app.querySelectorAll('.period:not([open])')].map(el=>el.dataset.group));
   app.innerHTML = shell(state,ui,content(state,ui));
+  if (folded.size) {
+    for (const group of app.querySelectorAll('.period')) {
+      if (folded.has(group.dataset.group)) group.open=false;
+    }
+  }
   const nextPlan=$('.plan-viewport');
   if (nextPlan) {
     fitMarker(nextPlan);
@@ -157,7 +173,8 @@ function close() {
 function update(message,edit,canUndo=false) {
   const origin=modal.open ? focusBefore : document.activeElement;
   const fromList=origin?.closest('.row');
-  const position=fromList ? [...app.querySelectorAll('.row')].indexOf(fromList) : -1;
+  const visibleRows=()=>[...app.querySelectorAll('.row')].filter(el=>!el.closest('details:not([open])'));
+  const position=fromList ? visibleRows().indexOf(fromList) : -1;
   const prior = canUndo ? structuredClone(state) : null;
   edit();
   persist();
@@ -165,7 +182,7 @@ function update(message,edit,canUndo=false) {
   render();
   // Ao concluir, a tarefa pode sair da lista ou passar para o fim da ronda.
   if (position>=0) {
-    const rows=app.querySelectorAll('.row');
+    const rows=visibleRows();
     const row=rows[Math.min(position,rows.length-1)];
     const target=row?.querySelector(origin.classList.contains('checkbox')?'.checkbox':'.row-label');
     (target||row?.querySelector('button')||$('#main')).focus({preventScroll:true});
@@ -239,13 +256,21 @@ function tick() {
   }
   if (!modal.open && !$('#edit[open]') && !$('[aria-expanded=true].ui-select-trigger') && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas','agenda','ronda','planta'].includes(ui.page))) {
     const focus = document.activeElement;
-    const wasMap=focus?.classList.contains('plan-viewport');
-    const idx = [...app.querySelectorAll('button,a')].indexOf(focus);
-    const openGroups=[...app.querySelectorAll('details')].map(el=>el.open);
+    const group=focus?.closest('.period')?.dataset.group;
+    const isHeading=focus?.matches('.period summary');
+    // O destaque ou a agenda podem ganhar botões a cada minuto. Usar a identidade
+    // da ação evita colocar o foco noutra tarefa quando a ordem muda.
+    const same=el=>el.tagName===focus.tagName && el.className===focus.className &&
+      ['act','id','value','code'].every(key=>el.dataset[key]===focus.dataset[key]);
+    const templates=$('.templates')?.open;
     render();
-    app.querySelectorAll('details').forEach((el,i)=>{el.open=Boolean(openGroups[i]);});
-    if (wasMap) $('.plan-viewport')?.focus({preventScroll:true});
-    else if (idx>=0) app.querySelectorAll('button,a')[idx]?.focus({preventScroll:true});
+    if (templates!==undefined && $('.templates')) $('.templates').open=templates;
+    let target;
+    if (isHeading) target=[...app.querySelectorAll('.period')].find(el=>el.dataset.group===group)?.querySelector('summary');
+    else if (focus?.matches('.plan-viewport,button,a,summary')) {
+      target=[...app.querySelectorAll('.plan-viewport,button,a,summary')].find(same);
+    }
+    target?.focus({preventScroll:true});
   }
 }
 setInterval(tick,15000);
@@ -274,12 +299,12 @@ function showRecord(item) {
   pop(types[item.kind][0],detail(item,clock));
 }
 function search() {
-  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar páginas, artigos e registos" placeholder="Artigo, referência, tarefa ou página" maxlength="160" enterkeyhint="search" aria-controls="results" autocomplete="off" autofocus></div>
-    <div class="search-status sr-only" role="status"></div><div id="results" class="results">${results(state,'',clock)}</div>`, 'search-dialog');
+  pop('Pesquisar',searchPanel(state,clock),'search-dialog');
 }
 function refreshSearch(term,limit) {
   const panel=$('#results');
-  panel.innerHTML=results(state,term,clock,null,limit);
+  const scope=modal.querySelector('[data-act="search-scope"][aria-pressed=true]').dataset.value;
+  panel.innerHTML=results(state,term,clock,null,limit,scope);
   if (!limit) panel.scrollTop=0;
   const count=panel.querySelectorAll('button:not([data-act="find-all"],[data-act="more-results"])').length;
   $('.search-status').textContent=count===1?'1 resultado visível':count+' resultados visíveis';
@@ -321,7 +346,7 @@ function handle(btn) {
       form.action='/sair';form.method='post';document.body.append(form);form.submit();
       return;
     }
-    case 'new': return form(value, null, ui.page==='ronda'?ui.roundZone:ui.zone);
+    case 'new': return form(value, null, record?.zone||(ui.page==='ronda'?ui.roundZone:ui.zone));
     case 'preset': return form(value,null,'',Number(id));
     case 'open': return showRecord(record);
     case 'edit': return form(record.kind,record);
@@ -355,11 +380,40 @@ function handle(btn) {
         if (act==='delete-all') state.routines=state.routines.filter(r=>r.id!==record.routine);
       },true);
     case 'menu': return pop('Menu',shell(state,ui,'',true),'drawer');
+    case 'bar-options': return pop('Atalho da barra',barOptions(ui));
+    case 'set-shortcut': {
+      ui.shortcut=barKey(value);
+      let message='Atalho atualizado.';
+      try {localStorage.setItem(BAR_KEY,ui.shortcut);}
+      catch {message='Atalho alterado apenas nesta janela.';}
+      dismiss();
+      $('.mobile').outerHTML=mobile(ui);
+      $('.mobile-link[data-value="'+ui.shortcut+'"]')?.focus({preventScroll:true});
+      toast(message);
+      return;
+    }
     case 'collapse': ui.collapsed=!ui.collapsed; break;
     case 'theme': return update(state.theme==='light'?'Modo escuro ativo.':'Modo claro ativo.',()=>{
       state.theme = state.theme==='light' ? 'dark' : 'light';
     });
     case 'search': return search();
+    case 'clear-query': {
+      const field=$('#query');
+      field.value='';
+      refreshSearch('');
+      field.focus();
+      return;
+    }
+    case 'search-scope': {
+      for (const option of modal.querySelectorAll('[data-act="search-scope"]')) {
+        option.classList.toggle('active',option===btn);
+        option.setAttribute('aria-pressed',String(option===btn));
+      }
+      const input=$('#query');
+      input.placeholder={all:'Artigo, código, tarefa ou página',map:'Artigo, secção ou código',records:'Título, zona ou texto do registo'}[value];
+      refreshSearch(input.value);
+      return;
+    }
     case 'more-results': {
       const shown=modal.querySelectorAll('.result-list .result').length;
       refreshSearch($('#query').value,Number(value));
@@ -495,6 +549,23 @@ function handle(btn) {
         .find(el=>el.dataset.value===value)?.focus({preventScroll:true});
       return;
     }
+    case 'start-round': {
+      // A tarefa destacada pode ter um prazo anterior à primeira da lista.
+      const pending=tasksFor(state,clock.date,{carry:true}).filter(r=>!isDone(r));
+      resetFilter();
+      ui.roundZone='';
+      ui.roundMode=pending.length?'focus':'list';
+      ui.roundIndex=Math.max(0,pending.findIndex(r=>r.id===id));
+      go('ronda',true);
+      focusStep();
+      return;
+    }
+    case 'choose-zone': {
+      const stats=totals(tasksFor(state,clock.date,{carry:true}));
+      pop('Escolher zona',zoneButtons(stats,ui.roundZone));
+      modal.querySelector('.round-filter.active')?.focus({preventScroll:true});
+      return;
+    }
     case 'round-mode':
       ui.roundMode=value;
       ui.roundIndex=0;
@@ -508,7 +579,16 @@ function handle(btn) {
       render();
       focusStep();
       return;
-    case 'round-zone': ui.roundZone=value; break;
+    case 'round-zone':
+      if (ui.roundZone!==value) ui.roundIndex=0;
+      ui.roundZone=value;
+      if (ui.roundMode==='focus') {
+        dismiss();
+        render();
+        focusStep();
+        return;
+      }
+      break;
     case 'next-zone': {
       ui.roundIndex=0;
       const groups=totals(tasksFor(state,clock.date,{carry:true})).zones;
@@ -520,7 +600,11 @@ function handle(btn) {
       else $('.round-filter.active')?.focus({preventScroll:true});
       return;
     }
-    case 'now': return scrollToPanel($('#now-line'));
+    case 'now': {
+      const current=$('#now-line');
+      if (current) current.closest('details').open=true;
+      return scrollToPanel(current);
+    }
     case 'calendar': ui.calendar=value; break;
     case 'day': ui.date=value; break;
     case 'shift-month':
@@ -541,7 +625,8 @@ function handle(btn) {
     case 'help': return pop('Como usar o painel',`<div class="help">
       <h3>Organiza o dia</h3><p>As 14 tarefas iniciais são sugestões. Toca numa tarefa e escolhe Editar para ajustar a zona, a hora ou a repetição. As horas seguem o fuso de Faro.</p>
       <h3>Localiza um artigo</h3><p>Abre a lupa e escreve uma família ou uma referência, por exemplo PT 41. Toca no resultado para abrir a planta nesse linear. A pesquisa geral não lê os contactos do cofre.</p>
-      <h3>Faz a ronda</h3><p>Marca as verificações por zona. As mesmas tarefas aparecem na visão geral. À meia-noite a rotina é renovada e os pendentes sem repetição continuam visíveis.</p>
+      <h3>Escolhe o teu atalho</h3><p>No telemóvel, abre Menu e toca em Alterar para escolher a ação à direita do botão +.</p>
+      <h3>Faz a ronda</h3><p>Começa na tarefa em destaque ou abre a lista em Ronda de loja. Podes mudar de zona e registar uma ocorrência no local. As mesmas tarefas aparecem na visão geral. À meia-noite a rotina é renovada e os pendentes sem repetição continuam visíveis.</p>
       <h3>Fecha o turno</h3><p>Em Relatórios, podes copiar o resumo para a equipa. Revê o texto antes de o enviares. Consulta os dias anteriores na Agenda.</p>
       <h3>Protege os registos</h3><p>Os dados ficam neste navegador. Usa referências internas em vez de dados de clientes e guarda cópias nas Definições.</p>
       </div>`);

@@ -8,11 +8,12 @@ A composição inspira-se no boletim da loja. Os títulos condensados distinguem
 
 | Área | Problema observado | Alteração |
 | --- | --- | --- |
-| Início | A próxima hora ocultava tarefas vencidas. | Destaque por prioridade e antiguidade, conclusão direta, próxima hora e ligação às ocorrências. |
-| Tarefas e ronda | O destaque podia repetir-se logo no início da lista. O resumo tinha uma superfície azul. | A lista inicial sem filtros omite a tarefa já destacada. A lista completa preserva todos os registos. Progresso em fundo claro, com modo guiado distinto. |
-| Agenda | O cabeçalho cortava o ano nos ecrãs estreitos. | Mês legível, seletor com espaço para o teclado, grelha semanal ou mensal. |
+| Início | O telemóvel escondia a percentagem e cortava o letreiro da fachada. | Vista panorâmica e botão de ronda à direita. Uma faixa reúne o progresso, os atrasos e as prioridades. |
+| Navegação | A planta e a pesquisa ficavam longe do polegar. | O quarto atalho pode abrir uma de oito opções, incluindo a planta, a pesquisa e os alertas. A agenda é a opção inicial. |
+| Tarefas e ronda | A primeira tarefa da lista podia ser diferente do destaque. Mudar de zona interrompia a ronda. | O identificador do destaque determina o primeiro passo. O seletor de zonas partilha os valores da lista. A ficha de ocorrência parte da zona da tarefa visível. |
+| Agenda | As listas longas dificultavam saltar para o período seguinte. | Os cabeçalhos por período e zona permitem recolher grupos. A ação Agora abre o período atual. |
 | Notas e ocorrências | Modelos e ações competiam visualmente com o conteúdo. | Modelos expansíveis, ações consistentes e estados vazios com instruções. |
-| Planta | A pesquisa de artigos exigia abrir primeiro a planta. | A lupa encontra referências e abre o marcador. O diretório mantém a pesquisa e a ficha dá a posição na secção. |
+| Planta | Os artigos apareciam misturados com tarefas e notas. | A pesquisa distingue locais e registos. Uma referência única mostra a posição aproximada antes de abrir o mapa. A pré-visualização e o mapa usam a mesma projeção. |
 | Pedidos e contactos | Os indicadores repetiam componentes e os avisos do cofre dominavam o ecrã. | Filtros com estado visível, destaque para a próxima ação, telefone e email no cofre, ações da ficha sempre acessíveis. |
 | Oportunidades | A gestão do ficheiro ocupava espaço de consulta. Faltava confirmação ao remover. | Gestão recolhida após a importação, filtros reversíveis e confirmação. Na sessão privada, o carregamento pode ser repetido após uma falha. |
 | Relatórios | Resumo e linhas tinham pouco contraste hierárquico. | Indicadores acionáveis, separadores de grupo com contagem e linhas alternadas. A saída de impressão continua separada. |
@@ -26,14 +27,18 @@ O código mantém HTML, módulos ES e os controlos de formulário originais. A a
 
 O modo privado mantém o PIN no servidor. A pesquisa geral sugere o acesso aos pedidos, mas não abre o cofre nem indexa nomes, telefones ou emails. O PR não altera o esquema de dados ou os ficheiros das ilustrações.
 
-## Validação local
+A barra inferior guarda apenas uma opção de uma lista fechada em `woobzy.faro.shortcut`. Uma preferência ausente ou inválida repõe Agenda. Os grupos de hora e de zona usam `details` e recuperam o estado por data e grupo durante a atualização da lista. A ronda e a passagem de turno partilham a representação do progresso, calculado a partir das tarefas existentes.
 
-Em Chromium, a revisão cobriu as 11 rotas nos temas claro e escuro, a 360 × 800, 390 × 844, 412 × 915, 768 × 1024 e 1440 × 900. Foram verificadas a rota ativa, a largura do documento e regras automatizáveis do axe-core 4.11.1 para WCAG A e AA até 2.2. As capturas revelaram cortes no ano da agenda, no indicador anual e nos campos de seleção. Foram corrigidos e os ecrãs voltaram a ser verificados.
+## Validação local da versão 1.9
 
-Foram usados dados fictícios em sessões isoladas. A revisão incluiu concluir e desfazer, mudar de zona, navegar na ronda, abrir alertas e a planta, escolher datas e horas, guardar um pedido, bloquear e reabrir o cofre, importar e remover um plano e consultar um histórico paginado. A versão pública voltou a abrir sem rede. Node e Worker foram testados localmente com o PIN de teste, incluindo o bloqueio de tentativas.
+Os ensaios em Chromium cobriram 11 rotas em tema claro e escuro, a 360 × 800, 390 × 844, 412 × 915, 768 × 1024 e 1440 × 900. Foram verificados o destino de navegação, o título, a largura do documento e regras automatizáveis do axe-core 4.11.1 para WCAG A e AA até 2.2. Nenhuma das 110 combinações apresentou largura excessiva ou violações detetadas. Também se verificaram 104 estados de interação com o axe, em três larguras.
+
+Com registos fictícios, os percursos incluíram iniciar, saltar e concluir verificações, desfazer, mudar de zona, guardar uma ocorrência, trocar o atalho e recarregar a página. Incluíram ainda os filtros, a agenda, pesquisa por referência, planta ampliada, notas, relatório, bloqueio e reabertura do cofre e importação de um plano de teste. A versão pública voltou a abrir sem rede com a cache 1.9.0. O foco do teclado foi testado na passagem do minuto, ao recolher grupos e ao fechar alertas.
+
+As inspeções adicionais incluíram nomes longos, um ecrã de 320 px, orientação horizontal, texto ampliado até 200% e uma janela de 360 × 420 para simular a redução de altura ao escrever.
 
 Para repetir as verificações do repositório, executar `npm test` e `npm run build:worker`. Os testes no navegador e o ESLint foram executados com ferramentas temporárias externas ao projeto. A simulação não substitui uma revisão com TalkBack no equipamento físico nem certifica conformidade integral com WCAG. Não foi feito um ensaio em produção.
 
 ## Referências de desenho
 
-A revisão considerou os [atalhos do Shopify POS](https://help.shopify.com/en/manual/sell-in-person/getting-started/smart-grid), a [triagem no Linear](https://linear.app/docs/triage), a [organização de tabelas do Carbon](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines), o [Drawer do shadcn/ui](https://ui.shadcn.com/docs/components/base/drawer) e o critério [Focus Not Obscured da W3C](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum).
+A revisão considerou os [atalhos do Shopify POS](https://help.shopify.com/en/manual/sell-in-person/getting-started/smart-grid), a [triagem no Linear](https://linear.app/docs/triage), a [organização de tabelas do Carbon](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines), o [Drawer do shadcn/ui](https://ui.shadcn.com/docs/components/base/drawer) e os critérios [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) e [Focus Not Obscured da W3C](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum).
