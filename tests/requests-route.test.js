@@ -20,8 +20,8 @@ test('O endereço anterior leva à mesma rota e mantém a mesma chave do cofre',
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  assert.match(read('pedidos/index.html'),/\.\.\/#pedidos/);
  assert.match(read('pedidos/painel.js'),/woobzy-faro\.pedidos\.cofre\.v1/);
- assert.match(read('index.html'),/id="ped-query"/);
- assert.doesNotMatch(read('index.html'),/id="query"/);
+ assert.match(read('faro.html'),/id="ped-query"/);
+ assert.doesNotMatch(read('faro.html'),/id="query"/);
 });
 
 const sample={
@@ -44,7 +44,7 @@ test('Os contactos têm nomes acessíveis e a ficha apresenta o texto como foi e
   assert.match(output,/href="mailto:teste%40example.com"/);
   assert.doesNotMatch(output,/<local>/);
   assert.doesNotMatch(requestEntry({...sample,phone:'',email:''},'2026-12-19'),/<a href=/);
-  const template=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const template=readFileSync(new URL('../faro.html',import.meta.url),'utf8');
   for(const [,name] of (output+template).matchAll(/href="#i-(\w+)"/g)) {
     assert.ok(sprite.includes('id="i-'+name+'"'),name);
   }

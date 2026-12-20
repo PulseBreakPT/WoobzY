@@ -1,167 +1,51 @@
 <!doctype html>
 <html lang="pt-PT">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="profile" content="">
-  <meta name="description" content="O meu dia no Bricomarché de Faro. Agenda, tarefas, rondas de loja e notas pessoais.">
-  <title>Visão geral · WoobzY Faro</title>
-  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="manifest" href="app.webmanifest">
-  <link rel="preload" href="assets/BarlowCondensed_700.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="assets/DMSans_400Regular.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="pedidos/painel.css">
-  <link rel="stylesheet" href="ui.css">
-  <script type="module" src="src/app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="WoobzY Gestão: acompanhe encomendas, receções parciais, entregas e prazos. Experimente com dados fictícios.">
+<meta name="theme-color" content="#f6f5f2">
+<title>WoobzY Gestão · Encomendas</title>
+<link rel="icon" href="gestao/marca.svg" type="image/svg+xml">
+<link rel="stylesheet" href="gestao/ui.css">
+<script type="module" src="gestao/app.mjs"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Saltar para o conteúdo</a>
-  <div id="icons" hidden></div>
-  <div id="app"><div class="boot" role="status"><img src="assets/marca.webp" width="160" height="56" alt="Bricomarché"><span>A abrir o painel de Faro…</span></div></div>
-  <template id="requests-template">
-    <div class="ped-actions" id="actions" hidden>
-      <button type="button" class="btn secondary" id="lock"><svg class="icon" aria-hidden="true" width="18" height="18"><use href="#i-Lock"/></svg>Bloquear</button>
-      <button type="button" class="btn primary" id="new"><svg class="icon" aria-hidden="true" width="20" height="20"><use href="#i-Plus"/></svg>Novo pedido</button>
-    </div>
-    <p id="message" role="status" aria-live="polite"></p>
-    <section class="card" id="gate" aria-labelledby="gate-title">
-      <div class="gate-form">
-        <span class="tile red"><svg class="icon" aria-hidden="true" width="24" height="24"><use href="#i-Lock"/></svg></span>
-        <h2 id="gate-title">Abrir cofre local</h2>
-        <p>Os pedidos ficam cifrados neste navegador. Não são enviados ao GitHub nem sincronizados com outros dispositivos.</p>
-        <form id="unlock">
-          <label for="pass">Frase-passe</label>
-          <div class="pass-field">
-            <input type="password" id="pass" required minlength="12" maxlength="256" aria-describedby="pass-hint">
-            <button type="button" id="reveal" class="icon-btn" aria-pressed="false" aria-label="Mostrar frase-passe"><svg class="icon" aria-hidden="true" width="20" height="20"><use href="#i-Eye"/></svg></button>
-          </div>
-          <p id="pass-hint" class="hint">Usa uma frase-passe única com pelo menos 12 caracteres.</p>
-          <button class="btn primary" type="submit" id="enter">Abrir cofre</button>
-          <div class="actions">
-            <button type="button" class="btn secondary" id="device-open" hidden>Abrir com o dispositivo</button>
-            <button type="submit" class="btn secondary" id="device-enable" hidden>Ativar desbloqueio do dispositivo</button>
-            <button type="submit" class="btn secondary" id="device-disable" hidden>Desativar desbloqueio do dispositivo</button>
-          </div>
-          <p id="device-hint" class="hint" hidden>Para ativar ou desativar, introduz a frase-passe. O navegador pode pedir a impressão digital ou o código do ecrã.</p>
-        </form>
-      </div>
-      <aside class="gate-info" aria-label="Cuidados com os dados">
-        <div>
-          <svg class="icon" aria-hidden="true" width="22" height="22"><use href="#i-Clock3"/></svg>
-          <h3>Bloqueio automático</h3>
-          <p>O cofre bloqueia ao saíres desta página ou após 5 minutos sem atividade.</p>
-        </div>
-        <div>
-          <svg class="icon" aria-hidden="true" width="22" height="22"><use href="#i-Database"/></svg>
-          <h3>Sem recuperação</h3>
-          <p>Guarda a frase-passe para voltares a abrir o cofre se o desbloqueio do dispositivo deixar de funcionar. Limpar os dados do navegador apaga os pedidos. A cópia do painel não os inclui.</p>
-        </div>
-        <div>
-          <svg class="icon" aria-hidden="true" width="22" height="22"><use href="#i-Shield"/></svg>
-          <h3>Privacidade dos clientes</h3>
-          <p>Usa apenas dados fictícios ou autorizados pela loja.</p>
-        </div>
-      </aside>
-    </section>
-    <section id="board" hidden aria-label="Gestão de pedidos">
-      <div id="metrics" class="ped-metrics" role="group" aria-label="Filtrar por situação"></div>
-      <div class="card ped-panel">
-        <div class="ped-filters">
-          <label><span class="ped-query-label">Pesquisar</span>
-            <span class="search-field">
-              <svg class="icon" width="19" height="19" aria-hidden="true"><use href="#i-Search"/></svg>
-              <input type="search" id="ped-query" placeholder="Nome, telefone ou ref." autocomplete="off">
-            </span>
-          </label>
-          <button type="button" class="btn filter-btn" id="toggle-ped" aria-label="Filtrar pedidos" aria-controls="ped-options" aria-expanded="false">
-            <svg class="icon" width="19" height="19" aria-hidden="true"><use href="#i-SlidersHorizontal"/></svg>
-          </button>
-          <div id="ped-options">
-            <label>Estado <select id="status-filter"><option value="">Todos os estados</option></select></label>
-            <label>Prioridade <select id="priority-filter"><option value="">Todas</option></select></label>
-          </div>
-        </div>
-        <div class="spread ped-count">
-          <p id="count" aria-live="polite"></p>
-          <button type="button" id="reset-ped" class="btn text-btn" hidden>Limpar filtros</button>
-        </div>
-        <div id="list"></div>
-      </div>
-    </section>
-    <dialog class="ped-edit" id="edit" aria-labelledby="edit-title">
-      <form id="request" autocomplete="off">
-        <header class="modal-head">
-          <h2 id="edit-title">Novo pedido</h2>
-          <button class="btn icon-btn" type="button" id="close" aria-label="Fechar ficha"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-X"/></svg></button>
-        </header>
-        <div class="discard" id="ped-discard" hidden>
-          Sair sem guardar as alterações?
-          <div class="actions">
-            <button type="button" class="btn secondary" id="ped-stay">Continuar a editar</button>
-            <button type="button" class="btn primary" id="ped-exit">Sair</button>
-          </div>
-        </div>
-        <div class="modal-body">
-          <p class="hint">Os campos com * são obrigatórios.</p>
-          <fieldset>
-            <legend><svg class="icon" width="19" height="19" aria-hidden="true"><use href="#i-Contact"/></svg>Cliente</legend>
-            <div class="ped-fields">
-              <label class="wide">Nome do cliente * <input name="name" required maxlength="100"></label>
-              <label>Telefone <input name="phone" type="tel" maxlength="32"></label>
-              <label>Email <input name="email" type="email" maxlength="120"></label>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend><svg class="icon" width="19" height="19" aria-hidden="true"><use href="#i-FileText"/></svg>Pedido</legend>
-            <div class="ped-fields">
-              <label class="wide">Assunto * <input name="subject" required maxlength="130"></label>
-              <label>Tipo <select name="category"></select></label>
-              <label>Referência / EAN <input name="reference" maxlength="64"></label>
-              <label>Responsável * <input name="owner" required maxlength="90"></label>
-              <label>Secção <input name="zone" maxlength="60"></label>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend><svg class="icon" width="19" height="19" aria-hidden="true"><use href="#i-CalendarDays"/></svg>Seguimento</legend>
-            <div class="ped-fields">
-              <label>Estado <select name="status"></select></label>
-              <label>Prioridade <select name="priority"></select></label>
-              <div class="wide due-tools">
-                <label><span>Próximo prazo</span><input name="due" type="date"></label>
-                <div role="group" aria-label="Definir prazo">
-                  <button type="button" data-due="0" class="btn secondary">Hoje</button>
-                  <button type="button" data-due="1" class="btn secondary">Amanhã</button>
-                </div>
-              </div>
-              <label class="wide"><span>Próxima ação</span><input name="next" maxlength="180"></label>
-              <label class="wide">Observações <textarea name="notes" rows="3" maxlength="2000"></textarea></label>
-              <label class="wide">Nota de seguimento <input name="followup" maxlength="350" placeholder="Ex. Cliente avisado. Voltar a ligar na segunda."></label>
-            </div>
-          </fieldset>
-          <div class="ped-history" id="history"></div>
-        </div>
-        <section class="discard" id="ped-delete-panel" aria-label="Confirmar eliminação" hidden>
-          <strong>Eliminar pedido e histórico?</strong>
-          <p>Esta ação é permanente neste dispositivo.</p>
-          <div class="actions">
-            <button type="button" class="btn secondary" id="ped-delete-cancel">Cancelar</button>
-            <button type="button" class="btn primary" id="ped-delete-confirm">Eliminar definitivamente</button>
-          </div>
-        </section>
-        <footer>
-          <p id="edit-error" role="alert"></p>
-          <button type="button" class="btn danger-link" id="delete" hidden>Eliminar pedido</button>
-          <button class="btn primary" type="submit" id="save"><svg class="icon" width="19" height="19" aria-hidden="true"><use href="#i-Check"/></svg>Guardar pedido</button>
-        </footer>
-      </form>
-    </dialog>
-  </template>
-  <dialog id="modal" aria-labelledby="modal-heading"></dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
-  <input id="import" type="file" accept=".json,application/json" hidden>
-  <noscript>Ativa o JavaScript para usar este painel.</noscript>
+<a class="skip" href="#main">Saltar para as encomendas</a>
+<header class="top">
+  <a class="brand" href="./" aria-label="WoobzY Gestão, página inicial"><img src="gestao/marca.svg" width="36" height="36" alt=""><span>WoobzY<b>Gestão</b></span></a>
+  <div class="top-controls"><span class="demo"><i></i> Modo demonstração</span><button type="button" class="quiet" id="guide">Como funciona <span aria-hidden="true">↗</span></button></div>
+</header>
+<div class="layout">
+<aside class="rail" aria-label="Contexto e navegação">
+  <div class="workspace"><p class="eyebrow">EMPRESA DE EXEMPLO</p><p id="company-name"></p>
+    <div class="switch" id="workspace-switch" aria-label="Exemplo de empresa"></div>
+  </div>
+  <nav class="sections" aria-label="Vistas de encomendas">
+    <button type="button" data-view="all" aria-pressed="true"><span aria-hidden="true">▤</span>Todas as encomendas</button>
+    <button type="button" data-view="late" aria-pressed="false"><span aria-hidden="true">!</span>Prazos vencidos</button>
+    <button type="button" data-view="ready" aria-pressed="false"><span aria-hidden="true">↗</span>Prontas para entrega</button>
+    <button type="button" data-view="done" aria-pressed="false"><span aria-hidden="true">✓</span>Concluídas</button>
+  </nav>
+  <div class="rail-note"><b>Explora sem risco.</b><p>Usa apenas dados fictícios. Alterações guardadas só neste navegador.</p></div>
+</aside>
+<main id="main">
+  <section class="intro">
+    <div><p class="eyebrow"><span class="inline-mark"></span> OPERAÇÃO CENTRAL</p><h1>Encomendas</h1><p>Da receção à entrega. Cada pedido com responsável, prazo e próxima ação.</p></div>
+    <button type="button" class="primary" id="create"><span aria-hidden="true">＋</span> Nova encomenda</button>
+  </section>
+  <section id="metrics" class="metrics" aria-label="Indicadores das encomendas"></section>
+  <section class="board" aria-labelledby="queue-title">
+    <div class="board-head"><div><p class="eyebrow">ACOMPANHAMENTO</p><h2 id="queue-title">Fila de encomendas</h2></div><label class="find"><span aria-hidden="true">⌕</span><span class="sr">Pesquisar encomendas</span><input id="query" type="search" placeholder="Pesquisar nº, cliente ou artigo" maxlength="120"></label></div>
+    <div id="filters" class="filters" aria-label="Estado do pedido"></div>
+    <p id="count" class="quiet-count" role="status"></p>
+    <div id="results"></div>
+  </section>
+  <footer><span>WoobzY Gestão · Ambiente de demonstração</span><button type="button" class="quiet" id="reset">Repor exemplos</button></footer>
+</main>
+</div>
+<dialog id="modal" aria-labelledby="modal-heading"><div id="modal-content"></div></dialog>
+<p id="feedback" class="sr" role="status"></p>
+<noscript><p>Ativa o JavaScript para experimentar a gestão de encomendas.</p></noscript>
 </body>
 </html>
