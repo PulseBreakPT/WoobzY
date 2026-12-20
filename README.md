@@ -1,3 +1,15 @@
+# WoobzY Gestão
+     
+[Gestão de encomendas · demonstração](https://pulsebreakpt.github.io/WoobzY/)
+
+A página inicial pública é uma demonstração de gestão de encomendas em português. Permite criar encomendas com artigos e prazos, registar receções e entregas parciais, acompanhar pagamentos e consultar o histórico. Usa dois espaços de dados sintéticos independentes neste navegador. Não cria contas, envia mensagens, sincroniza dispositivos nem aceita pagamentos reais.
+
+**Não introduzir dados reais.** As duas empresas de exemplo não representam autenticação nem isolamento de produção. Para um piloto real: autenticação individual, permissões por empresa e função, isolamento no servidor, base de dados privada, cópias de segurança e registo de auditoria.
+
+O painel anterior continua em [Faro · versão anterior](https://pulsebreakpt.github.io/WoobzY/faro.html). As ligações antigas com rotas `#agenda`, `#ronda` ou `#pedidos` redirecionam para o painel anterior. A demonstração não lê nem migra os registos desse painel.
+
+## Painel de Faro · documentação anterior
+
 # WoobzY · Bricomarché Faro
 
 **[Abrir o site no GitHub Pages](https://pulsebreakpt.github.io/WoobzY/)** · [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) · [Ronda de loja](https://pulsebreakpt.github.io/WoobzY/#ronda) · [Agenda](https://pulsebreakpt.github.io/WoobzY/#agenda) · [Relatórios](https://pulsebreakpt.github.io/WoobzY/#relatorios)
