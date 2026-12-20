@@ -1,0 +1,112 @@
+// Estrutura comum: menu lateral, barra superior, barra móvel e diálogos de conta.
+import {button, glyph, html, icon, tid} from './ui.js';
+import {initials, ROLE_LABELS} from './model.js';
+
+export const nav = {
+  inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], clientes:['Clientes','Contact'],
+  fornecedores:['Fornecedores','Truck'], produtos:['Produtos','Tag'], equipa:['Equipa','Users'],
+  definicoes:['Definições','Settings']
+};
+const active = on => on ? ' active' : '';
+
+function sideMenu(app) {
+  const {page, theme} = app.ui;
+  const link = key => {
+    const [title,ic] = nav[key];
+    const count = key==='encomendas' && app.openCount ? `<b>${app.openCount>99?'99+':app.openCount}</b>` : '';
+    return `<a class="nav-link${active(page===key)}" href="#${key}" data-act="go" data-value="${key}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${key===page?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${count}</a>`;
+  };
+  const dark = theme==='dark';
+  return `<nav class="links" aria-label="Navegação principal">
+      <div class="group"><div class="section-label">Operação</div>${['inicio','encomendas'].map(link).join('')}</div>
+      <div class="group"><div class="section-label">Registos</div>${['clientes','fornecedores','produtos'].map(link).join('')}</div>
+      <div class="group"><div class="section-label">Empresa</div>${link('equipa')}</div>
+      <div class="group utility">
+        ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
+        ${button('theme',dark?'Modo claro':'Modo escuro',dark?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" aria-pressed="${dark}"`)}
+        ${link('definicoes')}
+        ${button('sign-out','Terminar sessão','LogOut','nav-link','','','aria-label="Terminar sessão" title="Terminar sessão"')}
+      </div>
+    </nav>`;
+}
+function brand(app) {
+  const name = app.session.tenant.name;
+  return app.logo ? `<img class="brand-logo" src="${app.logo}" alt="${html(name)}">` :
+    `<span class="brand-mark" aria-hidden="true">${html(initials(name))}</span><span class="brand-name">${html(name)}</span>`;
+}
+export function mobileBar(app) {
+  const items = [['inicio','Início','LayoutGrid'],['encomendas','Encomendas','Package'],['add'],['clientes','Clientes','Contact'],['menu','Menu','Menu']];
+  const listed = items.map(item=>item[0]);
+  return `<nav class="mobile" aria-label="Acessos principais">${items.map(([key,name,ic])=>{
+    if (key==='add') return glyph('quick','Criar registo','Plus','fab');
+    const current = app.ui.page===key;
+    const selected = current || (key==='menu' && !listed.includes(app.ui.page));
+    return `<button class="mobile-link${active(selected)}" data-act="${key==='menu'?'menu':'go'}" data-value="${key}" data-testid="mobile-${key}" ${current?'aria-current="page"':''}>${icon(ic,22)}${name}</button>`;
+  }).join('')}</nav>`;
+}
+export const bell = count =>
+  `<button class="icon-btn bell" data-act="notifications" data-testid="notifications-button" aria-label="Notificações (${count} por ler)">${icon('Bell',22)}${count?`<i data-testid="notifications-count">${count>99?'99+':count}</i>`:''}</button>`;
+
+export function menuBody(app) {
+  return `<button class="menu-search" data-act="search" data-testid="menu-search">${icon('Search')}Pesquisar encomendas, clientes…</button>${sideMenu(app)}`;
+}
+export function shell(app, body) {
+  const {user, tenant, role} = app.session;
+  const title = nav[app.ui.page][0];
+  return `<div class="workspace${app.ui.collapsed?' collapsed':''}">
+    <aside class="sidebar">
+      <a class="brand" href="#inicio" data-act="go" data-value="inicio" data-testid="brand-link" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
+      ${sideMenu(app)}
+      <p class="powered">${icon('Package',14)}<span>Cais · Gestão de encomendas</span></p>
+    </aside>
+    <div class="workspace-main">
+      <header class="topbar">
+        <div class="top-left">
+          ${glyph('collapse',app.ui.collapsed?'Expandir menu':'Recolher menu','PanelLeft','collapse')}
+          <span class="divider"></span>
+          <div class="location"><a href="#inicio" data-act="go" data-value="inicio" data-testid="breadcrumb-home">${icon('Building2',19)}${html(tenant.name)}</a>${icon('ChevronRight',15)}<strong>${title}</strong></div>
+          <a class="mobile-home" href="#inicio" data-act="go" data-value="inicio" data-testid="mobile-home" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
+        </div>
+        <div class="tools">
+          <button class="search" data-act="search" data-testid="search-button" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar encomendas, clientes…</span><kbd>Ctrl K</kbd></button>
+          ${bell(app.unread)}
+          <span class="divider"></span>
+          <button class="profile" title="A minha conta" data-act="account" data-testid="account-button" aria-label="A minha conta">
+            <span class="avatar">${html(initials(user.name))}</span><span class="identity"><strong>${html(user.name)}</strong><small>${ROLE_LABELS[role]}</small></span>${icon('ChevronDown',16)}
+          </button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">${body}</main>
+    </div>${mobileBar(app)}</div>`;
+}
+export function dialogFrame(title, body) {
+  return `<div class="modal-head"><h2 id="modal-heading" data-testid="modal-title">${html(title)}</h2>${glyph('close','Fechar','X')}</div>
+    <div class="discard" hidden>Sair sem guardar as alterações?<div class="actions">${button('stay','Continuar a editar','','secondary')+button('discard','Sair','','primary')}</div></div>
+    <div class="modal-body">${body}</div>`;
+}
+export function accountBody(app) {
+  const {user, tenant, role} = app.session;
+  return `<div class="account-card"><span class="avatar">${html(initials(user.name))}</span>
+      <div><strong data-testid="account-name">${html(user.name)}</strong><small data-testid="account-email">${html(user.email)}</small>
+      <small>${ROLE_LABELS[role]} · ${html(tenant.name)}</small></div></div>
+    <div class="quick menu-quick">
+      ${button('go','Preferências e notificações','Settings','quick-btn neutral','definicoes/conta')}
+      ${button('manage-account','Email, palavra-passe e segurança','Shield','quick-btn neutral')}
+      ${button('sign-out','Terminar sessão','LogOut','quick-btn red')}
+    </div>`;
+}
+export function quickBody(app) {
+  const items = [button('order-new','Nova encomenda','Package','quick-btn red')];
+  if (app.can('customer:create')) items.push(button('catalog-new','Novo cliente','Contact','quick-btn neutral','clientes'));
+  if (app.can('catalog:write')) items.push(button('catalog-new','Novo fornecedor','Truck','quick-btn neutral','fornecedores'),
+    button('catalog-new','Novo produto','Tag','quick-btn amber','produtos'));
+  return `<div class="quick menu-quick">${items.join('')}</div>`;
+}
+export const helpBody = `<div class="help">
+  <h3>Acompanhe as encomendas</h3><p>Em Encomendas, use os indicadores no topo para ver o que está em aberto, o que termina hoje e o que está em atraso. Abra uma ficha para alterar o estado, juntar documentos e deixar notas.</p>
+  <h3>Encontre qualquer registo</h3><p>A pesquisa (Ctrl K ou ⌘ K) procura encomendas, clientes, fornecedores e produtos pelo nome, número, referência ou contacto.</p>
+  <h3>Organize a equipa</h3><p>O administrador convida pessoas por email e define a função de cada uma. Os gestores atribuem encomendas e gerem os registos. Os colaboradores trabalham nas encomendas a que têm acesso.</p>
+  <h3>Adapte à sua empresa</h3><p>Em Definições, o administrador altera o nome, o logótipo, as cores, os estados, as prioridades e os campos das encomendas.</p>
+  <h3>Leve os dados consigo</h3><p>Gestores e administradores podem exportar encomendas, clientes, fornecedores e produtos em CSV, pronto para abrir numa folha de cálculo.</p>
+</div>`;
+export {tid};

@@ -1,0 +1,417 @@
+"""Encomendas: lista com filtros, ficha, histórico, notas e documentos."""
+
+from typing import Any, Optional
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field
+from pymongo import ReturnDocument
+from starlette.concurrency import run_in_threadpool
+
+from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_members
+from core import NO_DUE, db, day, fold, new_id, now_iso, text_query, valid_date
+from storage import APP_NAME, MIME_TYPES, extension, get_object, put_object, storage_error
+
+router = APIRouter(prefix="/api")
+MAX_DOCUMENT = 15 * 1024 * 1024
+SORTS = {
+    "due": [("is_closed", 1), ("due_sort", 1), ("priority_rank", -1), ("updated_at", -1)],
+    "priority": [("is_closed", 1), ("priority_rank", -1), ("due_sort", 1)],
+    "updated": [("updated_at", -1)],
+    "created": [("created_at", -1)],
+    "number": [("seq", -1)],
+}
+
+
+class ItemIn(BaseModel):
+    product_id: Optional[str] = Field(None, max_length=64)
+    name: str = Field(min_length=1, max_length=160)
+    qty: float = Field(gt=0, le=1_000_000)
+    unit_price: float = Field(0, ge=0, le=1_000_000_000)
+
+
+class OrderIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    customer_id: Optional[str] = Field(None, max_length=64)
+    supplier_id: Optional[str] = Field(None, max_length=64)
+    reference: str = Field("", max_length=80)
+    items: list[ItemIn] = Field(default_factory=list, max_length=100)
+    total: Optional[float] = Field(None, ge=0, le=10_000_000_000)
+    status_id: str
+    priority_id: str
+    assignee_id: Optional[str] = Field(None, max_length=64)
+    due_date: Optional[str] = None
+    notes: str = Field("", max_length=4000)
+    custom: dict[str, Any] = Field(default_factory=dict)
+    followup: str = Field("", max_length=600)
+
+
+class StatusChange(BaseModel):
+    status_id: str
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=1, max_length=600)
+
+
+DOCUMENT_FIELDS = ("id", "order_id", "filename", "content_type", "size", "uploaded_by_name", "created_at")
+
+
+def _document_view(record: dict) -> dict:
+    return {k: record.get(k) for k in DOCUMENT_FIELDS}
+
+
+def _by_id(items: list, item_id: str):
+    return next((i for i in items if i["id"] == item_id), None)
+
+
+async def _names(p: Principal, collection: str, ids) -> dict:
+    ids = [i for i in set(ids) if i]
+    if not ids:
+        return {}
+    rows = await p.repo(collection).find({"id": {"$in": ids}}, projection={"id": 1, "name": 1})
+    return {r["id"]: r["name"] for r in rows}
+
+
+async def decorate(p: Principal, orders: list) -> list:
+    """Junta os nomes legíveis e indica se quem pede pode alterar cada encomenda."""
+    customers = await _names(p, "customers", (o.get("customer_id") for o in orders))
+    suppliers = await _names(p, "suppliers", (o.get("supplier_id") for o in orders))
+    members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
+    for order in orders:
+        for key in ("search", "tenant_id", "due_sort", "demo"):
+            order.pop(key, None)
+        order["customer_name"] = customers.get(order.get("customer_id"), "")
+        order["supplier_name"] = suppliers.get(order.get("supplier_id"), "")
+        order["assignee_name"] = members.get(order.get("assignee_id"), "")
+        order["created_by_name"] = members.get(order.get("created_by"), "")
+        order["can_edit"] = p.can_edit(order)
+    return orders
+
+
+async def load_order(p: Principal, order_id: str) -> dict:
+    """Só devolve encomendas visíveis para quem pede; as restantes respondem 404."""
+    order = await p.repo("orders").find_one({"$and": [{"id": order_id}, p.order_scope()]})
+    if order is None:
+        not_found("Encomenda")
+    return order
+
+
+async def editable_order(p: Principal, order_id: str) -> dict:
+    order = await load_order(p, order_id)
+    if not p.can_edit(order):
+        forbid("Só pode alterar as encomendas que lhe estão atribuídas.")
+    return order
+
+
+async def add_event(p: Principal, order_id: str, kind: str, text: str):
+    await p.repo("order_events").insert({"id": new_id(), "order_id": order_id, "kind": kind, "text": text,
+                                         "user_id": p.user_id, "user_name": p.name, "at": now_iso()})
+
+
+async def notify(p: Principal, recipients: set, pref: str, text: str, order: dict):
+    targets = [r for r in recipients if r and r != p.user_id]
+    if not targets:
+        return
+    users = await db.users.find({"tenant_id": p.tenant_id, "user_id": {"$in": targets}},
+                                {"_id": 0, "user_id": 1, "notify": 1}).to_list(100)
+    await p.repo("notifications").insert_many([
+        {"id": new_id(), "user_id": u["user_id"], "kind": pref, "text": text, "order_id": order["id"],
+         "read": False, "created_at": now_iso()}
+        for u in users if {**DEFAULT_NOTIFY, **(u.get("notify") or {})}.get(pref, True)])
+
+
+def _custom_values(p: Principal, values: dict) -> dict:
+    clean = {}
+    for field in p.tenant.get("custom_fields", []):
+        value = values.get(field["id"])
+        text = "" if value is None else str(value).strip()
+        if not text:
+            if field["required"]:
+                raise HTTPException(422, f"Preencha o campo «{field['label']}».")
+            continue
+        if field["type"] == "number":
+            try:
+                clean[field["id"]] = float(text.replace(",", "."))
+            except ValueError:
+                raise HTTPException(422, f"O campo «{field['label']}» tem de ser um número.")
+        elif field["type"] == "date":
+            if not valid_date(text):
+                raise HTTPException(422, f"O campo «{field['label']}» tem de ser uma data.")
+            clean[field["id"]] = text
+        elif field["type"] == "select":
+            if text not in field["options"]:
+                raise HTTPException(422, f"Escolha uma opção válida em «{field['label']}».")
+            clean[field["id"]] = text
+        else:
+            clean[field["id"]] = text[:300]
+    return clean
+
+
+async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tuple[dict, dict]:
+    """Valida o pedido contra a configuração da empresa. Devolve os campos e os nomes para o histórico."""
+    tenant, enabled = p.tenant, p.tenant.get("fields", {})
+    status = _by_id(tenant["statuses"], body.status_id)
+    priority = _by_id(tenant["priorities"], body.priority_id)
+    if not status or not priority:
+        raise HTTPException(422, "Estado ou prioridade inválidos.")
+    if body.due_date and not valid_date(body.due_date):
+        raise HTTPException(422, "Indique um prazo válido.")
+    customer = await p.repo("customers").find_one({"id": body.customer_id}) if body.customer_id else None
+    if body.customer_id and not customer:
+        not_found("Cliente")
+    supplier_id = body.supplier_id if enabled.get("supplier", True) else (old or {}).get("supplier_id")
+    supplier = await p.repo("suppliers").find_one({"id": supplier_id}) if supplier_id else None
+    if body.supplier_id and enabled.get("supplier", True) and not supplier:
+        not_found("Fornecedor")
+    members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
+    if p.can_assign():
+        assignee_id = body.assignee_id or None
+        if assignee_id and assignee_id not in members:
+            not_found("Responsável")
+    else:  # quem não pode atribuir fica com as suas encomendas e não muda as dos outros
+        assignee_id = old.get("assignee_id") if old else p.user_id
+    items = [i.model_dump() for i in body.items] if enabled.get("items", True) else (old or {}).get("items", [])
+    for item in items:
+        item["name"] = item["name"].strip()
+    total = round(sum(i["qty"] * i["unit_price"] for i in items), 2) if items else round(body.total or 0, 2)
+    fields = {
+        "title": body.title.strip(), "customer_id": customer["id"] if customer else None,
+        "supplier_id": supplier["id"] if supplier else None,
+        "reference": body.reference.strip() if enabled.get("reference", True) else (old or {}).get("reference", ""),
+        "items": items, "total": total, "status_id": status["id"], "is_closed": status["closed"],
+        "priority_id": priority["id"], "priority_rank": tenant["priorities"].index(priority),
+        "assignee_id": assignee_id, "due_date": body.due_date or None, "due_sort": body.due_date or NO_DUE,
+        "notes": body.notes.strip(), "custom": _custom_values(p, body.custom),
+    }
+    names = {"status": status["name"], "priority": priority["name"], "customer": customer["name"] if customer else "",
+             "supplier": supplier["name"] if supplier else "", "assignee": members.get(assignee_id, "")}
+    return fields, names
+
+
+def _search(number: str, fields: dict, names: dict) -> str:
+    return fold(number, fields["title"], fields["reference"], names["customer"], names["supplier"],
+                fields["notes"][:300])
+
+
+def _date(value) -> str:
+    return "-".join(reversed(value.split("-"))).replace("-", "/") if value else "sem prazo"
+
+
+async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
+    """Descreve em texto o que mudou, para o histórico da encomenda."""
+    lines = []
+    if old["status_id"] != new["status_id"]:
+        previous = _by_id(p.tenant["statuses"], old["status_id"])
+        lines.append(f"Estado: {previous['name'] if previous else '—'} → {names['status']}")
+    if old["priority_id"] != new["priority_id"]:
+        previous = _by_id(p.tenant["priorities"], old["priority_id"])
+        lines.append(f"Prioridade: {previous['name'] if previous else '—'} → {names['priority']}")
+    if old.get("assignee_id") != new["assignee_id"]:
+        lines.append(f"Responsável: {names['assignee'] or 'sem responsável'}")
+    if old.get("due_date") != new["due_date"]:
+        lines.append(f"Prazo: {_date(old.get('due_date'))} → {_date(new['due_date'])}")
+    if old.get("customer_id") != new["customer_id"]:
+        lines.append(f"Cliente: {names['customer'] or 'sem cliente'}")
+    if old.get("supplier_id") != new["supplier_id"]:
+        lines.append(f"Fornecedor: {names['supplier'] or 'sem fornecedor'}")
+    if old["title"] != new["title"]:
+        lines.append("Título alterado")
+    if round(old.get("total") or 0, 2) != new["total"]:
+        lines.append(f"Total: {new['total']:.2f} €".replace(".", ","))
+    if old.get("notes", "") != new["notes"]:
+        lines.append("Observações atualizadas")
+    return lines
+
+
+async def order_query(p: Principal, q="", status="", priority="", assignee="", team="", customer="", supplier="",
+                      period="", due_from="", due_to="") -> dict:
+    """Filtros da lista e da exportação. A visibilidade entra sempre na consulta."""
+    parts = [p.order_scope()]
+    if q.strip():
+        parts += text_query(q)
+    for field, value in (("status_id", status), ("priority_id", priority), ("customer_id", customer),
+                         ("supplier_id", supplier)):
+        if value:
+            parts.append({field: value})
+    if assignee:
+        parts.append({"assignee_id": None if assignee == "none" else assignee})
+    if team:
+        ids = [m["user_id"] for m in await tenant_members(p.tenant_id) if m.get("team_id") == team]
+        parts.append({"assignee_id": {"$in": ids}})
+    today = day(p.tenant.get("timezone", "Europe/Lisbon"))
+    periods = {
+        "open": {"is_closed": False}, "closed": {"is_closed": True},
+        "late": {"is_closed": False, "due_sort": {"$lt": today}},
+        "today": {"is_closed": False, "due_date": today},
+        "week": {"is_closed": False, "due_sort": {"$gte": today, "$lte": day(p.tenant.get("timezone", "Europe/Lisbon"), 7)}},
+    }
+    if period in periods:
+        parts.append(periods[period])
+    due = {}
+    if valid_date(due_from):
+        due["$gte"] = due_from
+    if valid_date(due_to):
+        due["$lte"] = due_to
+    if due:
+        parts.append({"due_date": due})
+    parts = [part for part in parts if part]
+    return {"$and": parts} if parts else {}
+
+
+@router.get("/orders")
+async def list_orders(q: str = Query("", max_length=120), status: str = "", priority: str = "", assignee: str = "",
+                      team: str = "", customer: str = "", supplier: str = "", period: str = "", due_from: str = "",
+                      due_to: str = "", sort: str = "due", limit: int = Query(30, ge=1, le=200),
+                      offset: int = Query(0, ge=0), p: Principal = Depends(require("order:read"))):
+    repo = p.repo("orders")
+    query = await order_query(p, q, status, priority, assignee, team, customer, supplier, period, due_from, due_to)
+    rows = await repo.find(query, sort=SORTS.get(sort, SORTS["due"]), skip=offset, limit=limit)
+    counts = {}
+    for key in ("", "open", "today", "late"):
+        counts[key or "all"] = await repo.count(await order_query(p, period=key))
+    return {"items": await decorate(p, rows), "total": await repo.count(query), "counts": counts}
+
+
+@router.post("/orders", status_code=201)
+async def create_order(body: OrderIn, p: Principal = Depends(require("order:create"))):
+    fields, names = await order_fields(p, body, None)
+    counter = await db.tenants.find_one_and_update(
+        {"id": p.tenant_id}, {"$inc": {"order_seq": 1}}, return_document=ReturnDocument.AFTER,
+        projection={"_id": 0, "order_seq": 1, "prefix": 1})
+    number = f"{counter['prefix']}-{counter['order_seq']:04d}"
+    now = now_iso()
+    order = {"id": new_id(), "seq": counter["order_seq"], "number": number, **fields, "created_by": p.user_id,
+             "created_at": now, "updated_at": now, "closed_at": now if fields["is_closed"] else None,
+             "search": _search(number, fields, names)}
+    await p.repo("orders").insert(order)
+    note = body.followup.strip()
+    await add_event(p, order["id"], "created", "Encomenda criada" + (f" · {note}" if note else ""))
+    await notify(p, {order["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {number} · {order['title']}", order)
+    return (await decorate(p, [order]))[0]
+
+
+@router.get("/orders/{order_id}")
+async def get_order(order_id: str, p: Principal = Depends(require("order:read"))):
+    order = await load_order(p, order_id)
+    history = await p.repo("order_events").find({"order_id": order_id}, sort=[("at", -1)], limit=300)
+    files = await p.repo("documents").find({"order_id": order_id}, sort=[("created_at", -1)])
+    return {"order": (await decorate(p, [order]))[0],
+            "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at")} for e in history],
+            "documents": [_document_view(d) for d in files]}
+
+
+async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str = ""):
+    changes = await _changes(p, old, fields, names)
+    update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
+    if old.get("is_closed") != fields["is_closed"]:
+        update["closed_at"] = now_iso() if fields["is_closed"] else None
+    await p.repo("orders").update_one({"id": old["id"]}, {"$set": update})
+    text = " · ".join(changes) or "Ficha atualizada"
+    await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""))
+    label = f"{old['number']} · {fields['title']}"
+    followers = {fields["assignee_id"], old.get("created_by")}
+    if old.get("assignee_id") != fields["assignee_id"]:
+        await notify(p, {fields["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {label}", old)
+        followers.discard(fields["assignee_id"])
+    if old["status_id"] != fields["status_id"]:
+        await notify(p, followers, "status", f"{label} passou para «{names['status']}»", old)
+    elif note:
+        await notify(p, followers, "notes", f"{p.name} deixou uma nota em {label}", old)
+    return (await decorate(p, [{**old, **update}]))[0]
+
+
+@router.put("/orders/{order_id}")
+async def update_order(order_id: str, body: OrderIn, p: Principal = Depends(require("order:update"))):
+    old = await editable_order(p, order_id)
+    fields, names = await order_fields(p, body, old)
+    return await _apply(p, old, fields, names, body.followup.strip())
+
+
+@router.post("/orders/{order_id}/status")
+async def change_status(order_id: str, body: StatusChange, p: Principal = Depends(require("order:update"))):
+    old = await editable_order(p, order_id)
+    status = _by_id(p.tenant["statuses"], body.status_id)
+    if not status:
+        raise HTTPException(422, "Estado inválido.")
+    keep = ("title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
+            "assignee_id", "due_date", "due_sort", "notes", "custom")
+    fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
+    customers = await _names(p, "customers", [old.get("customer_id")])
+    suppliers = await _names(p, "suppliers", [old.get("supplier_id")])
+    names = {"status": status["name"], "priority": "", "assignee": "",
+             "customer": customers.get(old.get("customer_id"), ""), "supplier": suppliers.get(old.get("supplier_id"), "")}
+    return await _apply(p, old, fields, names)
+
+
+@router.delete("/orders/{order_id}")
+async def delete_order(order_id: str, p: Principal = Depends(require("order:delete"))):
+    order = await load_order(p, order_id)
+    await p.repo("orders").remove({"id": order["id"]}, p.user_id)
+    for name in ("order_events", "documents", "notifications"):
+        await p.repo(name).remove({"order_id": order["id"]}, p.user_id)
+    return {"ok": True}
+
+
+@router.post("/orders/{order_id}/notes", status_code=201)
+async def add_note(order_id: str, body: NoteIn, p: Principal = Depends(require("order:note"))):
+    order = await editable_order(p, order_id)
+    await add_event(p, order_id, "note", body.text.strip())
+    await p.repo("orders").update_one({"id": order_id}, {"$set": {"updated_at": now_iso()}})
+    await notify(p, {order.get("assignee_id"), order.get("created_by")}, "notes",
+                 f"{p.name} deixou uma nota em {order['number']} · {order['title']}", order)
+    return {"ok": True}
+
+
+@router.post("/orders/{order_id}/documents", status_code=201)
+async def upload_document(order_id: str, file: UploadFile = File(...),
+                          p: Principal = Depends(require("document:write"))):
+    order = await editable_order(p, order_id)
+    data = await file.read()
+    if len(data) > MAX_DOCUMENT:
+        raise HTTPException(413, "O ficheiro não pode ter mais de 15 MB.")
+    if not data:
+        raise HTTPException(422, "O ficheiro está vazio.")
+    ext = extension(file.filename or "")
+    content_type = MIME_TYPES.get(ext, "application/octet-stream")
+    try:
+        result = await run_in_threadpool(
+            put_object, f"{APP_NAME}/{p.tenant_id}/orders/{order_id}/{new_id()}.{ext}", data, content_type)
+    except Exception as exc:
+        raise storage_error(exc)
+    filename = (file.filename or "documento").replace("\n", " ").strip()[:160] or "documento"
+    record = {"id": new_id(), "order_id": order_id, "storage_path": result["path"], "filename": filename,
+              "content_type": content_type, "size": len(data), "uploaded_by": p.user_id,
+              "uploaded_by_name": p.name, "is_deleted": False, "created_at": now_iso()}
+    await p.repo("documents").insert(record)
+    await add_event(p, order_id, "document", f"Documento adicionado: {filename}")
+    await p.repo("orders").update_one({"id": order["id"]}, {"$set": {"updated_at": now_iso()}})
+    return _document_view(record)
+
+
+async def _document(p: Principal, document_id: str) -> tuple[dict, dict]:
+    record = await p.repo("documents").find_one({"id": document_id})
+    if record is None:
+        not_found("Documento")
+    return record, await load_order(p, record["order_id"])
+
+
+@router.get("/documents/{document_id}/download")
+async def download_document(document_id: str, p: Principal = Depends(require("order:read"))):
+    record, _ = await _document(p, document_id)
+    try:
+        data, _ = await run_in_threadpool(get_object, record["storage_path"])
+    except Exception as exc:
+        raise storage_error(exc)
+    disposition = f"attachment; filename*=UTF-8''{quote(record['filename'])}"
+    return Response(content=data, media_type=record["content_type"], headers={"Content-Disposition": disposition})
+
+
+@router.delete("/documents/{document_id}")
+async def delete_document(document_id: str, p: Principal = Depends(require("document:write"))):
+    record, order = await _document(p, document_id)
+    if not p.can_edit(order):
+        forbid("Só pode alterar as encomendas que lhe estão atribuídas.")
+    await p.repo("documents").remove({"id": document_id}, p.user_id)
+    await add_event(p, order["id"], "document", f"Documento removido: {record['filename']}")
+    return {"ok": True}

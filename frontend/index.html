@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Cais é a plataforma de gestão de encomendas para equipas: prazos, clientes, fornecedores, documentos e histórico num só lugar.">
+  <title>Cais · Gestão de encomendas</title>
+  <link rel="icon" href="/assets/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="preload" href="/assets/BarlowCondensed_700.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/assets/DMSans_400Regular.woff" as="font" type="font/woff" crossorigin>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('cais.theme')==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
+</head>
+<body>
+  <a class="skip" href="#main" data-testid="skip-link">Saltar para o conteúdo</a>
+  <div id="icons" hidden></div>
+  <div class="boot" id="boot" role="status" data-testid="boot-screen"><img src="/assets/icone.svg" width="56" height="56" alt=""><span>A abrir o Cais…</span></div>
+  <div id="root"></div>
+  <dialog id="modal" aria-labelledby="modal-heading" data-testid="modal"></dialog>
+  <div id="toast" role="status" aria-live="polite" data-testid="toast"></div>
+  <noscript>Ative o JavaScript para usar o Cais.</noscript>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

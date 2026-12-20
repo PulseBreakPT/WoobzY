@@ -1,0 +1,68 @@
+import logging
+import os
+
+from fastapi import FastAPI, Request
+from starlette.middleware.cors import CORSMiddleware
+
+from clerk_auth import clerk_router
+from core import client, db
+from routes_catalog import router as catalog_router
+from routes_insights import router as insights_router
+from routes_orders import router as orders_router
+from routes_workspace import router as workspace_router
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+
+app = FastAPI(title="Cais · Gestão de encomendas")
+
+app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
+app.include_router(workspace_router)
+app.include_router(catalog_router)
+app.include_router(orders_router)
+app.include_router(insights_router)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ["CORS_ORIGINS"].split(","),
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/__clerk"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.get("/api/health")
+async def health():
+    return {"status": "ok"}
+
+
+@app.on_event("startup")
+async def create_indexes():
+    await db.users.create_index("user_id", unique=True)
+    await db.users.create_index("tenant_id")
+    await db.tenants.create_index("id", unique=True)
+    await db.invites.create_index([("email", 1), ("status", 1)])
+    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites"):
+        await db[name].create_index([("tenant_id", 1), ("id", 1)], unique=True)
+    await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("due_sort", 1)])
+    await db.orders.create_index([("tenant_id", 1), ("assignee_id", 1)])
+    await db.order_events.create_index([("tenant_id", 1), ("order_id", 1), ("at", -1)])
+    await db.notifications.create_index([("tenant_id", 1), ("user_id", 1), ("created_at", -1)])
+    await db.notifications.create_index(
+        [("tenant_id", 1), ("user_id", 1), ("key", 1)], unique=True,
+        partialFilterExpression={"key": {"$type": "string"}})
+
+
+@app.on_event("shutdown")
+async def shutdown_db_client():
+    client.close()

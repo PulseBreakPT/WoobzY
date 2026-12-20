@@ -1,0 +1,193 @@
+"""Painel, pesquisa global, notificações e exportação."""
+
+import csv
+import io
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
+
+from authz import Principal, current_principal, require, tenant_members
+from core import day, new_id, now_iso, text_query
+from routes_catalog import SPECS
+from routes_orders import SORTS, decorate, order_query
+
+router = APIRouter(prefix="/api")
+
+
+def _tz(p: Principal) -> str:
+    return p.tenant.get("timezone", "Europe/Lisbon")
+
+
+@router.get("/dashboard")
+async def dashboard(p: Principal = Depends(require("dashboard:read"))):
+    orders, scope = p.repo("orders"), p.order_scope()
+    today, month = day(_tz(p)), day(_tz(p))[:8] + "01"
+    open_q = {**scope, "is_closed": False}
+    counts = {
+        "open": await orders.count(open_q),
+        "late": await orders.count({**open_q, "due_sort": {"$lt": today}}),
+        "today": await orders.count({**open_q, "due_date": today}),
+        "week": await orders.count({**open_q, "due_sort": {"$gte": today, "$lte": day(_tz(p), 7)}}),
+        "closed_month": await orders.count({**scope, "is_closed": True, "closed_at": {"$gte": month}}),
+        "created_month": await orders.count({**scope, "created_at": {"$gte": month}}),
+        "total": await orders.count(scope),
+    }
+    value = await orders.aggregate([{"$match": open_q}, {"$group": {"_id": None, "sum": {"$sum": "$total"}}}])
+    by_status = await orders.aggregate([{"$match": scope}, {"$group": {"_id": "$status_id", "count": {"$sum": 1}}}])
+    by_priority = await orders.aggregate([{"$match": open_q},
+                                          {"$group": {"_id": "$priority_id", "count": {"$sum": 1}}}])
+    by_assignee = await orders.aggregate([{"$match": open_q}, {"$group": {
+        "_id": "$assignee_id", "open": {"$sum": 1},
+        "late": {"$sum": {"$cond": [{"$lt": ["$due_sort", today]}, 1, 0]}}}}])
+    days = await orders.aggregate([
+        {"$match": {**open_q, "due_sort": {"$gte": today, "$lte": day(_tz(p), 6)}}},
+        {"$group": {"_id": "$due_date", "count": {"$sum": 1}}}])
+    per_day = {d["_id"]: d["count"] for d in days}
+    members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
+    upcoming = await orders.find({**open_q, "due_date": {"$ne": None}},
+                                 sort=[("due_sort", 1), ("priority_rank", -1)], limit=6)
+    event_q = {}
+    if scope:  # quem só vê as suas encomendas só vê a atividade dessas encomendas
+        visible = await orders.find(scope, projection={"id": 1}, limit=2000)
+        event_q = {"order_id": {"$in": [o["id"] for o in visible]}}
+    events = await p.repo("order_events").find(event_q, sort=[("at", -1)], limit=8)
+    refs = await orders.find({"id": {"$in": [e["order_id"] for e in events]}},
+                             projection={"id": 1, "number": 1, "title": 1})
+    labels = {o["id"]: o for o in refs}
+    return {
+        "today": today, "counts": counts, "open_value": round(value[0]["sum"], 2) if value else 0,
+        "by_status": {s["_id"]: s["count"] for s in by_status},
+        "by_priority": {s["_id"]: s["count"] for s in by_priority},
+        "by_assignee": sorted(({"assignee_id": a["_id"], "name": members.get(a["_id"], "Sem responsável"),
+                                "open": a["open"], "late": a["late"]} for a in by_assignee),
+                              key=lambda a: -a["open"])[:8],
+        "next_days": [{"date": day(_tz(p), i), "count": per_day.get(day(_tz(p), i), 0)} for i in range(7)],
+        "upcoming": await decorate(p, upcoming),
+        "recent": [{"id": e["id"], "order_id": e["order_id"], "text": e["text"], "user_name": e["user_name"],
+                    "at": e["at"], "number": labels[e["order_id"]]["number"], "title": labels[e["order_id"]]["title"]}
+                   for e in events if e["order_id"] in labels],
+    }
+
+
+@router.get("/search")
+async def search(q: str = Query("", max_length=120), p: Principal = Depends(current_principal)):
+    tokens = text_query(q)
+    if not tokens:
+        return {"orders": [], "customers": [], "suppliers": [], "products": []}
+    result = {"orders": [], "customers": [], "suppliers": [], "products": []}
+    if p.can("order:read"):
+        rows = await p.repo("orders").find({"$and": [*tokens, p.order_scope()] if p.order_scope() else tokens},
+                                           sort=SORTS["due"], limit=8)
+        result["orders"] = await decorate(p, rows)
+    if p.can("catalog:read"):
+        for kind in ("customers", "suppliers", "products"):
+            rows = await p.repo(kind).find({"$and": tokens}, sort=[("name", 1)], limit=5)
+            result[kind] = [{k: r.get(k, "") for k in ("id", "name", "email", "phone", "sku")} for r in rows]
+    return result
+
+
+async def _deadline_alerts(p: Principal):
+    """Cria, uma única vez por prazo, os avisos das encomendas atribuídas a quem pede."""
+    today, tomorrow = day(_tz(p)), day(_tz(p), 1)
+    due = await p.repo("orders").find({"assignee_id": p.user_id, "is_closed": False,
+                                       "due_sort": {"$lte": tomorrow}}, limit=100)
+    for order in due:
+        when = "late" if order["due_date"] < today else "today" if order["due_date"] == today else "tomorrow"
+        phrase = {"late": "está em atraso", "today": "termina hoje", "tomorrow": "termina amanhã"}[when]
+        key = f"due:{order['id']}:{order['due_date']}:{when}"
+        try:
+            await p.repo("notifications").update_one({"user_id": p.user_id, "key": key}, {"$setOnInsert": {
+                "id": new_id(), "kind": "deadlines", "text": f"{order['number']} · {order['title']} {phrase}",
+                "order_id": order["id"], "read": False, "created_at": now_iso()}}, upsert=True)
+        except DuplicateKeyError:
+            pass
+
+
+@router.get("/notifications")
+async def notifications(p: Principal = Depends(current_principal)):
+    if p.notify.get("deadlines", True) and p.can("order:read"):
+        await _deadline_alerts(p)
+    repo = p.repo("notifications")
+    rows = await repo.find({"user_id": p.user_id}, sort=[("created_at", -1)], limit=40)
+    fields = ("id", "kind", "text", "order_id", "read", "created_at")
+    return {"items": [{k: n.get(k) for k in fields} for n in rows],
+            "unread": await repo.count({"user_id": p.user_id, "read": False})}
+
+
+class ReadIn(BaseModel):
+    ids: list[str] = Field(default_factory=list, max_length=100)
+    all: bool = False
+
+
+@router.post("/notifications/read")
+async def mark_read(body: ReadIn, p: Principal = Depends(current_principal)):
+    query = {"user_id": p.user_id, "read": False}
+    if not body.all:
+        query["id"] = {"$in": body.ids}
+    await p.repo("notifications").update_many(query, {"$set": {"read": True}})
+    return {"unread": await p.repo("notifications").count({"user_id": p.user_id, "read": False})}
+
+
+def _cell(value) -> str:
+    """Evita que uma folha de cálculo interprete o texto exportado como fórmula."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+
+def _csv(filename: str, header: list, rows: list) -> Response:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(header)
+    writer.writerows([[_cell(c) for c in row] for row in rows])
+    return Response(content="\ufeff" + buffer.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def _number(value) -> str:
+    return f"{value or 0:.2f}".replace(".", ",")
+
+
+@router.get("/export/orders.csv")
+async def export_orders(q: str = Query("", max_length=120), status: str = "", priority: str = "", assignee: str = "",
+                        team: str = "", customer: str = "", supplier: str = "", period: str = "",
+                        due_from: str = "", due_to: str = "", sort: str = "due",
+                        p: Principal = Depends(require("order:export"))):
+    query = await order_query(p, q, status, priority, assignee, team, customer, supplier, period, due_from, due_to)
+    rows = await decorate(p, await p.repo("orders").find(query, sort=SORTS.get(sort, SORTS["due"]), limit=5000))
+    statuses = {s["id"]: s["name"] for s in p.tenant["statuses"]}
+    priorities = {s["id"]: s["name"] for s in p.tenant["priorities"]}
+    custom = p.tenant.get("custom_fields", [])
+    header = ["Número", "Título", "Cliente", "Fornecedor", "Referência", "Estado", "Prioridade", "Responsável",
+              "Prazo", "Total (EUR)", "Artigos", "Observações", "Criada em", "Atualizada em", "Fechada em",
+              *[f["label"] for f in custom]]
+    data = [[o["number"], o["title"], o["customer_name"], o["supplier_name"], o.get("reference", ""),
+             statuses.get(o["status_id"], ""), priorities.get(o["priority_id"], ""), o["assignee_name"],
+             o.get("due_date") or "", _number(o.get("total")),
+             " | ".join(f"{i['qty']:g} × {i['name']}" for i in o.get("items", [])), o.get("notes", ""),
+             o["created_at"][:10], o["updated_at"][:10], (o.get("closed_at") or "")[:10],
+             *[o.get("custom", {}).get(f["id"], "") for f in custom]] for o in rows]
+    return _csv(f"encomendas-{day(_tz(p))}.csv", header, data)
+
+
+EXPORTS = {
+    "customers": ("clientes", [("Nome", "name"), ("Email", "email"), ("Telefone", "phone"), ("NIF", "tax_id"),
+                               ("Morada", "address"), ("Notas", "notes")]),
+    "suppliers": ("fornecedores", [("Nome", "name"), ("Contacto", "contact_person"), ("Email", "email"),
+                                   ("Telefone", "phone"), ("NIF", "tax_id"), ("Morada", "address"),
+                                   ("Notas", "notes")]),
+    "products": ("produtos", [("Nome", "name"), ("Referência", "sku"), ("Unidade", "unit"), ("Preço (EUR)", "price"),
+                              ("Notas", "notes")]),
+}
+
+
+@router.get("/export/{kind}.csv")
+async def export_catalog(kind: str, q: Optional[str] = Query("", max_length=120),
+                         p: Principal = Depends(require("catalog:export"))):
+    if kind not in SPECS:
+        raise HTTPException(404, "Exportação não encontrada.")
+    name, columns = EXPORTS[kind]
+    rows = await p.repo(kind).find({"$and": text_query(q)} if (q or "").strip() else {}, sort=[("name", 1)], limit=5000)
+    data = [[_number(r.get(key)) if key == "price" else r.get(key, "") for _, key in columns] for r in rows]
+    return _csv(f"{name}-{day(_tz(p))}.csv", [label for label, _ in columns], data)

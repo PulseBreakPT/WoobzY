@@ -1,0 +1,285 @@
+// Controlador: sessão, rotas, diálogo partilhado, avisos e encaminhamento de eventos para as páginas.
+import {installSiteSelects} from './ui-select.js';
+import {installSiteDateTime} from './ui-date-time.js';
+import {api, blob, setBridge} from './api.js';
+import {button, html, loading, empty} from './ui.js';
+import {brandCss, now} from './model.js';
+import {accountBody, bell, dialogFrame, helpBody, menuBody, nav, quickBody, shell} from './shell.js';
+import overlays from './overlays.js';
+import home from './pages/home.js';
+import orders from './pages/orders.js';
+import catalog from './pages/catalog.js';
+import team from './pages/team.js';
+import settings from './pages/settings.js';
+import onboarding from './pages/onboarding.js';
+
+const THEME_KEY = 'cais.theme', MENU_KEY = 'cais.menu';
+const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
+const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* preferência só nesta janela */ } };
+let controlsInstalled = false;
+
+export function mountApp(host, bridge) {
+  setBridge(bridge);
+  if (!controlsInstalled) { installSiteSelects(); installSiteDateTime(); controlsInstalled = true; }
+  const modal = document.getElementById('modal'), toastBox = document.getElementById('toast');
+  const abort = new AbortController();
+  const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
+  const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
+    produtos:catalog.produtos, equipa:team, definicoes:settings};
+  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays])];
+  const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
+  let timer, focusBefore, dirty = false, pending = null, sequence = 0, alive = true, logoRev = -1;
+
+  const app = {
+    host, bridge, api, session: null, members: [], teams: [], unread: 0, openCount: 0, logo: '', cache: {},
+    clock: now(), ui: {page:'inicio', params:[], loading:true, error:'', theme:stored(THEME_KEY,'light')==='dark'?'dark':'light',
+      collapsed:stored(MENU_KEY,'')==='collapsed'},
+    can: action => Boolean(app.session?.permissions.includes(action)),
+    status: id => app.session.tenant.statuses.find(s => s.id===id),
+    priority: id => app.session.tenant.priorities.find(s => s.id===id),
+    member: id => app.members.find(m => m.user_id===id),
+    team: id => app.teams.find(t => t.id===id),
+    async lookup(kind) { return app.cache[kind] ??= (await api(`/${kind}?limit=500`)).items; },
+    invalidate(kind) { delete app.cache[kind]; },
+    render, go, reload, pop, dismiss, toast, confirm, refreshSession, refreshWorkspace
+  };
+  const actions = {...collect('actions'), ...globalActions()};
+  const forms = collect('forms'), changes = collect('changes'), inputs = collect('inputs');
+
+  function restoreFocus(keep) {
+    if (!keep) return;
+    const target = (keep.id && host.querySelector('#'+CSS.escape(keep.id))) ||
+      (keep.testid && host.querySelector(`[data-testid="${CSS.escape(keep.testid)}"]`));
+    if (!target) return;
+    target.focus({preventScroll:true});
+    try { if (keep.start!=null) target.setSelectionRange(keep.start, keep.end); } catch { /* campo sem seleção de texto */ }
+  }
+  function render() {
+    if (!alive || !app.session) return;
+    const el = document.activeElement;
+    let keep = null;
+    if (host.contains(el)) {
+      keep = {id: el.id, testid: el.dataset.testid};
+      try { keep.start = el.selectionStart; keep.end = el.selectionEnd; } catch { /* campo sem seleção de texto */ }
+    }
+    if (!app.session.tenant) {
+      document.title = 'Configurar empresa · Cais';
+      host.innerHTML = onboarding.view(app);
+    } else {
+      const page = pages[app.ui.page];
+      document.title = `${nav[app.ui.page][0]} · ${app.session.tenant.name} · Cais`;
+      const body = app.ui.error ? `<section class="card">${empty('TriangleAlert','Não foi possível carregar',app.ui.error,button('retry','Tentar novamente','RotateCcw','secondary'))}</section>` :
+        app.ui.loading && !page.ready?.(app) ? loading() : page.view(app);
+      host.innerHTML = shell(app, body);
+    }
+    restoreFocus(keep);
+  }
+  async function load() {
+    const ticket = ++sequence;
+    try { await pages[app.ui.page].load?.(app); app.ui.error = ''; }
+    catch (error) { app.ui.error = error.message || 'Tente novamente dentro de momentos.'; }
+    if (ticket !== sequence || !alive) return;
+    app.ui.loading = false;
+    render();
+  }
+  function reload() { return app.session?.tenant ? load() : render(); }
+  function route() {
+    if (!app.session?.tenant) return render();
+    const [key, ...params] = decodeURIComponent(location.hash.slice(1)).split('/');
+    let page = Object.hasOwn(pages, key) ? key : 'inicio';
+    if (pages[page].perm && !app.can(pages[page].perm)) page = 'inicio';
+    if (page !== key && key) history.replaceState(null, '', '#' + page);
+    Object.assign(app.ui, {page, params: page===key ? params : [], loading: true, error: ''});
+    if (modal.open) dismiss();
+    render();
+    window.scrollTo(0, 0);
+    return load();
+  }
+  function go(target) {
+    if (location.hash !== '#' + target) history.pushState(null, '', '#' + target);
+    const done = route();
+    document.getElementById('main')?.focus({preventScroll:true});
+    return done;
+  }
+
+  function toast(text) {
+    clearTimeout(timer);
+    toastBox.innerHTML = '<span>' + html(text) + '</span>';
+    toastBox.classList.add('visible');
+    timer = setTimeout(() => { toastBox.classList.remove('visible'); toastBox.innerHTML = ''; }, 4200);
+  }
+  function dismiss() {
+    dirty = false; pending = null;
+    if (modal.open) modal.close();
+    modal.innerHTML = ''; modal.className = '';
+    if (focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
+  }
+  function pop(title, body, style = '') {
+    if (!modal.open) focusBefore = document.activeElement;
+    dirty = false;
+    modal.className = style;
+    modal.innerHTML = dialogFrame(title, body);
+    if (!modal.open) modal.showModal();
+    modal.scrollTop = 0;
+    modal.querySelector('[autofocus]')?.focus({preventScroll:true});
+  }
+  function close() {
+    if (!dirty) return dismiss();
+    const panel = modal.querySelector('.discard');
+    panel.hidden = false;
+    modal.scrollTop = 0;
+    panel.querySelector('button').focus();
+  }
+  function confirm({title, text, label, run}) {
+    pop(title, `<p class="paragraph">${html(text)}</p><div class="actions">${button('close','Cancelar','','secondary')}${button('confirm-run',label,'','primary')}</div>`);
+    pending = run;
+  }
+  function report(error, form) {
+    const box = form?.querySelector('.form-error');
+    const text = error?.message || 'Não foi possível concluir a ação. Tente novamente.';
+    if (box) { box.textContent = text; box.scrollIntoView({block:'nearest'}); } else toast(text);
+    if (!error?.status && error?.status !== 0) console.error(error);
+  }
+
+  function applyBrand() {
+    let style = document.getElementById('tenant-brand');
+    if (!style) { style = document.createElement('style'); style.id = 'tenant-brand'; document.head.append(style); }
+    style.textContent = brandCss(app.session?.tenant?.brand);
+  }
+  async function loadLogo() {
+    const brand = app.session.tenant.brand;
+    if (brand.logo_rev === logoRev) return;
+    logoRev = brand.logo_rev;
+    if (app.logo) URL.revokeObjectURL(app.logo);
+    app.logo = '';
+    if (brand.has_logo) {
+      try { app.logo = URL.createObjectURL(await blob('/workspace/logo')); } catch { /* sem logótipo, fica o nome */ }
+    }
+    render();
+  }
+  async function refreshWorkspace() {
+    const data = await api('/workspace');
+    app.members = data.members; app.teams = data.teams;
+  }
+  async function refreshSession() {
+    app.session = await api('/me');
+    applyBrand();
+    if (app.session.tenant) loadLogo();
+  }
+  async function refreshNotifications() {
+    if (!app.session?.tenant) return;
+    try {
+      const data = await api('/notifications');
+      app.notifications = data.items;
+      if (data.unread !== app.unread) {
+        app.unread = data.unread;
+        const node = host.querySelector('.bell');
+        if (node) node.outerHTML = bell(app.unread);
+      }
+    } catch { /* volta a tentar no próximo ciclo */ }
+  }
+  app.refreshNotifications = refreshNotifications;
+  function setTheme(theme) {
+    app.ui.theme = theme;
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name=theme-color]').content = theme==='dark' ? '#232122' : '#ffffff';
+    store(THEME_KEY, theme);
+  }
+
+  function globalActions() {
+    return {
+      go: (_, el) => go(el.dataset.value),
+      close, stay: () => { modal.querySelector('.discard').hidden = true; }, discard: dismiss,
+      retry: () => route(),
+      'confirm-run': async () => { const run = pending; pending = null; if (run) { await run(); } if (modal.open && !pending) dismiss(); },
+      menu: () => pop('Menu', menuBody(app), 'drawer'),
+      quick: () => pop('Criar registo', quickBody(app)),
+      account: () => pop('A minha conta', accountBody(app)),
+      help: () => pop('Como usar o Cais', helpBody),
+      'manage-account': () => { dismiss(); bridge.openAccount(); },
+      'sign-out': () => { dismiss(); bridge.signOut(); },
+      collapse: () => { app.ui.collapsed = !app.ui.collapsed; store(MENU_KEY, app.ui.collapsed?'collapsed':''); render(); },
+      theme: () => { setTheme(app.ui.theme==='dark'?'light':'dark'); if (modal.open && modal.classList.contains('drawer')) pop('Menu', menuBody(app), 'drawer'); render(); toast(app.ui.theme==='dark'?'Modo escuro ativo.':'Modo claro ativo.'); }
+    };
+  }
+  const inside = el => host.contains(el) || modal.contains(el);
+  on(document, 'click', event => {
+    if (event.target.closest('.skip')) { event.preventDefault(); document.getElementById('main')?.focus(); return; }
+    const el = event.target.closest('[data-act]');
+    if (el && inside(el)) {
+      event.preventDefault();
+      const run = actions[el.dataset.act];
+      if (run) Promise.resolve().then(() => run(app, el)).catch(error => report(error));
+    } else if (event.target === modal) {
+      const r = modal.getBoundingClientRect();
+      if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) close();
+    }
+  });
+  on(modal, 'cancel', event => { event.preventDefault(); close(); });
+  on(document, 'submit', async event => {
+    const form = event.target;
+    if (!inside(form)) return;
+    event.preventDefault();
+    const run = forms[form.id];
+    if (!run || form.getAttribute('aria-busy')==='true') return;
+    const error = form.querySelector('.form-error');
+    if (error) error.textContent = '';
+    form.setAttribute('aria-busy', 'true');
+    try { await run(app, form, Object.fromEntries(new FormData(form))); }
+    catch (failure) { report(failure, form); }
+    finally { form.removeAttribute('aria-busy'); }
+  });
+  on(document, 'change', event => {
+    const el = event.target;
+    if (!inside(el) || !el.dataset?.change) return;
+    Promise.resolve().then(() => changes[el.dataset.change]?.(app, el)).catch(error => report(error));
+  });
+  on(document, 'input', event => {
+    const el = event.target;
+    if (!inside(el)) return;
+    if (el.closest('dialog form[data-guard]')) dirty = true;
+    if (el.dataset?.input) inputs[el.dataset.input]?.(app, el);
+  });
+  on(document, 'keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='k' && app.session?.tenant) {
+      event.preventDefault();
+      if (!modal.open) actions.search(app);
+    }
+    overlays.keydown?.(app, event);
+  });
+  on(window, 'popstate', () => route());
+  on(window, 'hashchange', () => route());
+  on(document, 'visibilitychange', () => { if (!document.hidden) tick(); });
+  function tick() {
+    const latest = now();
+    const rollover = latest.date !== app.clock.date;
+    app.clock = latest;
+    if (rollover && app.session?.tenant && !modal.open) reload();
+  }
+  const clockTimer = setInterval(tick, 30000);
+  const notifyTimer = setInterval(refreshNotifications, 60000);
+
+  setTheme(app.ui.theme);
+  (async () => {
+    try {
+      await refreshSession();
+      if (app.session.tenant) { await refreshWorkspace(); refreshNotifications(); }
+      route();
+    } catch (error) {
+      host.innerHTML = `<div class="boot" role="alert" data-testid="boot-error"><span>${html(error.message || 'Não foi possível abrir o Cais.')}</span>
+        <button type="button" class="btn secondary" data-testid="boot-retry" onclick="location.reload()">Tentar novamente</button></div>`;
+    }
+  })();
+  app.start = async () => { await refreshSession(); await refreshWorkspace(); refreshNotifications(); history.replaceState(null,'','#inicio'); route(); };
+
+  return () => {
+    alive = false;
+    abort.abort();
+    clearInterval(clockTimer); clearInterval(notifyTimer); clearTimeout(timer);
+    if (modal.open) modal.close();
+    modal.innerHTML = ''; toastBox.innerHTML = ''; toastBox.classList.remove('visible');
+    document.getElementById('tenant-brand')?.remove();
+    if (app.logo) URL.revokeObjectURL(app.logo);
+    host.innerHTML = '';
+  };
+}
