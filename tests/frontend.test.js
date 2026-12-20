@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createState, startDay, setStatus, parseBackup} from '../src/model.js';
-import {content, results} from '../src/views.js';
+import {barKey, barOptions, content, mobile, results, shell} from '../src/views.js';
 import {loginPage} from '../server/login-page.js';
 
 const clock={date:'2026-12-20',time:'09:10'};
@@ -103,5 +103,89 @@ test('As combinações editoriais mantêm contraste de texto normal nos dois tem
       const a=luminance(text==='white'?'ffffff':colors[text]),b=luminance(colors[background]);
       assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,text+' / '+background);
     }
+  }
+});
+
+test('A barra mantém cinco ações e rejeita opções inválidas do dispositivo',()=>{
+  const state=day();
+  const original=structuredClone(state);
+  for(const key of [null,'','__proto__','constructor','<img>','privado']) {
+    assert.equal(barKey(key),'agenda');
+    assert.equal(mobile({...ui,shortcut:key}),mobile(ui));
+  }
+  for(const key of ['agenda','planta','ronda','pedidos','notas','relatorios','search','alert']){
+    const current={...ui,shortcut:key,page:key==='search'||key==='alert'?'inicio':key};
+    const output=mobile(current);
+    assert.equal(output.match(/<button /g).length,5);
+    assert.equal(output.match(/aria-current="page"/g).length,1);
+    const action=['search','alert'].includes(key)?key:'go';
+    assert.ok(output.includes('data-act="'+action+'" data-value="'+key+'"'));
+    const picker=barOptions(current);
+    assert.equal(picker.match(/aria-pressed="true"/g).length,1);
+    assert.match(picker,new RegExp('data-value="'+key+'"[^>]*aria-pressed="true"'));
+    const menu=shell(state,current,'',true);
+    assert.match(menu,/href="#agenda"/);
+    assert.match(menu,/data-act="bar-options"/);
+    assert.doesNotMatch(menu,/private-logout/);
+    assert.match(shell(state,{...current,privateHost:true},'',true),/private-logout/);
+  }
+  assert.deepEqual(state,original);
+});
+
+test('Iniciar e continuar a ronda apontam à tarefa em destaque, mesmo fora da ordem da lista',()=>{
+  const state=day();
+  const [first,second,third]=state.records;
+  first.time='23:00';
+  for (const task of [second,third]){
+    const page=content(state,ui);
+    assert.ok(page.includes('data-act="start-round" data-value="ronda" data-id="'+task.id+'"'));
+    assert.ok(focus(page).includes('data-id="'+task.id+'"'));
+    setStatus(task,1,clock.date);
+  }
+  assert.match(content(state,ui),/aria-label="Concluídas, 2 de 14, 14%"/);
+  for (const task of state.records) setStatus(task,1,clock.date);
+  assert.doesNotMatch(content(state,ui),/data-act="start-round"/);
+  assert.match(content(state,ui),/100%/);
+  state.records=[];
+  assert.doesNotMatch(content(state,ui),/start-round|NaN|Infinity/);
+});
+
+test('Na ronda guiada a ocorrência usa a tarefa visível e o progresso respeita a zona',()=>{
+  const state=day();
+  const group=state.records.filter(r=>r.zone==='Caixas');
+  setStatus(group[0],1,clock.date);
+  const output=content(state,{...ui,page:'ronda',roundMode:'focus',roundZone:'Caixas',roundIndex:0});
+  assert.match(output,/data-act="choose-zone"/);
+  assert.match(output,/aria-label="Progresso da zona" max="3" value="1"/);
+  assert.ok(output.includes('data-act="new" data-value="issue" data-id="'+group[1].id+'"'));
+  assert.ok(output.includes('class="step-next" data-act="open" data-id="'+group[2].id+'"'));
+  assert.equal((output.match(/data-act="toggle"/g)||[]).length,1);
+});
+
+test('A pesquisa separa os registos dos locais e ilustra apenas uma referência inequívoca',()=>{
+  const state=day();
+  state.records[0].title='Teste PT 41';
+  const map=q=>results(state,q,clock,null,undefined,'map');
+  const records=results(state,'pt 41',clock,null,undefined,'records');
+  assert.match(records,/Teste PT 41/);
+  assert.doesNotMatch(records,/find-location|location-preview|page-result/);
+  assert.doesNotMatch(map('pt 41'),/Teste PT 41|result-list|page-result/);
+  assert.match(map('pt 41'),/location-preview/);
+  assert.match(map('pt 41'),/Abrir na planta/);
+  assert.match(map('pintura'),/data-act="find-all"/);
+  for(const term of ['','topos','pintura','PT 999999']) assert.doesNotMatch(map(term),/location-preview/);
+  assert.doesNotMatch(map('PT 999999'),/find-location/);
+  assert.ok((map('').match(/data-act="find-location"/g)||[]).length<=30);
+});
+
+test('A agenda e as vistas por zona e hora têm grupos independentes sem duplicar controlos',()=>{
+  const state=day();
+  for(const screen of [{page:'agenda'},{page:'tarefas',sort:'zone'},{page:'tarefas',sort:'time'}]){
+    const output=content(state,{...ui,...screen});
+    const keys=[...output.matchAll(/<details class="period" data-group="([^"]+)" open>/g)].map(m=>m[1]);
+    assert.ok(keys.length>1);
+    assert.equal(new Set(keys).size,keys.length);
+    assert.equal(output.match(/data-act="toggle"/g).length,state.records.length);
+    assert.equal((output.match(/id="now-line"/g)||[]).length,screen.sort==='zone'?0:1);
   }
 });

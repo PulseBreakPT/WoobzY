@@ -14,6 +14,8 @@ O início destaca primeiro as tarefas em atraso. Entre elas, mostra a de maior p
 
 Toca em **Em atraso**, **Prioritárias** ou **Concluídas** para abrir a lista respetiva. No computador, **Tarefas** dá acesso ao total. Na lista de tarefas, o botão de atraso mantém os filtros de zona e prioridade. Toca de novo para voltar aos pendentes.
 
+No início, **Iniciar ronda** ou **Continuar ronda** abre diretamente a verificação em destaque. No modo guiado, **Mudar zona** mostra o progresso de cada área. **Nova ocorrência** abre a ficha com a zona da verificação já preenchida. Guardá-la mantém a verificação pendente.
+
 Na **Ronda de loja**, seleciona uma zona e marca o que já verificaste. Escolhe **Uma de cada vez** para percorrer apenas as pendentes. **Saltar** mantém a tarefa por fazer. **Ver lista** devolve-te à zona escolhida. Em **Ver zonas**, o esquema ilustrativo da loja indica quantas tarefas faltam por zona. Toca num marcador para abrir os pendentes ou, numa zona concluída, consultar todas as tarefas. Os gráficos continuam disponíveis para comparar o total de tarefas por zona.
 
 Toca em **Planta** no início, em **Explorar planta** na área de zonas ou abre a [Planta de Faro](https://pulsebreakpt.github.io/WoobzY/#planta) no menu. Pesquisa por artigo, secção ou referência. Por exemplo, **silicone** mostra os lineares **PT 41**, **PT 42** e **PT 43**. Toca num resultado para centrar o marcador ou usa as setas para percorrer a secção. Podes arrastar o mapa, ampliá-lo até 600% e tocar em **Vista geral** para recomeçar.
@@ -30,7 +32,7 @@ O sino agrupa as ocorrências abertas, as tarefas em atraso e as prioridades alt
 | --- | --- |
 | Visão geral | Consultar a próxima tarefa, as prioridades e a distribuição por zona. |
 | Tarefas | Alternar entre prioridade, linha do tempo e grupos por zona, sem perder os filtros. |
-| Agenda | Alternar entre semana e mês. Um ponto cheio indica registos e um ponto vazio indica uma rotina prevista. **Agora** salta para a hora atual de Faro. |
+| Agenda | Alternar entre semana e mês. Um ponto cheio indica registos e um ponto vazio indica uma rotina prevista. Toca num período para o recolher. **Agora** abre o período atual e salta para a hora de Faro. |
 | Notas | Guardar apontamentos e pesquisar palavras sem precisar de acentos. |
 | Planta de Faro | Localizar artigos, lineares e topos na área de venda. |
 | Ronda de loja | Percorrer corredor central, exterior, caixas, topos e armazém. |
@@ -45,7 +47,9 @@ O dia muda à meia-noite de Faro. O painel cria a rotina quando é aberto num no
 
 ## No telemóvel
 
-Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e à agenda. O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para procurar páginas, artigos, referências e registos. Usa as setas para escolher um resultado e Enter para o abrir. **Contactos** leva aos pedidos de cliente. A pesquisa geral não lê os dados do cofre.
+Abre [pulsebreakpt.github.io/WoobzY/](https://pulsebreakpt.github.io/WoobzY/) no navegador e adiciona o site ao ecrã principal. A barra inferior dá acesso ao início, às tarefas e, por predefinição, à agenda. Abre **Menu**, toca em **Alterar** e escolhe o atalho à direita do botão **+**. A preferência fica neste navegador, separada dos registos. A agenda continua disponível no menu e ao tocar na data do início.
+
+O botão **+** abre o menu de criação. Escolhe **Pedido de cliente** para aceder ao cofre ou abrir uma ficha nova se já estiver desbloqueado. No computador, usa `Ctrl` + `K` ou `⌘` + `K` para procurar páginas, artigos, referências e registos. Escolhe **Planta** para pesquisar só os locais da loja ou **Registos** para consultar as tarefas, notas e ocorrências. Quando há uma única referência, a pré-visualização indica a posição aproximada na ilustração. Toca para abrir a planta ampliada. Com teclado, usa as setas para escolher um resultado e Enter para o abrir. **Contactos** leva aos pedidos de cliente. A pesquisa geral não lê os dados do cofre.
 
 ## Dados pessoais
 

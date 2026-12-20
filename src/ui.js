@@ -17,6 +17,14 @@ export function metric(title,ic,value,tone,attrs,suffix='',extra='') {
   </button>`;
 }
 
+// A percentagem é legível mesmo sem ver a cor ou o arco.
+export function dial({percent}) {
+  return `<span class="dial"><svg viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="32" cy="32" r="28"/>
+    <circle cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="${percent} 100"/>
+  </svg><strong>${percent}%</strong></span>`;
+}
+
 // No Android o teclado e o zoom podem reduzir só a janela visual.
 export function positionPopup(trigger,panel,kind) {
   const box=trigger.getBoundingClientRect();
