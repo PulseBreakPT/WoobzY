@@ -9,7 +9,8 @@ import {
   STORE_KEY, ZONES, now, shift, shiftMonth, validDate, createState, startDay,
   tasksFor, totals, isDone, isActive, putRecord, setStatus, dayReport, parseBackup
 } from './model.js';
-import {shell, content, planDirectory, nav, view, types, dialog, detail, recordForm, results, filterForm, button, icon, html, alertPanel} from './views.js';
+import {button, icon, html} from './ui.js';
+import {shell, content, planDirectory, nav, view, types, dialog, detail, recordForm, results, filterForm, alertPanel} from './views.js';
 
 const $ = selector => document.querySelector(selector);
 const privateHost=Boolean($('meta[name=woobzy-private]'));
@@ -84,7 +85,7 @@ function render() {
   ui.blocked = blocked || conflict;
   document.documentElement.dataset.theme = state.theme;
   document.title = view(ui.page)[0] + ' · WoobzY Faro';
-  $('meta[name=theme-color]').content = state.theme === 'dark' ? '#19222e' : '#ffffff';
+  $('meta[name=theme-color]').content = state.theme === 'dark' ? '#232122' : '#ffffff';
   if (ui.page==='pedidos') requests ??= createRequests($('#requests-template'),toast);
   else requests?.leave();
   requests?.element.remove();
@@ -118,7 +119,7 @@ function render() {
 function toast(text, before, action='Desfazer') {
   clearTimeout(timer);
   undo = before;
-  toastBox.innerHTML = html(text) + (before ? button('undo',action,'','undo') : '');
+  toastBox.innerHTML = '<span>'+html(text)+'</span>' + (before ? button('undo',action,'','undo') : '');
   toastBox.classList.add('visible');
   timer = setTimeout(clearToast, before ? 6500 : 3600);
 }
@@ -184,6 +185,7 @@ function resetFilter(tab='pending',zone='') {
 }
 function route({keep=false}={}) {
   const page = location.hash.slice(1);
+  if (page!==ui.page && !undo) clearToast();
   ui.page = Object.hasOwn(nav,page) ? page : 'inicio';
   ui.plan.expanded=false;
   if (page && page!==ui.page) history.replaceState(null,'','#inicio');
@@ -235,11 +237,13 @@ function tick() {
     ui.roundIndex=0;
     if (ui.page==='pedidos') requests?.refreshDay();
   }
-  if (!modal.open && !$('#edit[open]') && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas','agenda','ronda','planta'].includes(ui.page))) {
+  if (!modal.open && !$('#edit[open]') && !$('[aria-expanded=true].ui-select-trigger') && !document.activeElement?.matches('input,textarea,select') && (rollover || ['inicio','tarefas','agenda','ronda','planta'].includes(ui.page))) {
     const focus = document.activeElement;
     const wasMap=focus?.classList.contains('plan-viewport');
     const idx = [...app.querySelectorAll('button,a')].indexOf(focus);
+    const openGroups=[...app.querySelectorAll('details')].map(el=>el.open);
     render();
+    app.querySelectorAll('details').forEach((el,i)=>{el.open=Boolean(openGroups[i]);});
     if (wasMap) $('.plan-viewport')?.focus({preventScroll:true});
     else if (idx>=0) app.querySelectorAll('button,a')[idx]?.focus({preventScroll:true});
   }
@@ -270,8 +274,15 @@ function showRecord(item) {
   pop(types[item.kind][0],detail(item,clock));
 }
 function search() {
-  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar páginas e registos" placeholder="Páginas, tarefas, notas…" autocomplete="off" autofocus></div>
-    <div id="results" class="results">${results(state,'',clock)}</div>`, 'search-dialog');
+  pop('Pesquisar',`<div class="search-field">${icon('Search')}<input type="search" id="query" aria-label="Pesquisar páginas, artigos e registos" placeholder="Artigo, referência, tarefa ou página" maxlength="160" enterkeyhint="search" aria-controls="results" autocomplete="off" autofocus></div>
+    <div class="search-status sr-only" role="status"></div><div id="results" class="results">${results(state,'',clock)}</div>`, 'search-dialog');
+}
+function refreshSearch(term,limit) {
+  const panel=$('#results');
+  panel.innerHTML=results(state,term,clock,null,limit);
+  if (!limit) panel.scrollTop=0;
+  const count=panel.querySelectorAll('button:not([data-act="find-all"],[data-act="more-results"])').length;
+  $('.search-status').textContent=count===1?'1 resultado visível':count+' resultados visíveis';
 }
 function saveFile(filename,data,type) {
   const url=URL.createObjectURL(new Blob([data],{type}));
@@ -349,6 +360,24 @@ function handle(btn) {
       state.theme = state.theme==='light' ? 'dark' : 'light';
     });
     case 'search': return search();
+    case 'more-results': {
+      const shown=modal.querySelectorAll('.result-list .result').length;
+      refreshSearch($('#query').value,Number(value));
+      modal.querySelectorAll('.result-list .result')[shown]?.focus();
+      return;
+    }
+    case 'find-location':
+    case 'find-all': {
+      const plan=ui.plan;
+      const query=$('#query').value.trim();
+      Object.assign(plan,{query,code:'',section:'',next:[.5,.5],zoom:0});
+      if (act==='find-location'&&!selectLocation(plan,value,btn.dataset.code)) return;
+      go('planta');
+      const target=act==='find-all'?$('.plan-row'):$('.plan-viewport');
+      target?.focus({preventScroll:true});
+      if (act==='find-all') target?.scrollIntoView({block:'nearest'});
+      return;
+    }
     case 'alert': return showAlerts();
     case 'alerts-back': return showAlerts(id);
     case 'alert-detail': {
@@ -357,9 +386,9 @@ function handle(btn) {
       return pop(types[record.kind][0],back+detail(record,clock));
     }
     case 'quick': {
-      const colors={task:'blue',note:'amber',issue:'red'};
+      const colors={task:'neutral',note:'amber',issue:'red'};
       const items=Object.entries(types).map(([key,[title,ic]])=>button('new',title,ic,'quick-btn '+colors[key],key));
-      items.push(button('customer-request','Pedido de cliente','Contact','quick-btn purple'));
+      items.push(button('customer-request','Pedido de cliente','Contact','quick-btn neutral'));
       return pop('Criar registo','<div class="quick menu-quick">'+items.join('')+'</div>');
     }
     case 'customer-request':
@@ -511,6 +540,7 @@ function handle(btn) {
     case 'reload': return location.reload();
     case 'help': return pop('Como usar o painel',`<div class="help">
       <h3>Organiza o dia</h3><p>As 14 tarefas iniciais são sugestões. Toca numa tarefa e escolhe Editar para ajustar a zona, a hora ou a repetição. As horas seguem o fuso de Faro.</p>
+      <h3>Localiza um artigo</h3><p>Abre a lupa e escreve uma família ou uma referência, por exemplo PT 41. Toca no resultado para abrir a planta nesse linear. A pesquisa geral não lê os contactos do cofre.</p>
       <h3>Faz a ronda</h3><p>Marca as verificações por zona. As mesmas tarefas aparecem na visão geral. À meia-noite a rotina é renovada e os pendentes sem repetição continuam visíveis.</p>
       <h3>Fecha o turno</h3><p>Em Relatórios, podes copiar o resumo para a equipa. Revê o texto antes de o enviares. Consulta os dias anteriores na Agenda.</p>
       <h3>Protege os registos</h3><p>Os dados ficam neste navegador. Usa referências internas em vez de dados de clientes e guarda cópias nas Definições.</p>
@@ -561,6 +591,13 @@ document.addEventListener('keydown',e=>{
     $('.plan-row')?.click();
     return;
   }
+  if (modal.open && modal.classList.contains('search-dialog') && !e.isComposing && ['ArrowDown','ArrowUp'].includes(e.key)) {
+    e.preventDefault();
+    const items=[$('#query'),...modal.querySelectorAll('#results button')];
+    const pos=items.indexOf(e.target);
+    items[Math.min(items.length-1,Math.max(0,pos+(e.key==='ArrowDown'?1:-1)))].focus();
+    return;
+  }
   if (e.target.id==='query' && e.key==='Enter' && !e.isComposing && e.target.value.trim()) {
     e.preventDefault();
     $('#results button')?.click();
@@ -576,10 +613,7 @@ document.addEventListener('input',e=>{
     $('.plan-layout').classList.toggle('searching',Boolean(ui.plan.query.trim()));
     $('#plan-directory').innerHTML=planDirectory(ui.plan);
   }
-  if (e.target.id==='query') {
-    $('#results').innerHTML=results(state,e.target.value,clock);
-    $('#results').scrollTop=0;
-  }
+  if (e.target.id==='query') refreshSearch(e.target.value);
   if (e.target.closest('#editor')) dirty=true;
   if (e.target.name==='title') e.target.setCustomValidity('');
 });

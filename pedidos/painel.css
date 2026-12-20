@@ -16,7 +16,7 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 .gate-form,.gate-info{padding:clamp(28px,3vw,54px)}
 .gate-form{align-self:center}
 .gate-form .tile{margin-bottom:20px}
-.gate-form h2{font-size:clamp(1.38rem,1.8vw,1.75rem);letter-spacing:-.04em}
+.gate-form h2{font-size:clamp(1.38rem,1.8vw,1.75rem);letter-spacing:.005em}
 .gate-form>p{margin-top:10px;color:var(--muted);max-width:54ch;line-height:1.55}
 .gate-form #unlock{margin-top:24px}
 .pass-field{position:relative;margin-top:8px}
@@ -24,18 +24,20 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 #reveal{position:absolute;right:2px;top:50%;transform:translateY(-50%)}
 #reveal[aria-pressed=true]{color:var(--red-ink);background:var(--warm)}
 #enter{width:100%;margin-top:18px}
-.gate-info{display:grid;gap:26px;align-content:center;color:white;background:#1e2835}
+.gate-info{display:grid;gap:24px;align-content:center;background:var(--stripe);color:var(--ink)}
 .gate-info>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}
-.gate-info .icon{color:#ffdc38}
+.gate-info .icon{color:var(--carbon);background:var(--yellow);border-radius:50%;width:32px;height:32px;padding:6px;grid-row:1/3}
 .gate-info h3{line-height:1.4}
-.gate-info p{grid-column:2;font-size:.94rem;line-height:1.55;color:#d9e0ea}
+.gate-info p{grid-column:2;font-size:.94rem;line-height:1.55;color:var(--second)}
 
 /* Vista de pedidos */
 #board{container:board / inline-size;min-width:0}
 .ped-panel{padding:var(--inner)}
 .ped-metrics,.ped-filters,.ped-fields{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.ped-metrics{margin-bottom:var(--gap);grid-template-columns:repeat(4,minmax(0,1fr))}
-.ped-metrics [aria-pressed=true]{background:color-mix(in srgb,var(--paper) 48%,var(--tint));border-color:var(--mark);box-shadow:inset 0 0 0 1px var(--mark)}
+.ped-metrics{margin-bottom:var(--gap);gap:var(--space-3);grid-template-columns:repeat(4,minmax(0,1fr))}
+.ped-metrics [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.ped-metrics [aria-pressed=true] .stat-label{text-decoration:underline;text-underline-offset:3px}
+.ped-metrics .metric:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 .ped-filters{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,.8fr);align-items:end}
 .pedidos .ped-filters label,.ped-fields label{margin:0}
 .ped-filters .search-field{margin:0}
@@ -53,12 +55,11 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 .ped-next strong{font-size:.91rem}
 .ped-entry[data-period=late] .ped-next{background:var(--warm)}
 .ped-entry[data-period=late] .ped-next strong{color:var(--red-ink)}
-.ped-entry[data-period=today] .ped-next{background:#fff5da}
-.ped-entry[data-period=today] .ped-next strong{color:#874800}
-[data-theme=dark] .ped-entry[data-period=today] .ped-next{background:#42331f}
-[data-theme=dark] .ped-entry[data-period=today] .ped-next strong{color:#ffcf77}
+.ped-entry[data-period=today] .ped-next{background:var(--warning-bg)}
+.ped-entry[data-period=today] .ped-next strong{color:var(--warning)}
 .ped-next p{color:var(--second)}
-.ped-contact{gap:4px}
+.ped-contact{gap:8px}
+.ped-contact a:hover{background:var(--warm);color:var(--red-ink)}
 .ped-contact a{color:var(--second);border:1px solid var(--edge)}
 .ped-contact .btn{gap:4px;padding-inline:11px;margin-left:4px}
 @container board (max-width:770px){
@@ -75,12 +76,15 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
   .ped-contact .btn{margin-left:auto}
 }
 @container board (max-width:810px){
-  .ped-metrics{gap:9px}
-  .ped-metrics button{padding:12px 4px;min-height:78px;grid-template-columns:auto auto;justify-content:center;gap:3px 6px;border-radius:14px}
-  .ped-metrics .tile{grid-row:1;width:20px;height:24px;background:none}
-  .ped-metrics .icon{width:19px}
-  .ped-metrics strong{font-size:1.45rem}
-  .ped-metrics .stat-label{grid-column:1/-1;text-align:center;font-size:.84rem}
+  .ped-metrics{gap:8px}
+  .ped-metrics .metric{padding:12px}
+  .ped-metrics strong{font-size:2rem}
+  .ped-metrics .stat-label{font-size:.98rem}
+}
+@container board (max-width:540px){
+  .ped-metrics .metric{padding:10px 6px}
+  .ped-metrics .icon{display:none}
+  .ped-metrics .stat-label{grid-column:1/-1;font-size:.875rem}
 }
 @container board (max-width:570px){
   .ped-entry{grid-template-columns:minmax(0,1fr)}
@@ -95,11 +99,6 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 @container board (max-width:445px){
   #toggle-ped[aria-expanded=true]+#ped-options{grid-template-columns:minmax(0,1fr)}
 }
-@container board (max-width:395px){
-  .ped-metrics{gap:6px}
-  .ped-metrics button{padding-inline:1px;column-gap:3px}
-  .ped-metrics .stat-label{font-size:.775rem}
-}
 @container board (max-width:20rem){
   .ped-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -109,7 +108,7 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
 .ped-edit .modal-head{border-bottom:1px solid var(--rule)}
 .ped-edit fieldset{margin:20px 0 0;padding:0 0 20px;min-width:0;border:none;border-bottom:1px solid var(--rule)}
 .ped-edit fieldset:last-of-type{border-bottom:none;padding-bottom:0}
-.ped-edit legend{padding:0;margin:0 0 14px;display:flex;align-items:center;gap:9px;font:700 1.07rem var(--big);letter-spacing:-.025em}
+.ped-edit legend{padding:0;margin:0 0 14px;display:flex;align-items:center;gap:9px;font:700 1.2rem var(--display);text-transform:uppercase}
 .ped-edit legend .icon{color:var(--red-ink)}
 .ped-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 .ped-fields .wide{grid-column:1/-1}
@@ -142,7 +141,7 @@ main:has(>#requests-mount) .warning,.pedidos :is(#message,#board,#gate){grid-col
   .gate-info>div{gap:4px 11px}
   .gate-info p{font-size:.9rem}
   .gate-info h3{font-size:1rem}
-  .ped-edit footer{padding:10px 16px}
+  .ped-edit footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
   .ped-edit footer .btn{font-size:.875rem;padding-inline:10px}
   .ped-fields{gap:14px 10px}
 }

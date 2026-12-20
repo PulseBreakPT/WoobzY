@@ -1,6 +1,6 @@
 import {syncSiteSelects} from '../src/ui-select.js';
 import {shift, matchTerms} from '../src/model.js';
-import {empty, html as escape, icon} from '../src/views.js';
+import {empty, html as escape, icon, metric as counter} from '../src/ui.js';
 
 const closed=r=>['Resolvido','Cancelado'].includes(r.status);
 const late=(r,d)=>!closed(r)&&Boolean(r.due)&&r.due<d;
@@ -26,7 +26,7 @@ export function requestEntry(r,today){
   const period=requestPeriod(r,today);
   const timing=period==='late'?'Em atraso · ':period==='today'?'Hoje · ':
     period==='open'&&r.due===shift(today,1)?'Amanhã · ':'';
-  const status=closed(r)?(r.status==='Resolvido'?'green':''):'blue';
+  const status=closed(r)?(r.status==='Resolvido'?'green':''):'neutral';
   const priority=r.priority==='Urgente'?'red':r.priority==='Alta'?'amber':'';
   return `<article class="ped-entry" data-period="${period}">
     <div class="ped-details">
@@ -118,6 +118,7 @@ function showOpen(){
 }
 function busyState(on){
   busy=on;
+  $('#unlock').setAttribute('aria-busy',String(on));
   ['#enter','#device-open','#device-enable','#device-disable'].forEach(sel=>$(sel).disabled=on);
   if(!on&&leavePending){leavePending=false;lock(true);}
 }
@@ -232,15 +233,13 @@ function render(){
   const overdue=rows.filter(r=>late(r,today)).length,pending=rows.filter(r=>!closed(r)).length;
   const dueToday=rows.filter(r=>requestPeriod(r,today)==='today').length;
   const counts=[
-    ['','Total',rows.length,'Contact','blue'],
-    ['open','Abertos',pending,'Clock3','purple'],
-    ['today','Hoje',dueToday,'CalendarDays','amber'],
-    ['late','Em atraso',overdue,'TriangleAlert','red']
+    ['','Total',rows.length,'Contact','plain'],
+    ['open','Abertos',pending,'Clock3','coal'],
+    ['today','Hoje',dueToday,'CalendarDays','sun'],
+    ['late','Em atraso',overdue,'TriangleAlert','scarlet']
   ];
   $('#metrics').innerHTML=counts.map(([k,v,n,ic,color])=>
-    `<button type="button" class="metric card ${color}" data-metric="${k}" aria-pressed="${k===metric}">
-      <span class="tile">${icon(ic,23)}</span><strong>${n}</strong><span class="stat-label">${v}</span>
-    </button>`).join('');
+    counter(v,ic,n,color,`data-metric="${k}" aria-pressed="${k===metric}"`)).join('');
   $('#reset-ped').hidden=!(s||p||q||metric);
   $('#toggle-ped').classList.toggle('active',Boolean(s||p));
   $('#toggle-ped').setAttribute('aria-label',s||p?'Filtros de pedidos ativos':'Filtrar pedidos');
@@ -297,10 +296,11 @@ $('#ped-stay').onclick=()=>{$('#ped-discard').hidden=true;$('#close').focus();};
 $('#ped-exit').onclick=()=>{if(!busy)modal.close();};
 modal.addEventListener('cancel',e=>{e.preventDefault();closeEdit();});
 async function change(next,message){
+  modal.setAttribute('aria-busy','true');
   busy=true;$('#save').disabled=$('#delete').disabled=$('#ped-delete-confirm').disabled=true;
   try{await commit(next);modal.close();render();notify(message);$('#new').focus();}
   catch(e){$('#edit-error').textContent=e?.message||'O pedido não foi guardado. Tenta novamente.';}
-  finally{busy=false;$('#delete').disabled=$('#ped-delete-confirm').disabled=false;$('#save').disabled=!$('#ped-delete-panel').hidden;if(leavePending){leavePending=false;lock(true);}}
+  finally{modal.removeAttribute('aria-busy');busy=false;$('#delete').disabled=$('#ped-delete-confirm').disabled=false;$('#save').disabled=!$('#ped-delete-panel').hidden;if(leavePending){leavePending=false;lock(true);}}
 }
 form.onsubmit=async e=>{
   e.preventDefault();if(busy||!key||!$('#ped-delete-panel').hidden)return;

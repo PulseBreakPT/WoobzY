@@ -2,7 +2,7 @@
 <html lang="pt-PT">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#ffffff">
   <meta name="profile" content="">
   <meta name="description" content="O meu dia no Bricomarché de Faro. Agenda, tarefas, rondas de loja e notas pessoais.">
@@ -10,8 +10,8 @@
   <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="app.webmanifest">
-  <link rel="preload" href="assets/Manrope_700Bold.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="assets/faro.webp" as="image">
+  <link rel="preload" href="assets/BarlowCondensed_700.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/DMSans_400Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="pedidos/painel.css">
   <link rel="stylesheet" href="ui.css">
@@ -20,7 +20,7 @@
 <body>
   <a class="skip" href="#main">Saltar para o conteúdo</a>
   <div id="icons" hidden></div>
-  <div id="app"></div>
+  <div id="app"><div class="boot" role="status"><img src="assets/marca.webp" width="160" height="56" alt="Bricomarché"><span>A abrir o painel de Faro…</span></div></div>
   <template id="requests-template">
     <div class="ped-actions" id="actions" hidden>
       <button type="button" class="btn secondary" id="lock"><svg class="icon" aria-hidden="true" width="18" height="18"><use href="#i-Lock"/></svg>Bloquear</button>

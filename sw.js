@@ -1,14 +1,14 @@
 // A cache contém apenas os ficheiros públicos desta versão. Os registos não saem do navegador.
 const PREFIX = 'woobzy-faro-shell-';
-const VERSION = PREFIX+'1.7.3';
+const VERSION = PREFIX+'1.8.0';
 const ROOT = self.registration.scope;
 const ASSETS = [
   './', 'index.html', 'styles.css', 'ui.css', 'app.webmanifest',
-  'src/app.js', 'src/opportunities.js', 'src/ui-select.js', 'src/ui-date-time.js', 'src/model.js', 'src/views.js', 'src/icons.js', 'src/faro-map.js',
+  'src/app.js', 'src/ui.js', 'src/opportunities.js', 'src/ui-select.js', 'src/ui-date-time.js', 'src/model.js', 'src/views.js', 'src/icons.js', 'src/faro-map.js',
   'src/faro-plan.js', 'src/faro-data.js', 'assets/faro-isometrica.svg','assets/faro-loja.svg',
   'pedidos/painel.js', 'pedidos/painel.css', 'pedidos/', 'pedidos/index.html',
   'assets/icone.svg', 'assets/icon-192.png', 'assets/icon-512.png',
-  'assets/faro.webp', 'assets/loja.svg', 'assets/faro-planta-publica.webp', 'assets/marca.webp', 'assets/Manrope_700Bold.woff',
+  'assets/faro.webp', 'assets/loja.svg', 'assets/faro-planta-publica.webp', 'assets/marca.webp', 'assets/BarlowCondensed_700.woff', 'assets/Manrope_700Bold.woff',
   'assets/DMSans_400Regular.woff', 'assets/DMSans_700Bold.woff'
 ].map(path => new URL(path, ROOT).href);
 

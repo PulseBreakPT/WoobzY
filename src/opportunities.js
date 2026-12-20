@@ -1,14 +1,15 @@
-import {label, matchTerms, now, validDate} from './model.js';
+import {html as esc, icon} from './ui.js';
+import {matchTerms, now, validDate} from './model.js';
 
 const key='woobzy.faro.oportunidades.v1';
 const privateMarks='woobzy.faro.oportunidades.estados.v1';
 export const OP_LIMIT=500;
 const packSize=512_000;
 const empty=()=>({plan:null,marks:{}});
-const filter={query:'',category:'',month:'',basis:'orderDate',state:''};
+const defaults={query:'',category:'',month:'',basis:'orderDate',state:''};
+const filter={...defaults};
 const progressStates={pending:'Por encomendar',ordered:'Encomendada',received:'Stock recebido'};
 const months=new Intl.DateTimeFormat('pt-PT',{month:'long',year:'numeric',timeZone:'UTC'});
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const markFor=(marks,id)=>Object.hasOwn(marks,id)?marks[id]:'';
 const dateText=x=>x ? x.split('-').reverse().join('/') : 'Por confirmar';
 const niceMonth=x=>months.format(new Date(x+'-01T12:00Z'));
@@ -61,7 +62,6 @@ function read() {
   }
   return {plan,marks};
 }
-const icon=(name,size=18)=>'<svg class="icon" aria-hidden="true" width="'+size+'" height="'+size+'"><use href="#i-'+name+'"></use></svg>';
 const btn=(action,text,classes='secondary')=>'<button type="button" class="btn '+classes+'" data-op-action="'+action+'">'+esc(text)+'</button>';
 const options=(items,selected)=>items.map(([id,n])=>'<option value="'+esc(id)+'" '+(id===selected?'selected':'')+'>'+esc(n)+'</option>').join('');
 const field=(key,caption,items)=>'<label>'+caption+'<select data-op-filter="'+key+'">'+options(items,filter[key])+'</select></label>';
@@ -71,7 +71,7 @@ function listing(plan,rows,marks,today){
   return rows.map(row=>{
     const review=row.status==='review', mark=markFor(marks,row.id)||'pending';
     const late=!review&&mark==='pending'&&row.orderDate<today;
-    return '<article class="card op-entry"><div class="op-entry-top"><div><p class="muted">'+esc(row.category)+'</p><h3>'+esc(row.topic)+'</h3></div><span class="badge '+(review||late?'red':mark==='received'?'green':'blue')+'">'+
+    return '<article class="card op-entry"><div class="op-entry-top"><div><p class="muted">'+esc(row.category)+'</p><h3>'+esc(row.topic)+'</h3></div><span class="badge '+(review||late?'red':mark==='received'?'green':'neutral')+'">'+
       (review?'Confirmar data no PDF':late?'Prazo ultrapassado':progressStates[mark])+'</span></div>'+
       '<dl class="op-dates">'+directive(row.orderDate,'Limite de encomenda')+directive(row.deliveryDate,'Início MEA / limite do stock')+'</dl>'+
       '<p class="muted op-source">Semana '+row.week+' · pág. '+row.page+(review?' · PDF indica '+dateText(row.documentDate)+'; não usado como prazo.':'')+'</p>'+
@@ -88,10 +88,12 @@ function updateList(host, data){
   const next=ahead.reduce((soon,r)=>!soon||r.orderDate<soon?r.orderDate:soon,'');
   const review=data.plan.entries.filter(r=>r.status==='review').length;
   host.querySelector('.op-counts').innerHTML=
-    '<div class="card"><small>Oportunidades</small><strong>'+data.plan.entries.length+'</strong></div>'+
-    '<div class="card"><small>Próxima encomenda</small><strong>'+esc(next?dateText(next):'Sem prazos')+'</strong></div>'+
-    '<div class="card"><small>Datas por confirmar</small><strong>'+review+'</strong></div>';
-  host.querySelector('.op-status').textContent=rows.length+' de '+data.plan.entries.length+' oportunidades';
+    '<div class="coal"><small>Total do ano</small><strong>'+data.plan.entries.length+'</strong></div>'+
+    '<div class="sun"><small>Próxima encomenda</small><strong>'+esc(next?dateText(next):'Sem prazos')+'</strong></div>'+
+    '<div class="scarlet"><small>Datas por confirmar</small><strong>'+review+'</strong></div>';
+  const total=data.plan.entries.length;
+  host.querySelector('.op-status').textContent=rows.length+' de '+total+(total===1?' oportunidade':' oportunidades');
+  host.querySelector('[data-op-action=reset]').hidden=Object.keys(defaults).every(key=>filter[key]===defaults[key]);
   list.innerHTML=listing(data.plan,rows,data.marks,today);
 }
 function picker(data){
@@ -105,18 +107,30 @@ function picker(data){
     field('month','Mês',[['','Todos os meses'],...pickMonths.map(x=>[x,niceMonth(x)])])+
     field('state','Estado',[['','Todos os estados'],...Object.entries(progressStates),['late','Prazo ultrapassado'],['review','Data por confirmar']]);
 }
-function draw(host,data,message=''){
-  host.innerHTML='<section class="card op-welcome"><div><h2>'+(data.plan?'Plano anual '+data.plan.year:'Importar plano de oportunidades')+'</h2>'+
-    '<p class="muted">Distingue a encomenda do início MEA e do limite de entrada do stock. Os dados ficam só neste navegador, sem envio para o GitHub ou para o site.</p></div>'+
-    '<label class="btn primary op-import">'+icon('Upload')+'<span>Importar plano JSON</span><input type="file" accept=".json,application/json" data-op-file></label>'+
-    '<p class="op-message" role="status">'+esc(message)+'</p>'+
-    (data.plan?'<details><summary>Gerir dados locais</summary><p class="muted">Remover apaga o plano e os estados deste navegador. Mantém o ficheiro original para voltar a importar.</p>'+btn('clear','Remover plano local','danger-link')+'</details>':'')+
-    '</section>'+
-    (data.plan?'<div class="op-counts"></div><section class="card op-filter"><h2>Consultar oportunidades</h2>'+
-      '<label>Pesquisar <input type="search" class="op-search" value="'+esc(filter.query)+'" placeholder="Produto, secção ou data"></label>'+
-      '<div class="op-fields">'+picker(data)+'</div><p class="muted op-status" role="status"></p></section>'+
-      '<div class="op-list"></div>':'');
-  if(data.plan)updateList(host,data);
+function draw(host,data,message='',protectedPlan=false){
+  const upload=`<label class="btn primary op-import">${icon('Upload')}<span>Importar plano JSON</span>
+      <input type="file" accept=".json,application/json" data-op-file></label>`;
+  const manage=`<details><summary>Gerir dados locais</summary>
+      <p class="muted">O plano e os estados ficam neste navegador. Mantém o ficheiro original para voltar a importar.</p>
+      <div class="op-entry-actions">${upload}${btn('clear','Remover plano local','danger-link')}</div>
+    </details>`;
+  const title=data.plan?'Plano anual '+data.plan.year:'Importar plano de oportunidades';
+  const info=data.plan?'':'<p class="muted">Consulta os prazos de encomenda, o início MEA e a entrada de stock. O ficheiro fica apenas neste navegador.</p>';
+  host.innerHTML=`<section class="card op-welcome${data.plan?' compact':''}">
+    <div><h2>${title}</h2>${info}</div>
+    ${protectedPlan?'':data.plan?manage:upload}
+    <p class="op-message" role="status">${esc(message)}</p>
+  </section>`;
+  if(!data.plan)return;
+  host.insertAdjacentHTML('beforeend',`<div class="op-counts"></div>
+    <section class="card op-filter">
+      <h2>Consultar <b>oportunidades</b></h2>
+      <label>Pesquisar <input type="search" class="op-search" value="${esc(filter.query)}" placeholder="Produto, secção ou data"></label>
+      <div class="op-fields">${picker(data)}</div>
+      <div class="op-status-line"><p class="muted op-status" role="status"></p>${btn('reset','Limpar filtros','text-btn')}</div>
+    </section>
+    <div class="op-list"></div>`);
+  updateList(host,data);
 }
 export function mountOpportunities(host,privateHost=false){
   let data=empty(), loadingError='';
@@ -124,6 +138,8 @@ export function mountOpportunities(host,privateHost=false){
   let usingProtected=false;
   draw(host,data,loadingError);
   if(privateHost){
+    host.setAttribute('aria-busy','true');
+    host.querySelector('.op-welcome .muted').textContent='A consultar a sessão privada…';
     host.querySelector('.op-import').hidden=true;
     host.querySelector('.op-welcome h2').textContent='A carregar o plano anual';
     const target=host;
@@ -138,18 +154,33 @@ export function mountOpportunities(host,privateHost=false){
         const marks=Object.fromEntries(plan.entries.filter(x=>x.status==='planned'&&['ordered','received'].includes(markFor(previous,x.id))).map(x=>[x.id,previous[x.id]]));
         // A resposta privada não é guardada em texto no navegador.
         data={plan,marks};usingProtected=true;
-        draw(host,data,'Plano carregado da sessão privada.');
-        host.querySelector('.op-import').hidden=true;
-        host.querySelector('.op-welcome details').hidden=true;
-      }catch{if(target.isConnected)host.querySelector('.op-message').textContent='Não foi possível carregar o plano privado.';}
+        draw(host,data,'Plano da sessão privada. As marcações ficam neste navegador.',true);
+      }catch{
+        if(!target.isConnected)return;
+        host.querySelector('.op-welcome h2').textContent='Plano indisponível';
+        host.querySelector('.op-welcome .muted').textContent='Verifica a ligação e tenta novamente.';
+        host.querySelector('.op-message').innerHTML=btn('retry','Tentar novamente');
+      }finally{host.removeAttribute('aria-busy');}
     }
+    host.addEventListener('click',event=>{
+      if(!event.target.closest('[data-op-action="retry"]'))return;
+      host.setAttribute('aria-busy','true');
+      host.querySelector('.op-welcome h2').textContent='A carregar o plano anual';
+      host.querySelector('.op-welcome .muted').textContent='A consultar a sessão privada…';
+      host.querySelector('.op-message').replaceChildren();
+      void readProtectedPlan();
+    });
     void readProtectedPlan();
   }
 
-  const message=text=>{host.querySelector('.op-message').textContent=text;};
+  const message=text=>{
+    const region=host.querySelector('.op-message');
+    region.classList.add('error');
+    region.textContent=text;
+  };
   host.addEventListener('change',async e=>{
     const el=e.target;
-    if(el.matches('[data-op-file]')){
+    if(!privateHost&&el.matches('[data-op-file]')){
       const file=el.files[0];if(!file)return;
       try{
         if(file.size>packSize)throw Error('O ficheiro excede o tamanho permitido.');
@@ -159,7 +190,8 @@ export function mountOpportunities(host,privateHost=false){
         const old=new Map(data.plan?.entries.map(x=>[x.id,JSON.stringify(x)])||[]);
         const marks=Object.fromEntries(plan.entries.filter(x=>old.get(x.id)===JSON.stringify(x)&&markFor(data.marks,x.id)).map(x=>[x.id,data.marks[x.id]]));
         const next={plan,marks};localStorage.setItem(key,JSON.stringify(next));data=next;
-        draw(host,data,'Plano importado: '+plan.entries.length+' oportunidades.');
+        draw(host,data,'Plano importado com '+plan.entries.length+(plan.entries.length===1?' oportunidade.':' oportunidades.'));
+        host.querySelector('.op-message').classList.add('success');
         host.querySelector('.op-search')?.focus({preventScroll:true});
       }catch(err){
         message(err?.name==='QuotaExceededError'?'Não há espaço para guardar. Mantive o plano anterior.':err?.message||'Não foi possível importar.');
@@ -181,9 +213,27 @@ export function mountOpportunities(host,privateHost=false){
     const target=e.target.closest('[data-op-action]');if(!target)return;
     const action=target.dataset.opAction;
     try{
-      if(action==='clear'){
+      if(action==='reset'&&data.plan){
+        Object.assign(filter,defaults);
+        host.querySelector('.op-fields').innerHTML=picker(data);
+        const search=host.querySelector('.op-search');
+        search.value='';
+        updateList(host,data);
+        search.focus({preventScroll:true});
+        return;
+      }
+      if(action==='clear'&&!privateHost){
+        host.querySelector('.op-welcome details').innerHTML='<summary>Gerir dados locais</summary><p role="alert">Apagar o plano e todas as marcações deste navegador?</p><div class="op-entry-actions">'+btn('cancel','Cancelar')+btn('confirm-clear','Apagar plano','primary')+'</div>';
+        host.querySelector('[data-op-action="cancel"]').focus();
+        return;
+      }
+      if(action==='cancel'&&!privateHost){
+        draw(host,data);
+        host.querySelector('summary')?.focus();return;
+      }
+      if(action==='confirm-clear'&&!privateHost){
         localStorage.removeItem(key);data=empty();
-        Object.assign(filter,{query:'',category:'',month:'',basis:'orderDate',state:''});
+        Object.assign(filter,defaults);
         draw(host,data,'Plano removido deste navegador.');host.querySelector('[data-op-file]').focus();return;
       }
       const id=target.closest('[data-op-id]')?.dataset.opId;
