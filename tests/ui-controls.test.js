@@ -21,10 +21,10 @@ test('Pesquisa de pedidos cruza estado e cliente e normaliza telefones formatado
 
 test('Os controlos próprios são carregados e ficam disponíveis offline, sem confirmação nativa de eliminação',()=>{
   const file=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-  assert.match(file('faro.html'),/href="ui\.css"/);
+  assert.match(file('index.html'),/href="ui\.css"/);
   assert.match(file('sw.js'),/'ui\.css'/);
   assert.match(file('sw.js'),/'src\/ui-select\.js'/);
   assert.match(file('src/app.js'),/installSiteSelects\(\)/);
-  assert.match(file('faro.html'),/id="ped-delete-confirm"/);
+  assert.match(file('index.html'),/id="ped-delete-confirm"/);
   assert.doesNotMatch(file('pedidos/painel.js'),/\bconfirm\(/);
 });

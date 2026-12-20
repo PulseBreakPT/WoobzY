@@ -87,7 +87,7 @@ export function createPrivateServer(env=process.env,clock=Date.now){
   const version=createHmac('sha256',cfg.pepper).update('session-version:'+cfg.pin).digest('hex');
   db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=1000; CREATE TABLE IF NOT EXISTS attempts (at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS attempt_time ON attempts(at); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, version TEXT NOT NULL);');
   const files=staticFiles();
-  const main=readFileSync(join(project,'faro.html'),'utf8').replace('<head>','<head><meta name="woobzy-private" content="1"><meta name="robots" content="noindex,nofollow">');
+  const main=readFileSync(join(project,'index.html'),'utf8').replace('<head>','<head><meta name="woobzy-private" content="1"><meta name="robots" content="noindex,nofollow">');
   const session=db.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>? AND version=?');
   const drop=db.prepare('DELETE FROM sessions WHERE id=?');
   const expired=db.prepare('DELETE FROM sessions WHERE expires<=? OR version<>?');

@@ -9,5 +9,5 @@ for(const folder of ['src','assets'])for(const item of readdirSync(join(root,fol
   if(item.isFile()&&/^[a-z0-9_.-]+\.(js|svg|webp|png|woff)$/i.test(item.name))allow.push(folder+'/'+item.name);
 }
 for(const file of allow){
-  const to=join(dest,file);mkdirSync(dirname(to),{recursive:true});copyFileSync(join(root,file==='index.html'?'faro.html':file),to);
+  const to=join(dest,file);mkdirSync(dirname(to),{recursive:true});copyFileSync(join(root,file),to);
 }
