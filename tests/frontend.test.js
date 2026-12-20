@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createState, startDay, setStatus, parseBackup} from '../src/model.js';
-import {barKey, barOptions, content, mobile, results, shell} from '../src/views.js';
+import {createState, startDay, setStatus, parseBackup, tasksFor} from '../src/model.js';
+import {
+  barKey, barOptions, content, mobile, results, shell, zoneSheet, roundBookmark,
+  matchingTasks, filterLabel, filterForm
+} from '../src/views.js';
 import {loginPage} from '../server/login-page.js';
 
 const clock={date:'2026-12-20',time:'09:10'};
@@ -188,4 +191,77 @@ test('A agenda e as vistas por zona e hora têm grupos independentes sem duplica
     assert.equal(output.match(/data-act="toggle"/g).length,state.records.length);
     assert.equal((output.match(/id="now-line"/g)||[]).length,screen.sort==='zone'?0:1);
   }
+});
+
+test('Zonas abre as pendentes e só permite iniciar rondas com trabalho por fazer',()=>{
+  const tasks=tasksFor(day(),clock.date);
+  const boxes=tasks.filter(r=>r.zone==='Caixas');
+  const first=zoneSheet(tasks,clock);
+  assert.equal((first.match(/data-act="guide-zone"/g)||[]).length,5);
+  assert.match(first,/data-value="Caixas" data-scope="pending"/);
+  assert.match(first,/1 em atraso/);
+  for (const task of boxes) setStatus(task,1,clock.date);
+  const next=zoneSheet(tasks,clock);
+  assert.match(next,/data-value="Caixas" data-scope="all"/);
+  assert.doesNotMatch(next,/data-act="guide-zone" data-value="Caixas"/);
+  assert.match(next,/aria-label="Caixas" max="3" value="3"/);
+  const empty=zoneSheet([],clock);
+  assert.equal((empty.match(/Sem tarefas/g)||[]).length,5);
+  assert.doesNotMatch(empty,/guide-zone|Infinity|NaN/);
+});
+
+test('O filtro antecipa a lista do separador atual sem alterar os dados',()=>{
+  const state=day();
+  const tasks=tasksFor(state,clock.date);
+  setStatus(tasks[0],1,clock.date);
+  const initial=structuredClone(state);
+  for (const [tab,count] of [['pending',13],['done',1],['high',2],['late',2],['all',14]]) {
+    const current={...ui,tab,page:'tarefas'};
+    assert.equal(matchingTasks(tasks,current).subset.length,count);
+    assert.equal(filterLabel(tasks,current),count===1?'Ver 1 tarefa':`Ver ${count} tarefas`);
+    assert.equal((content(state,current).match(/class="row-label"/g)||[]).length,count);
+  }
+  assert.deepEqual(state,initial);
+});
+
+test('As opções do painel de filtros correspondem à seleção, incluindo prioridade zero',()=>{
+  const tasks=tasksFor(day(),clock.date);
+  const current={...ui,zone:'Caixas',priority:'0',sort:'time'};
+  const form=filterForm(current,tasks);
+  assert.match(form,/name="zone" value="Caixas" checked/);
+  assert.match(form,/name="priority" value="0" checked/);
+  assert.match(form,/name="sort" value="time" checked/);
+  assert.equal((form.match(/ checked/g)||[]).length,3);
+  assert.match(form,/aria-live="polite">Aplicar · 1 tarefa/);
+  assert.equal(filterLabel(tasks,{...current,tab:'done'}),'Aplicar · 0 tarefas');
+});
+
+test('A retoma usa o identificador, respeita a zona e expira ao mudar de dia',()=>{
+  const tasks=tasksFor(day(),clock.date);
+  const task=tasks.find(r=>r.zone==='Topos');
+  const paused={date:clock.date,zone:task.zone,id:task.id};
+  assert.equal(roundBookmark([...tasks].reverse(),{...ui,paused}),task);
+  for(const key of [{date:'2026-12-19'},{zone:'Caixas'},{id:'removida'}]){
+    assert.equal(roundBookmark(tasks,{...ui,paused:{...paused,...key}}),undefined);
+  }
+  assert.equal(roundBookmark(tasks,{...ui,paused:{...paused,zone:''}}),task);
+  setStatus(task,1,clock.date);
+  assert.equal(roundBookmark(tasks,{...ui,paused}),undefined);
+});
+
+test('Só existe uma ação de retoma e a planta fica acessível durante a ronda',()=>{
+  const state=day();
+  const {id,zone}=state.records[0];
+  const paused={id,zone,date:clock.date};
+  for (const page of ['inicio','planta','agenda']) {
+    const current={...ui,paused,page};
+    const screen=shell(state,current,content(state,current));
+    assert.equal((screen.match(/data-act="resume"/g)||[]).length,1);
+    assert.doesNotMatch(screen,/data-act="start-round"/);
+  }
+  const guided={...ui,paused,page:'ronda',roundMode:'focus',roundZone:zone,roundIndex:0};
+  const screen=shell(state,guided,content(state,guided));
+  assert.doesNotMatch(screen,/data-act="resume"/);
+  assert.match(screen,/class="step-tools">[^]*?data-act="go" data-value="planta"/);
+  assert.match(screen,/Em atraso · 40 min/);
 });
