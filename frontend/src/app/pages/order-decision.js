@@ -49,11 +49,24 @@ export function orderDecision(order, shortcut = '', context = false, options = {
     return [key,label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
   })
     .filter(([,,value])=>typeof value === 'string' && value.trim());
-  if (options.statesOnly) return labels.length ? renderStates(labels, options) : '';
+  if (options.statesOnly) {
+    // When both dimensions mean the same completed handover, show one value
+    // and keep both dimensions identified. Never infer this from state alone.
+    const operational = labels.find(([key])=>key==='operational');
+    const logistics = labels.find(([key])=>key==='logistics');
+    if (order.delivery_completed && logistics && d.dimensions.logistics==='delivered' &&
+        ['entregue','levantada','levantado'].includes(fold(operational?.[2]).trim()) &&
+        (order.delivery_required===false || fold(operational?.[2]).trim()==='entregue')) {
+      operational[1]='Operacional e logística';
+      labels.splice(labels.indexOf(logistics),1);
+    }
+    return labels.length ? renderStates(labels, options) : '';
+  }
   const blockers = (Array.isArray(d.blockers) ? d.blockers : []).map(value => {
     if (typeof value === 'string') return value;
     if (value?.kind==='explicit') return value.reason || 'Bloqueio registado';
     if (value?.kind==='supplier_late') return 'Fornecedor atrasado: ' + (value.item || 'artigo sem designação');
+    if (value?.kind==='item_pending' && options.itemsVisible) return '';
     if (value?.kind==='item_pending') return 'Por receber: ' + (value.item || 'artigo sem designação');
     return '';
   }).filter(value=>typeof value === 'string' && value.trim());
@@ -66,7 +79,11 @@ export function orderDecision(order, shortcut = '', context = false, options = {
     if (!key || mentioned.has(key)) return false;
     mentioned.add(key); return true;
   });
-  const reasons = unique([...blockers,...(Array.isArray(d.justification)?d.justification.filter(reason=>typeof reason==='string'):[])]);
+  const generatedDuplicate = reason => (options.itemsVisible &&
+    /^(?:\d+ linhas? por receber|\d+ linhas? com unidades já recebidas por entregar)\.$/u.test(reason)) ||
+    (options.factsVisible && reason === 'Sem responsável atribuído.' && !order.assignee_name) ||
+    (shown?.code==='settle' && reason === 'Entrega ou levantamento registado; o saldo ainda está por regularizar.');
+  const reasons = unique([...blockers,...(Array.isArray(d.justification)?d.justification.filter(reason=>typeof reason==='string' && !generatedDuplicate(reason)):[])]);
   if (context && !labels.length && !reasons.length && !factors.length && !d.if_ignored) return '';
   return `<section class="decision-panel${context?' decision-context-panel':''}" data-ink="${tone}" aria-labelledby="order-decision-title"${context?'':' data-testid="order-decision"'}>
     ${context ? '<h2 id="order-decision-title">Fundamentação</h2>' : `<div class="decision-action">

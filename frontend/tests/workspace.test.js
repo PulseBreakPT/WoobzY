@@ -133,8 +133,8 @@ test('progresso distingue unidades recebidas, entregues e pagamentos em cêntimo
   assert.match(page,/aria-label="Recebidas"[^>]+value="5" max="8"/);
   assert.match(page,/aria-label="Entregues"[^>]+value="2" max="8"/);
   assert.match(page,/aria-label="Valor recebido"[^>]+value="560" max="1600"/);
-  assert.match(page,/1 artigo por receber/);
-  assert.match(page,/1 artigo por receber/);
+  assert.match(page,/Receções a confirmar/);
+  assert.match(page,/Receções a confirmar/);
   assert.doesNotMatch(page,/&lt;Peça&gt;<\/span><b>3 por receber/);
   order.items[0].qty=0;
   order.payment={total_cents:0,paid_cents:0,outstanding_cents:0};
