@@ -9,8 +9,16 @@ const tones={draft:'blue',converting:'amber',converted:'green',cancelled:'neutra
 const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro'};
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
-  return pageHeading('Orçamentos','Cria propostas e acompanha o que foi aceite ou ainda aguarda resposta.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
-    `<form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>` +
+  const active=f.state || '', filters=Boolean(active || f.q);
+  return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
+    `<section class="queue-tools" aria-label="Consulta de orçamentos">
+      <div class="period-switch" role="group" aria-label="Filtrar orçamentos por estado">
+      ${[['','Todos'],...Object.entries(states)].map(([key,title])=>
+        `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
+      </div>
+      <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
+      ${filters?button('quote-reset','Limpar filtros','','text-btn'):''}
+    </section>` +
     recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
       <span class="quote-key">${icon('FileText',16)}${html(q.number)}</span>
       <span class="record-main"><strong>${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>
@@ -75,6 +83,16 @@ export const commercialActions={
   'quote-edit':app=>openOrderEditor(app,app.quoteDetail,true),
   'quote-pdf':(app,el)=>download('/quotes/'+el.dataset.value+'/pdf','orcamento.pdf'),
   'order-pdf':(app,el)=>download('/orders/'+el.dataset.value+'/pdf','encomenda.pdf'),
+  'quote-state'(app,el) {
+    const next=el.dataset.value;
+    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||Object.hasOwn(states,next))) return;
+    app.quoteFilters={...app.quoteFilters,state:next,offset:0};
+    return app.reload();
+  },
+  'quote-reset'(app) {
+    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]) return;
+    app.quoteFilters={}; return app.reload();
+  },
   'quote-page':(app,el)=>{app.quoteFilters={...app.quoteFilters,offset:Number(el.dataset.value)};return app.reload();},
   'quote-cancel'(app){const q=app.quoteDetail;app.confirm({title:'Cancelar orçamento',text:'O orçamento ficará cancelado e disponível no histórico.',label:'Cancelar orçamento',run:async()=>{await api('/quotes/'+q.id+'/cancel',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.reload();}});},
   'quote-convert'(app){const q=app.quoteDetail;app.confirm({title:'Confirmar orçamento',text:'Confirme que o cliente aceitou a proposta. Será criada uma encomenda com os dados do orçamento.',label:'Converter',run:async()=>{const order=await api('/quotes/'+q.id+'/convert',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.go('encomendas/'+order.id);}});},
@@ -112,7 +130,7 @@ export const commercialActions={
   }
 };
 export const commercialForms={
-  'quote-search':(app,el,data)=>{app.quoteFilters={q:data.q,offset:0};return app.reload();},
+  'quote-search':(app,el,data)=>{app.quoteFilters={...app.quoteFilters,q:data.q,offset:0};return app.reload();},
   async 'block-save'(app,el,data){const b=app.blockEdit;await api('/orders/'+b.id+'/block',{method:'POST',body:{blocked:b.blocked,reason:data.reason||'',expected_updated_at:b.version}});app.dismiss();await app.reload();app.toast('Bloqueio atualizado.');},
   async 'payment-save'(app,el,data) {
     const b=app.paymentEdit;
