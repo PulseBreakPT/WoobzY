@@ -15,4 +15,4 @@ COPY --from=frontend /app/frontend/build /app/frontend/build
 RUN useradd --system --uid 10001 cais
 USER cais
 EXPOSE 8000
-CMD ["sh", "-c", "exec uvicorn server:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn hosting:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -1,3 +1,4 @@
+import AuthLayout from "./AuthLayout.jsx";
 import { useEffect, useState } from "react";
 import { BACKEND_URL } from "../app/backend-url.js";
 import { useNavigate } from "react-router-dom";
@@ -71,6 +72,7 @@ export default function ClerkAuthProvider({ children }) {
     const load = async (attempt = 0) => {
       try {
         const cfg = await (await fetch(`${BACKEND_URL}/api/clerk/config`)).json();
+        if (cfg.maintenance && !cancelled) return setUnavailable(true);
         if (cfg.enabled) return cancelled || setConfig(cfg);
       } catch {}
       if (cancelled) return;
@@ -84,7 +86,11 @@ export default function ClerkAuthProvider({ children }) {
     return () => { cancelled = true; };
   }, []);
 
-  if (unavailable) return <p style={{ padding: 24 }} data-testid="auth-unavailable">O início de sessão está indisponível neste momento. Atualize a página para tentar novamente.</p>;
+  if (unavailable) return <AuthLayout><section data-testid="auth-unavailable" role="status" style={{maxWidth:360,padding:24}}>
+    <h1>Início de sessão indisponível</h1>
+    <p style={{margin:"16px 0",lineHeight:1.55}}>A ligação ao serviço de autenticação ainda não está disponível. Tenta novamente mais tarde.</p>
+    <button type="button" onClick={()=>window.location.reload()} style={{background:"#c7102e",color:"white",border:0,borderRadius:10,padding:"12px 18px",cursor:"pointer"}}>Tentar novamente</button>
+  </section></AuthLayout>;
   if (!config) return null;
   return (
     <ClerkProvider
