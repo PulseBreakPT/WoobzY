@@ -43,8 +43,17 @@ export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
   const writable=app.can('payment:manage') && order.can_edit && !order.cancellation;
   const showMovements = app.can('payment:manage') && movements.length;
   const singlePayment = compactLedger && showMovements && movements.length===1 && movements[0].kind==='payment' && movements[0].amount_cents===p.paid_cents;
+  const ledger = showMovements ? movements.reduce((totals, movement) => {
+    const {kind,amount_cents:amount}=movement;
+    if (!['payment','refund'].includes(kind) || !Number.isSafeInteger(amount) || amount<=0) totals.valid=false;
+    else totals[kind]+=amount;
+    return totals;
+  },{payment:0,refund:0,valid:true}) : null;
+  const showBreakdown = Boolean(ledger?.valid && ledger.refund > 0 &&
+    Number.isSafeInteger(ledger.payment) && Number.isSafeInteger(ledger.refund) &&
+    ledger.payment - ledger.refund === p.paid_cents);
   const progress = p.total_cents > 0 && p.paid_cents >= 0 && p.paid_cents <= p.total_cents
-    ? `<progress aria-label="Valor recebido" aria-valuetext="${money(p.paid_cents/100)} de ${money(p.total_cents/100)}" value="${Number(p.paid_cents)}" max="${Number(p.total_cents)}"></progress>` : '';
+    ? `<progress aria-label="${ledger?.refund ? 'Valor recebido líquido' : 'Valor recebido'}" aria-valuetext="${money(p.paid_cents/100)} de ${money(p.total_cents/100)}" value="${Number(p.paid_cents)}" max="${Number(p.total_cents)}"></progress>` : '';
   return `<section class="page-section" tabindex="-1" id="payments">
     <div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">
       ${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}
@@ -53,7 +62,8 @@ export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
     </div></div>
     ${!singlePayment || showSummary ? `<div class="payment-balance"><dl class="detail-grid">
       ${showSummary ? `<div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div>` : ''}
-      ${singlePayment ? '' : `<div data-ink="${p.paid_cents>0 ? 'green' : 'neutral'}"><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div>`}
+      ${showBreakdown ? `<div><dt>Total de pagamentos</dt><dd>${money(ledger.payment/100)}</dd></div><div><dt>Total de reembolsos</dt><dd>${money(ledger.refund/100)}</dd></div>` : ''}
+      ${singlePayment ? '' : `<div data-ink="${p.paid_cents>0 ? 'green' : 'neutral'}"><dt>${ledger?.refund ? 'Recebido líquido' : 'Recebido'}</dt><dd>${money(p.paid_cents/100)}</dd></div>`}
       ${showSummary ? `<div data-ink="${p.outstanding_cents>0 ? 'amber' : p.outstanding_cents===0 ? 'green' : 'blue'}"><dt>${p.outstanding_cents<0?'Crédito':'Por receber'}</dt><dd>${money(Math.abs(p.outstanding_cents)/100)}</dd></div>` : ''}
     </dl>${progress}</div>` : ''}
     <p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>
