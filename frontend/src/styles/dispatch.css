@@ -754,3 +754,27 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
   :is(.decision-dimensions,.item-balances,.stock-balances) > [data-ink] {box-shadow:none}
   .order-line:is(.late,.today) {box-shadow:none}
 }
+
+/* Painel inspirado em briefings de operação: números dourados, títulos recortados
+   a vermelho e listas em papel quente, sem pintar a grelha inteira. */
+.dispatch-open strong {
+  color:var(--yellow);
+  font-size:clamp(2.4rem,4.2vw,3.8rem);
+}
+.dispatch-open span:last-of-type {color:#f5eede}
+.dispatch-open::before {
+  content:"";position:absolute;inset:0 auto auto 0;width:clamp(40px,10%,88px);
+  height:3px;background:var(--yellow);border-radius:0 0 4px 0;
+}
+:is(.dashboard-section,.workspace .page-section) .section-heading > h2 {
+  border-inline-start:3px solid var(--red-ink);
+  padding-inline-start:9px;
+}
+.deadline-table > .schedule-row:nth-of-type(even):not(:hover):not(:focus-visible) {
+  background:var(--stripe);
+}
+@container workspace (min-width:711px) {
+  .order-entry:nth-child(even) > .order-line:not(:hover):not(:focus-visible) {
+    background:var(--stripe);
+  }
+}
