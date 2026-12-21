@@ -1,0 +1,12 @@
+# Only the historic entry point belongs on Pages; the application runs on its private API host.
+exclude:
+  - backend
+  - frontend
+  - memory
+  - test_reports
+  - tests
+  - docs
+  - README.md
+  - auth_testing.md
+  - design_guidelines.json
+  - Dockerfile
