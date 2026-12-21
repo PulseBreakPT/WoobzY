@@ -35,4 +35,4 @@ def catalog_query(kind, raw):
     exact_tax = {"tax_id": {"$regex": rf"^(?:[Pp][Tt]{_SEPARATOR})?{pattern}$"}}
     if nif:
         return exact_tax if len(digits) == 9 else plain
-    return {"$or": [plain, {"phone": {"$regex": pattern}}, exact_tax]}
+    return {"$or": [plain, {"phone": {"$regex": pattern}}, {"contacts.phone": {"$regex": pattern}}, exact_tax]}

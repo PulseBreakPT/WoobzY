@@ -1,3 +1,4 @@
+import {captureOrderContact} from './order-customer-contact.js';
 import {fold, money, shift} from '../model.js';
 
 export function canCreateAnother(wizard, canCreate) {
@@ -34,6 +35,7 @@ export function capture(app, form) {
   for (const key of ['location_id','title','customer_id','supplier_id','reference','total','status_id','priority_id','assignee_id','due_date','delivery_address','notes']) {
     if (key in values) w.draft[key] = values[key];
   }
+  if (w.step===0) captureOrderContact(w.draft,values);
   if (w.step === 1 && app.session.tenant.fields.items) {
     w.draft.items = [...form.querySelectorAll('[data-item]')].map(row => {
       const value = key => values[`item_${row.dataset.item}_${key}`];
@@ -64,7 +66,7 @@ export function wizardOwner(app) {
 
 export function warnings(app) {
   const w = app.orderWizard, d = w.draft, result = [];
-  if (!d.customer_id) result.push(['blue','Cliente não definido','Pode associar um cliente mais tarde.']);
+  if (!d.customer_id && !d.customer_contact) result.push(['blue','Cliente não definido','Pode associar um cliente mais tarde.']);
   const complete = completionFromDraft(d);
   if (!complete && !d.due_date) result.push(['amber','Sem prazo de entrega ou levantamento','A encomenda não aparecerá no calendário de entregas.']);
   else if (!complete && d.due_date < app.clock.date) result.push(['red','A data prevista já passou','A encomenda ficará assinalada como atrasada se estiver em aberto.']);

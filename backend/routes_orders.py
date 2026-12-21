@@ -5,7 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from commercial import payment_summary, cents, location_name, outstanding_orders_filter
@@ -48,12 +48,50 @@ class ItemIn(BaseModel):
         return value.strip() if isinstance(value, str) else value
 
 
+class OrderContactIn(BaseModel):
+    first_name: str = Field("", max_length=120)
+    last_name: str = Field("", max_length=120)
+    phone: str = Field("", max_length=32)
+    email: str = Field("", max_length=120)
+    is_company: bool = False
+    company_name: str = Field("", max_length=120)
+
+    @field_validator("first_name", "last_name", "phone", "email", "company_name", mode="before")
+    @classmethod
+    def clean_contact_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email")
+    @classmethod
+    def check_contact_email(cls, value):
+        import re
+        if value and not re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", value):
+            raise ValueError("Indique um email válido para o contacto.")
+        return value
+
+    @model_validator(mode="after")
+    def check_company_name(self):
+        if self.is_company and not self.company_name:
+            raise ValueError("Indique o nome da empresa.")
+        if not self.is_company:
+            self.company_name = ""
+        return self
+
+
+def contact_name(contact):
+    if not contact:
+        return ""
+    return contact.get("company_name") or " ".join(
+        name for name in (contact.get("first_name"), contact.get("last_name")) if name)
+
+
 class OrderIn(BaseModel):
     location_id: Optional[str] = Field(None, max_length=64)
     request_id: Optional[str] = Field(None, min_length=16, max_length=64)
     expected_updated_at: Optional[str] = Field(None, max_length=64)
     title: str = Field(min_length=1, max_length=160)
     customer_id: Optional[str] = Field(None, max_length=64)
+    customer_contact: Optional[OrderContactIn] = None
     supplier_id: Optional[str] = Field(None, max_length=64)
     reference: str = Field("", max_length=80)
     items: list[ItemIn] = Field(default_factory=list, max_length=100)
@@ -132,7 +170,7 @@ async def decorate(p: Principal, orders: list) -> list:
     for order in orders:
         for key in ("search", "tenant_id", "due_sort", "demo"):
             order.pop(key, None)
-        order["customer_name"] = customers.get(order.get("customer_id"), "")
+        order["customer_name"] = customers.get(order.get("customer_id"), "") or contact_name(order.get("customer_contact"))
         order["supplier_name"] = suppliers.get(order.get("supplier_id"), "")
         order["assignee_name"] = members.get(order.get("assignee_id"), "")
         order["created_by_name"] = members.get(order.get("created_by"), "")
@@ -337,7 +375,13 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         not_found("Estabelecimento")
     if (old or {}).get("paid_cents", 0) > cents(total):
         raise HTTPException(422, "O valor não pode ser inferior aos pagamentos registados. Registe primeiro o reembolso.")
+    customer_contact = (old or {}).get("customer_contact")
+    if "customer_contact" in body.model_fields_set:
+        customer_contact = body.customer_contact.model_dump() if body.customer_contact else None
+        if customer_contact and not any(customer_contact.values()):
+            customer_contact = None
     fields = {
+        "customer_contact": customer_contact,
         "location_id": location_id or None,
         "title": body.title.strip(), "customer_id": customer["id"] if customer else None,
         "supplier_id": supplier["id"] if supplier else None,
@@ -358,6 +402,7 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
 
 def _search(number: str, fields: dict, names: dict) -> str:
     return fold(number, fields["title"], fields["reference"], names["customer"], names["supplier"],
+                contact_name(fields.get("customer_contact")),
                 fields["notes"][:300], *[value for item in fields.get("items", [])
                                        for value in (item.get("name"), item.get("sku"), item.get("ean13"), item.get("supplier_name"))])
 
@@ -383,6 +428,8 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append(f"Prazo: {_date(old.get('due_date'))} → {_date(new['due_date'])}")
     if old.get("customer_id") != new["customer_id"]:
         lines.append(f"Cliente: {names['customer'] or 'sem cliente'}")
+    if old.get("customer_contact") != new.get("customer_contact"):
+        lines.append("Dados de contacto do pedido atualizados")
     if old.get("supplier_id") != new["supplier_id"]:
         lines.append(f"Fornecedor: {names['supplier'] or 'sem fornecedor'}")
     if old["title"] != new["title"]:

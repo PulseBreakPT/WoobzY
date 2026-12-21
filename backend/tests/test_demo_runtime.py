@@ -130,9 +130,18 @@ def run(root):
     quote = a.send("/quotes?state=draft")["items"][0]
     assert a.send("/quotes?state=converted")["total"] == 0
     assert a.send("/quotes?state=xyz", error=422) is None
-    convert = "/quotes/" + quote["id"] + "/convert"
+    quote_path = "/quotes/" + quote["id"]
+    details = {"first_name":"Ivo", "last_name":"Exemplo", "phone":"912345678", "email":"ivo@example.com",
+               "is_company":True,"company_name":"Oficina Exemplo"}
+    a.send(quote_path, "PUT", {**quote, "expected_updated_at":quote["updated_at"], "customer_contact": {**details,"company_name":""}}, error=422)
+    quote = a.send(quote_path, "PUT", {**quote, "expected_updated_at":quote["updated_at"], "customer_contact": details})
+    assert quote["customer_contact"] == details
+    quote = a.send(quote_path, "PUT", {**{k:v for k,v in quote.items() if k != "customer_contact"}, "expected_updated_at":quote["updated_at"]})
+    assert quote["customer_contact"] == details
+    convert = quote_path + "/convert"
     action = {"expected_updated_at": quote["updated_at"]}
     order = a.send(convert, "POST", action)
+    assert order["customer_contact"] == details
     assert a.send(convert, "POST", action)["id"] == order["id"]
     found = a.send("/quotes?state=converted&q=" + quote["number"])
     assert found["total"] == 1 and found["items"][0]["id"] == quote["id"]
@@ -202,6 +211,21 @@ def run(root):
     copy = a.send("/workspace/backup")["collections"]
     assert len(copy["orders"]) == 15
     assert len(copy["inventory"]) == 10
+    person = {"name":"Marta Ribeiro", "email":"marta@example.com","phone":"931 234 987"}
+    business = {"is_company": True, "company_name":"Oficina ABC", "first_name":"Rui","last_name":"Alves",
+                "email":"geral@example.com","phone":"912345678","contacts":[person]}
+    a.send("/customers", "POST", {**business,"company_name":""}, error=422)
+    a.send("/customers", "POST", {**business,"is_company":False}, error=422)
+    client = a.send("/customers", "POST", business)
+    assert client["name"] == "Oficina ABC" and client["contacts"] == [person]
+    assert a.send("/customers?q=Marta")["total"] == 1
+    assert a.send("/customers?q=931234987")["total"] == 1
+    assert b.send("/customers?q=Marta")["total"] == 0
+    assert a.send("/customers/" + client["id"], "PUT", {"name":"Oficina ABC"})["contacts"] == [person]
+    supplier = a.send("/suppliers", "POST", {"name":"Distribuidor ABC","contact_person":"Receção",
+                    "email":"geral@example.com","phone":"912345678","contacts":[person,{**person,"name":"Rita"}]})
+    assert len(supplier["contacts"]) == 2 and supplier["contact_person"] == "Receção"
+    assert a.send("/suppliers/" + supplier["id"], "PUT", {"contacts":[]})["contacts"] == []
     assert me["tenant"]["shared_inventory"] is True
     location = me["tenant"]["locations"][0]["id"]
     existing = [o for o in a.send("/orders")["items"] if not o["is_closed"] and o["location_id"] == location]
