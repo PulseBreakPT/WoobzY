@@ -22,6 +22,7 @@ import "./styles/editorial.css";
 import "./styles/action-colors.css";
 import "./styles/operations.css";
 import "./styles/hierarchy.css";
+import "./styles/reflow.css";
 
 document.getElementById("icons").innerHTML = sprite;
 
