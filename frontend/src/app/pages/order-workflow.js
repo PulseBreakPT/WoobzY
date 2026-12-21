@@ -78,7 +78,7 @@ export function orderSections(app, sequence = null) {
   links.push(['history','Histórico','History',events.length===1?'1 registo':events.length+' registos']);
   if (sequence) {
     const all = new Map(links.map(link=>[link[0],link]));
-    all.set('context',['context','Acompanhamento','ListChecks','Risco e contexto']);
+    all.set('context',['context','Contexto','ListChecks','Risco e tarefas']);
     all.set('data',['data','Dados','Tag','Referências e morada']);
     links = sequence.map(key=>all.get(key)).filter(Boolean);
   }
