@@ -11,6 +11,7 @@ from pymongo.errors import DuplicateKeyError
 from authz import Principal, current_principal, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
 from core import day, new_id, now_iso, text_query, db
 from operational import risk, rules
+from decision import decide
 from routes_catalog import SPECS
 from routes_orders import SORTS, decorate, order_query
 
@@ -60,12 +61,21 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
     refs = await orders.find({"id": {"$in": [e["order_id"] for e in events]}},
                              projection={"id": 1, "number": 1, "title": 1})
     labels = {o["id"]: o for o in refs}
-    candidates = await orders.find(pending_delivery, sort=[("due_sort", 1), ("priority_rank", -1)], limit=100)
+    # Evaluate a bounded working set; include blocked and undated records
+    # regardless of where they would fall in the deadline ordering.
+    deadline_candidates = await orders.find(pending_delivery, sort=[("due_sort", 1), ("priority_rank", -1)], limit=100)
+    blocked_candidates = await orders.find({**open_q, "blocked": True}, sort=[("updated_at", 1)], limit=100)
+    undated_candidates = await orders.find({**pending_delivery, "due_date": None}, sort=[("updated_at", 1)], limit=100)
+    candidates = {order["id"]: order for order in deadline_candidates + blocked_candidates + undated_candidates}
+    settings = rules(p.tenant)
+    statuses = {status["id"]: status for status in p.tenant["statuses"]}
     risk_rows = []
-    for order in candidates:
-        r = risk(order, today, rules(p.tenant))
-        if r["level"] == "high":
-            risk_rows.append({"id": order["id"], "number": order["number"], "title": order["title"], **r})
+    for order in candidates.values():
+        r = risk(order, today, settings)
+        decision = decide(order, today, settings, status=statuses.get(order.get("status_id")), priorities=p.tenant["priorities"])
+        if r["level"] == "high" or decision["priority_level"] in {"critical", "urgent"}:
+            risk_rows.append({"id": order["id"], "number": order["number"], "title": order["title"], **r, "decision": decision})
+    risk_rows.sort(key=lambda row: -row["decision"]["priority_score"])
     financial = await orders.aggregate([{"$match": scope}, {"$group": {"_id": None,
         "paid_cents": {"$sum": {"$ifNull": ["$paid_cents", 0]}},
         "open_balance": {"$sum": {"$cond": [{"$eq": ["$is_closed", False]},

@@ -117,6 +117,14 @@ def test_edit_persistence_delivery_and_deadline_counts(env):
     o=env['create']('admin','orders',body)
     before=call('admin','GET','/dashboard').json()
     r=call('admin','PUT','/orders/'+o['id'],json={**body,'delivery_completed':True,'notes':'TEST_updated'})
+    assert r.status_code==422
+    for index, item in enumerate(o['items']):
+        progress = call('admin','POST','/orders/'+o['id']+'/progress',json={
+            'index':index, 'received_qty':item['qty'], 'delivered_qty':item['qty'],
+            'expected_updated_at':o['updated_at']})
+        assert progress.status_code==200, progress.text
+        o=call('admin','GET','/orders/'+o['id']).json()['order']
+    r=call('admin','PUT','/orders/'+o['id'],json={**body,'delivery_completed':True,'notes':'TEST_updated'})
     assert r.status_code==200
     saved=call('admin','GET','/orders/'+o['id']).json()['order']
     assert saved['delivered_at'] and saved['delivery_completed'] and not saved['is_closed']

@@ -1,4 +1,5 @@
 import {button, html, icon} from '../ui.js';
+import {decisionSummary} from './order-decision.js';
 
 const task = (count, label, filter, value, test, symbol) => count ?
   `<button type="button" class="attention-link" data-act="dashboard-filter" data-filter="${filter}" data-value="${value}" data-testid="guidance-${test}">
@@ -22,6 +23,6 @@ export function guidance(app, data) {
     ${tasks}
     ${risks.length ? `<details class="risk-list"><summary>${icon('TriangleAlert',18)}<span>Recomendações</span><b>${risks.length}</b>${icon('ChevronDown',16)}</summary>
       ${risks.map(r=>`<button type="button" data-act="go" data-value="encomendas/${html(r.id)}">
-        <strong>${html(r.number)} · ${html(r.title)}</strong><span>${html(r.action)}</span></button>`).join('')}</details>` : ''}
+        <strong>${html(r.number)} · ${html(r.title)}</strong><span>${html(decisionSummary(r)?.action || r.action)}</span></button>`).join('')}</details>` : ''}
   </section>`;
 }

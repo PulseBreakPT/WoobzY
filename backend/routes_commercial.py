@@ -194,7 +194,7 @@ async def supplier_performance(supplier_id: str, p: Principal = Depends(require(
         not_found("Fornecedor")
     query = {"items.supplier_id": supplier_id, **p.order_scope()}
     rows = await p.repo("orders").find(query, limit=1000, sort=[("updated_at", -1)])
-    return {**supplier_statistics(rows, {supplier_id})[supplier_id],
+    return {**supplier_statistics(rows, {supplier_id}, include_distribution=True)[supplier_id],
             "limited": await p.repo("orders").count(query) > len(rows)}
 
 
