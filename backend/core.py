@@ -1,6 +1,5 @@
 import os
 import re
-import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -8,6 +7,7 @@ from zoneinfo import ZoneInfo
 from runtime_mode import MODE
 from motor.motor_asyncio import AsyncIOMotorClient
 from operational import rules
+from contact_search import fold, text_query
 
 if MODE == "demo":
     from demo_store import store as db
@@ -55,17 +55,6 @@ def now_iso() -> str:
 
 def new_id() -> str:
     return str(uuid.uuid4())
-
-
-def fold(*parts) -> str:
-    """Texto de pesquisa sem acentos nem maiúsculas."""
-    text = " ".join(str(p) for p in parts if p)
-    plain = "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
-    return plain.lower().strip()
-
-
-def text_query(q: str) -> list[dict]:
-    return [{"search": {"$regex": re.escape(token)}} for token in fold(q).split()[:8]]
 
 
 def today(tz: str = "Europe/Lisbon"):

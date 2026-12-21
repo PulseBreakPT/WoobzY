@@ -25,7 +25,7 @@ não permite validar dependências reais e não serve para guardar dados de clie
 | 16 | Equipas | Atribuição, visibilidade e estimativa de carga. Substituições, aprovações e passagem de turno ainda parciais. |
 | 17 | Permissões | Validação no servidor por função e abrangência da encomenda. Sem atestado de segurança; matriz granular e testes cruzados necessários. |
 | 18 | Empresas | Escopo por empresa e suporte a estabelecimentos. Validar isolamento de anexos/cache/exportações com duas empresas reais de teste e transferências entre lojas. |
-| 19 | Pesquisa | Pesquisa textual e filtros; sinal aproximado de possíveis duplicados. Sem pesquisa de linguagem natural verificada. |
+| 19 | Pesquisa | Pesquisa textual e filtros; telefone e NIF reconhecem separadores usuais na lista, pesquisa global e exportação filtrada. Sinal aproximado de possíveis duplicados; sem pesquisa de linguagem natural verificada. |
 | 20 | Auditoria | Histórico legível mais origem, motivo quando fornecido e antes/depois de alterações operacionais selecionadas. O histórico e a atualização são gravações separadas; ainda não há trilho atómico completo. |
 | 21 | Prevenção | Idempotência em operações selecionadas, revisão, limites de quantidades e concorrência otimista. Não implica sincronização offline de operações críticas. |
 | 22 | Segurança e privacidade | Autenticação Clerk disponível para configuração e funções no servidor. 2FA, política de retenção e restauro integral precisam de configuração e validação próprias; sem alegação de conformidade. |

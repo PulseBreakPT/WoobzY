@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from authz import Principal, not_found, require
-from core import fold, new_id, now_iso, text_query
+from core import fold, new_id, now_iso
+from contact_search import catalog_query
 from catalog_codes import validate_ean13
 
 router = APIRouter(prefix="/api")
@@ -55,7 +56,7 @@ def register(kind: str):
     @router.get(f"/{kind}", name=f"list_{kind}")
     async def list_items(q: str = Query("", max_length=120), limit: int = Query(50, ge=1, le=500),
                          offset: int = Query(0, ge=0), p: Principal = Depends(require("catalog:read"))):
-        query = {"$and": text_query(q)} if q.strip() else {}
+        query = catalog_query(kind, q)
         repo = p.repo(kind)
         rows = await repo.find(query, sort=[("name", 1)], skip=offset, limit=limit)
         return {"items": [_view(r) for r in rows], "total": await repo.count(query)}

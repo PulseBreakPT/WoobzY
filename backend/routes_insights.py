@@ -13,6 +13,7 @@ from core import day, new_id, now_iso, text_query, db
 from operational import risk, rules
 from decision import decide
 from routes_catalog import SPECS
+from contact_search import catalog_query
 from routes_orders import SORTS, decorate, order_query
 
 router = APIRouter(prefix="/api")
@@ -112,7 +113,7 @@ async def search(q: str = Query("", max_length=120), p: Principal = Depends(curr
         result["orders"] = await decorate(p, rows)
     if p.can("catalog:read"):
         for kind in ("customers", "suppliers", "products"):
-            rows = await p.repo(kind).find({"$and": tokens}, sort=[("name", 1)], limit=5)
+            rows = await p.repo(kind).find(catalog_query(kind, q), sort=[("name", 1)], limit=5)
             result[kind] = [{k: r.get(k, "") for k in ("id", "name", "email", "phone", "sku")} for r in rows]
     return result
 
@@ -272,6 +273,6 @@ async def export_catalog(kind: str, q: Optional[str] = Query("", max_length=120)
     if kind not in SPECS:
         raise HTTPException(404, "Exportação não encontrada.")
     name, columns = EXPORTS[kind]
-    rows = await p.repo(kind).find({"$and": text_query(q)} if (q or "").strip() else {}, sort=[("name", 1)], limit=5000)
+    rows = await p.repo(kind).find(catalog_query(kind, q), sort=[("name", 1)], limit=5000)
     data = [[_number(r.get(key)) if key == "price" else r.get(key, "") for _, key in columns] for r in rows]
     return _csv(f"{name}-{day(_tz(p))}.csv", [label for label, _ in columns], data)
