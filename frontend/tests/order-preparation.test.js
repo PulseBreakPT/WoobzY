@@ -51,3 +51,16 @@ test('não abre a lista noutra encomenda, em registo fechado ou sem permissão',
   app.orderDetail.order=sample; app.can=()=>false; open();
   assert.equal(called,1);
 });
+
+test('expõe prazos reais e não promove uma receção sem data',()=>{
+  const order={...sample,blocked:true,due_date:'2026-12-24',items:[
+    {name:'Cliente recebe antes da mercadoria',supplier_name:'<Fornecedor>',supplier_due:'2026-12-25',qty:5,received_qty:3},
+    {name:'Em atraso',supplier_due:'2026-12-20',qty:6},
+    {name:'Por definir',supplier_due:'2026-02-31',qty:2},
+  ]};
+  const text=preparationDialog(order,preparationLines(order),'2026-12-21');
+  assert.match(text,/prep-blocked/);
+  assert.match(text,/prep-receipt-overdue[\s\S]*prep-receipt-late_for_customer[\s\S]*prep-receipt-unknown/);
+  assert.match(text,/&lt;Fornecedor&gt;/);
+  assert.doesNotMatch(text,/2026-02-31/);
+});
