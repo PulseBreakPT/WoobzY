@@ -12,6 +12,7 @@ from routes_insights import router as insights_router, scheduled_alerts
 from routes_orders import router as orders_router
 from routes_order_assistance import router as order_assistance_router
 from routes_workspace import router as workspace_router
+from routes_commercial import router as commercial_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -23,6 +24,7 @@ app.include_router(catalog_router)
 app.include_router(orders_router)
 app.include_router(order_assistance_router)
 app.include_router(insights_router)
+app.include_router(commercial_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -55,10 +57,16 @@ async def create_indexes():
     await db.users.create_index("tenant_id")
     await db.tenants.create_index("id", unique=True)
     await db.invites.create_index([("email", 1), ("status", 1)])
-    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites"):
+    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets"):
         await db[name].create_index([("tenant_id", 1), ("id", 1)], unique=True)
     await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("due_sort", 1)])
     await db.orders.create_index([("tenant_id", 1), ("assignee_id", 1)])
+    await db.orders.create_index([("tenant_id", 1), ("location_id", 1), ("is_closed", 1)])
+    await db.orders.create_index([("tenant_id", 1), ("quote_id", 1)], unique=True, partialFilterExpression={"quote_id": {"$type": "string"}})
+    await db.orders.create_index([("tenant_id", 1), ("created_by", 1), ("request_id", 1)], unique=True, partialFilterExpression={"request_id": {"$type": "string"}})
+    await db.quotes.create_index([("tenant_id", 1), ("state", 1), ("updated_at", -1)])
+    await db.quotes.create_index([("tenant_id", 1), ("created_by", 1), ("request_id", 1)], unique=True, partialFilterExpression={"request_id": {"$type": "string"}})
+    await db.support_tickets.create_index([("env", 1), ("state", 1), ("updated_at", -1)])
     await db.order_events.create_index([("tenant_id", 1), ("order_id", 1), ("at", -1)])
     await db.notifications.create_index([("tenant_id", 1), ("user_id", 1), ("created_at", -1)])
     await db.notifications.create_index(

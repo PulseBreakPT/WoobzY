@@ -1,6 +1,6 @@
 import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, pageHeading, select, submit} from '../ui.js';
-import {initials, money} from '../model.js';
+import {dateTime, initials, money} from '../model.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
 const specs = {
@@ -22,6 +22,9 @@ async function editor(app, page, id = '') {
   }
   content += textarea('notes', 'Notas', row.notes, 1000);
   app.catalogEditor = {page, id};
+  if (page==='fornecedores' && id) content+=button('supplier-performance','Desempenho','ChartNoAxesCombined','secondary',id);
+  if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
+  if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`);
 }
 function makePage(page) {
@@ -42,6 +45,9 @@ export default {
   clientes: makePage('clientes'), fornecedores: makePage('fornecedores'), produtos: makePage('produtos'),
   shared: {
     actions: {
+      async 'supplier-performance'(app,el){const d=await api('/suppliers/'+el.dataset.value+'/performance');app.pop('Desempenho do fornecedor',`<dl class="detail-grid"><div><dt>Tempo médio desde criação até receção completa</dt><dd>${d.lead_sample?(d.lead_days_total/d.lead_sample).toFixed(1)+' dias':'Sem dados'}</dd></div><div><dt>Receções com prazo registado</dt><dd>${d.sample}</dd></div><div><dt>Receções fora do prazo</dt><dd>${d.late}</dd></div></dl><p>Amostra: ${d.lead_sample} receções completas. ${d.limited?'Até 1 000 encomendas recentes.':''} Indicadores baseados em registos reais de receção, não em previsões.</p>`);},
+      'privacy-export':(app,el)=>download('/customers/'+el.dataset.value+'/privacy-export','dados-cliente.json'),
+      async 'consent-open'(app,el){const id=el.dataset.value;app.consentCustomer=id;const d=await api('/customers/'+id+'/consent');app.pop('Consentimentos',form('consent-save',select('status','Decisão',[['granted','Concedido'],['withdrawn','Retirado'],['unknown','Desconhecido']],'unknown')+textField('purpose','Finalidade','','120',true)+textField('source','Origem / prova','','240',true)+'<p class="field-help">Registe a decisão real do cliente e a respetiva prova. O registo não substitui a avaliação de conformidade.</p>')+recordList(d.items.slice().reverse(),e=>`<div class="record-row"><span><strong>${html(e.purpose)} · ${html({granted:'Concedido',withdrawn:'Retirado',unknown:'Desconhecido'}[e.status])}</strong><small>${html(e.source)} · ${dateTime(e.at)}</small></span></div>`,'consentimentos'));},
       'catalog-new': (app, el) => editor(app, el.dataset.value),
       'catalog-edit': (app, el) => editor(app, el.dataset.value, el.dataset.id),
       'catalog-page': (app, el) => { state(app, app.ui.page).offset = Number(el.dataset.value); return app.reload(); },
@@ -52,6 +58,7 @@ export default {
       }
     },
     forms: {
+      async 'consent-save'(app,el,data){await api('/customers/'+app.consentCustomer+'/consent',{method:'POST',body:data});app.dismiss();await app.reload();app.toast('Consentimento registado.');},
       'catalog-search': (app, el, data) => { Object.assign(state(app, app.ui.page), {q: data.q, offset: 0}); return app.reload(); },
       async 'catalog-save'(app, el, data) {
         const {page, id} = app.catalogEditor, {kind} = specs[page];

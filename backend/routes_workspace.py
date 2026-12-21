@@ -13,6 +13,7 @@ from authz import (DEFAULT_NOTIFY, MEMBER_ACCESS, PERMS, RANK, ROLE_LABELS, ROLE
                    tenant_members)
 from core import (DEFAULT_BRAND, DEFAULT_PRIORITIES, HEX_COLOR, SECTORS, TONES, db, new_id, now_iso, public_tenant)
 from demo import seed_demo
+from routes_commercial import platform_admin
 from storage import APP_NAME, IMAGE_TYPES, MIME_TYPES, extension, get_object, put_object, storage_error
 
 router = APIRouter(prefix="/api")
@@ -22,7 +23,7 @@ MAX_LOGO = 2 * 1024 * 1024
 
 def _user_view(user: dict) -> dict:
     return {"user_id": user["user_id"], "email": user.get("email", ""), "name": user.get("name", ""),
-            "team_id": user.get("team_id"), "notify": {**DEFAULT_NOTIFY, **(user.get("notify") or {})}}
+            "team_id": user.get("team_id"), "notify": {**DEFAULT_NOTIFY, **(user.get("notify") or {})}, "platform_admin": platform_admin(user)}
 
 
 def _roles(max_role: str = "admin") -> list:

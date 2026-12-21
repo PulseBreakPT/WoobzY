@@ -7,6 +7,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
+from commercial import payment_summary, cents, location_name
 from starlette.concurrency import run_in_threadpool
 
 from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_members
@@ -44,6 +46,8 @@ class ItemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
+    location_id: Optional[str] = Field(None, max_length=64)
+    request_id: Optional[str] = Field(None, min_length=16, max_length=64)
     expected_updated_at: Optional[str] = Field(None, max_length=64)
     title: str = Field(min_length=1, max_length=160)
     customer_id: Optional[str] = Field(None, max_length=64)
@@ -118,6 +122,9 @@ async def decorate(p: Principal, orders: list) -> list:
         order["assignee_name"] = members.get(order.get("assignee_id"), "")
         order["created_by_name"] = members.get(order.get("created_by"), "")
         order["can_edit"] = p.can_edit(order)
+        order["location_name"] = location_name(p.tenant, order.get("location_id"))
+        order["payment"] = payment_summary(order)
+        order.pop("payment_movements", None)
         order["items"] = progress(order.get("items", []), order.get("delivery_completed", False))
         order["operational"] = risk(order, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant))
         if success_status(_by_id(p.tenant["statuses"], order["status_id"]) or {}) and not order.get("delivery_completed"):
@@ -271,6 +278,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     if delivery_completed:
         for item in items:
             item["received_qty"] = item["delivered_qty"] = item["qty"]
+    if success_status(status) and (old or {}).get("blocked"):
+        raise HTTPException(422, "Resolva o bloqueio antes de concluir a encomenda.")
     if success_status(status) and not delivery_completed:
         raise HTTPException(422, "Confirme a entrega ou levantamento antes de escolher este estado.")
     if not delivery_completed and items and all(i["delivered_qty"] == i["qty"] for i in items):
@@ -278,7 +287,13 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     if old is None and rules(tenant)["auto_priority"] and body.due_date and body.due_date <= day(tenant.get("timezone", "Europe/Lisbon"), rules(tenant)["risk_days"]) and not delivery_completed and not status["closed"]:
         priority = tenant["priorities"][-1]
     delivered_at = ((old or {}).get("delivered_at") or now_iso()) if delivery_completed else None
+    location_id = body.location_id if "location_id" in body.model_fields_set else (old or {}).get("location_id")
+    if location_id and not location_name(tenant, location_id):
+        not_found("Estabelecimento")
+    if (old or {}).get("paid_cents", 0) > cents(total):
+        raise HTTPException(422, "O valor não pode ser inferior aos pagamentos registados. Registe primeiro o reembolso.")
     fields = {
+        "location_id": location_id or None,
         "title": body.title.strip(), "customer_id": customer["id"] if customer else None,
         "supplier_id": supplier["id"] if supplier else None,
         "reference": body.reference.strip() if enabled.get("reference", True) else (old or {}).get("reference", ""),
@@ -339,7 +354,7 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
 
 
 async def order_query(p: Principal, q="", status="", priority="", assignee="", team="", customer="", supplier="",
-                      period="", due_from="", due_to="") -> dict:
+                      period="", due_from="", due_to="", location="") -> dict:
     """Filtros da lista e da exportação. A visibilidade entra sempre na consulta."""
     parts = [p.order_scope()]
     if q.strip():
@@ -347,6 +362,8 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
     for field, value in (("status_id", status), ("priority_id", priority), ("customer_id", customer)):
         if value:
             parts.append({field: value})
+    if location:
+        parts.append({"location_id": None if location == "none" else location})
     if supplier:
         parts.append({"$or": [{"supplier_id": supplier}, {"items.supplier_id": supplier}]})
     if assignee:
@@ -357,6 +374,7 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
     today = day(p.tenant.get("timezone", "Europe/Lisbon"))
     periods = {
         "open": {"is_closed": False}, "closed": {"is_closed": True},
+        "blocked": {"is_closed": False, "blocked": True},
         "pending": {"is_closed": False, "delivery_completed": {"$ne": True}},
         "late": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_sort": {"$lt": today}},
         "today": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_date": today},
@@ -384,10 +402,10 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
 @router.get("/orders")
 async def list_orders(q: str = Query("", max_length=120), status: str = "", priority: str = "", assignee: str = "",
                       team: str = "", customer: str = "", supplier: str = "", period: str = "", due_from: str = "",
-                      due_to: str = "", sort: str = "due", limit: int = Query(30, ge=1, le=200),
+                      due_to: str = "", location: str = "", sort: str = "due", limit: int = Query(30, ge=1, le=200),
                       offset: int = Query(0, ge=0), p: Principal = Depends(require("order:read"))):
     repo = p.repo("orders")
-    query = await order_query(p, q, status, priority, assignee, team, customer, supplier, period, due_from, due_to)
+    query = await order_query(p, q, status, priority, assignee, team, customer, supplier, period, due_from, due_to, location)
     rows = await repo.find(query, sort=SORTS.get(sort, SORTS["due"]), skip=offset, limit=limit)
     counts = {}
     for key in ("", "open", "today", "late"):
@@ -397,6 +415,15 @@ async def list_orders(q: str = Query("", max_length=120), status: str = "", prio
 
 @router.post("/orders", status_code=201)
 async def create_order(body: OrderIn, p: Principal = Depends(require("order:create"))):
+    return await _create_order(body, p)
+
+
+async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None):
+    key = {"quote_id": quote_id} if quote_id else {"request_id": body.request_id, "created_by": p.user_id} if body.request_id else None
+    if key:
+        existing = await p.repo("orders").find_one({"$and": [key, p.order_scope()]})
+        if existing:
+            return (await decorate(p, [existing]))[0]
     fields, names = await order_fields(p, body, None)
     counter = await db.tenants.find_one_and_update(
         {"id": p.tenant_id}, {"$inc": {"order_seq": 1}}, return_document=ReturnDocument.AFTER,
@@ -406,7 +433,17 @@ async def create_order(body: OrderIn, p: Principal = Depends(require("order:crea
     order = {"id": new_id(), "seq": counter["order_seq"], "number": number, **fields, "created_by": p.user_id,
              "created_at": now, "updated_at": now, "closed_at": now if fields["is_closed"] else None,
              "search": _search(number, fields, names)}
-    await p.repo("orders").insert(order)
+    if quote_id:
+        order["quote_id"] = quote_id
+    if body.request_id:
+        order["request_id"] = body.request_id
+    try:
+        await p.repo("orders").insert(order)
+    except DuplicateKeyError:
+        existing = await p.repo("orders").find_one({"$and": [key, p.order_scope()]}) if key else None
+        if existing:
+            return (await decorate(p, [existing]))[0]
+        raise HTTPException(409, "Já existe um registo para este pedido.")
     note = body.followup.strip()
     await add_event(p, order["id"], "created", "Encomenda criada" + (f" · {note}" if note else ""))
     await notify(p, {order["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {number} · {order['title']}", order)
@@ -418,6 +455,7 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     order = await load_order(p, order_id)
     history = await p.repo("order_events").find({"order_id": order_id}, sort=[("at", -1)], limit=300)
     files = await p.repo("documents").find({"order_id": order_id}, sort=[("created_at", -1)])
+    movements = list(order.get("payment_movements", []))
     decorated = (await decorate(p, [order]))[0]
     from operational import supplier_statistics
     supplier_ids = {i.get("supplier_id") for i in decorated.get("items", []) if i.get("supplier_id")}
@@ -427,7 +465,7 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
         decorated["supplier_performance"] = stats
         if not decorated.get("is_closed"):
             decorated["operational"] = risk(decorated, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant), stats)
-    return {"order": decorated,
+    return {"order": decorated, "payment_movements": movements if p.can("payment:manage") else [],
             "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at")} for e in history],
             "documents": [_document_view(d) for d in files]}
 
@@ -471,9 +509,11 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
         raise HTTPException(422, "Estado inválido.")
     if body.expected_updated_at and body.expected_updated_at != old.get("updated_at"):
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página.")
+    if success_status(status) and old.get("blocked"):
+        raise HTTPException(422, "Resolva o bloqueio antes de concluir a encomenda.")
     if success_status(status) and not old.get("delivery_completed"):
         raise HTTPException(422, "Confirme a entrega ou levantamento antes de mudar para este estado.")
-    keep = ("title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
+    keep = ("location_id", "title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
             "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at")
     fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
     fields.update(delivery_completed=bool(old.get("delivery_completed")), delivery_address=old.get("delivery_address", ""))
@@ -514,7 +554,11 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
 @router.delete("/orders/{order_id}")
 async def delete_order(order_id: str, p: Principal = Depends(require("order:delete"))):
     order = await load_order(p, order_id)
-    await p.repo("orders").remove({"id": order["id"]}, p.user_id)
+    if order.get("payment_movements") or order.get("quote_id"):
+        raise HTTPException(409, "Esta encomenda tem histórico comercial. Conserve o registo e utilize um estado final.")
+    deleted = await p.repo("orders").update_one({"id": order["id"], "updated_at": order.get("updated_at"), "payment_movements.0": {"$exists": False}, "quote_id": {"$exists": False}}, {"$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": p.user_id}})
+    if not deleted.matched_count:
+        raise HTTPException(409, "A encomenda mudou ou tem histórico comercial. Atualize a ficha.")
     for name in ("order_events", "documents", "notifications"):
         await p.repo(name).remove({"order_id": order["id"]}, p.user_id)
     return {"ok": True}

@@ -8,7 +8,7 @@ import {summary} from './order-wizard-review.js';
 const currentForm = () => document.getElementById('order-save');
 function draw(app) {
   const w = app.orderWizard;
-  app.pop(w.draft.id ? `Editar ${w.draft.number}` : 'Nova encomenda',wizardView(app),'order-editor order-wizard');
+  app.pop(w.draft.id ? `Editar ${w.draft.number}` : w.quote ? 'Novo orçamento' : 'Nova encomenda',wizardView(app),'order-editor order-wizard');
   if (w.changed) app.markDirty();
   const heading = document.querySelector('.wizard-section-heading h3');
   if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
@@ -17,6 +17,7 @@ async function assistance(app) {
   const w = app.orderWizard, d = w.draft;
   try {
     w.assistance = await api('/order-assistance' + query({title:d.title,reference:d.reference,customer_id:d.customer_id,exclude_id:d.id}));
+    if (w.quote) w.assistance.duplicates = [];
     w.assistanceUnavailable = false;
   } catch {
     w.assistanceUnavailable = true;
@@ -44,11 +45,11 @@ function validateStep(app, form) {
   if (w.step === 1 && w.draft.items.some(item => !item.name.trim())) throw new ApiError(422,'Indique uma descrição para cada artigo.');
   return true;
 }
-export async function openOrderEditor(app, old = {}) {
+export async function openOrderEditor(app, old = {}, quote = false) {
   app.pop(old.id ? 'Editar encomenda' : 'Nova encomenda',loading(),'order-editor');
   try {
     const [customers,suppliers,products] = await Promise.all([app.lookup('customers'),app.lookup('suppliers'),app.lookup('products')]);
-    app.orderWizard = {draft:initialDraft(app,old),step:0,customers,suppliers,products,changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
+    app.orderWizard = {quote,requestId:crypto.randomUUID(),draft:initialDraft(app,old),step:0,customers,suppliers,products,changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
       assistance:{can_assign:app.can('order:assign') || app.session.tenant.member_access === 'edit_all',members:[],duplicates:[]}};
     await assistance(app); draw(app);
   } catch(error) { app.dismiss(); throw error; }
@@ -127,11 +128,11 @@ export async function saveOrder(app, element) {
   if (w.assistance.duplicates.length && !w.duplicateConfirmed) throw new ApiError(422,'Confirme que se trata de outra encomenda ou volte atrás para rever o título e a referência.');
   w.saving=true;
   const d=w.draft, amount=totals(d);
-  const body={expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
+  const body={request_id:w.requestId,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
     items:d.items.map(item=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
     status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:!!d.delivery_completed,delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom};
   try {
-    const saved=await api('/orders'+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});
-    app.dismiss(); await app.go('encomendas/'+saved.id); app.toast(d.id?'Encomenda atualizada.':'Encomenda criada com sucesso.');
+    const saved=await api((w.quote?'/quotes':'/orders')+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});
+    app.dismiss(); await app.go((w.quote?'encomendas/orcamentos/':'encomendas/')+saved.id); app.toast(w.quote?'Orçamento guardado.':d.id?'Encomenda atualizada.':'Encomenda criada com sucesso.');
   } finally { w.saving=false; }
 }

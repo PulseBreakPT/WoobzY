@@ -39,7 +39,11 @@ def validate_progress(qty, received, delivered):
         raise ValueError("As quantidades devem cumprir: entregues ≤ recebidas ≤ encomendadas.")
 
 def risk(order, today, settings, supplier_history=None):
-    if order.get("is_closed") or order.get("delivery_completed"):
+    if order.get("is_closed"):
+        return {"level": "none", "reason": "", "action": ""}
+    if order.get("blocked"):
+        return {"level": "high", "reason": "Encomenda bloqueada", "action": order.get("blocked_reason") or "Resolver o impedimento e atualizar a ficha."}
+    if order.get("delivery_completed"):
         return {"level": "none", "reason": "", "action": ""}
     due = order.get("due_date")
     if not due:
@@ -74,11 +78,19 @@ def workload(order, today):
     return weight
 
 def supplier_statistics(orders, supplier_ids):
-    result = {sid: {"sample": 0, "late": 0} for sid in supplier_ids}
+    result = {sid: {"sample": 0, "late": 0, "lead_days_total": 0, "lead_sample": 0} for sid in supplier_ids}
     for order in orders:
         for i in order.get("items", []):
             sid, due, received = i.get("supplier_id"), i.get("supplier_due"), i.get("received_at")
             if sid in result and due and received and i.get("received_qty", 0) == i["qty"]:
                 result[sid]["sample"] += 1
                 result[sid]["late"] += int((i.get("received_on") or received[:10]) > due)
+            if sid in result and received and i.get("received_qty", 0) == i["qty"] and order.get("created_at"):
+                try:
+                    days = (date.fromisoformat(i.get("received_on") or received[:10]) - date.fromisoformat(order["created_at"][:10])).days
+                    if days >= 0:
+                        result[sid]["lead_days_total"] += days
+                        result[sid]["lead_sample"] += 1
+                except (TypeError, ValueError):
+                    pass
     return result

@@ -66,7 +66,14 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
         r = risk(order, today, rules(p.tenant))
         if r["level"] == "high":
             risk_rows.append({"id": order["id"], "number": order["number"], "title": order["title"], **r})
+    financial = await orders.aggregate([{"$match": scope}, {"$group": {"_id": None,
+        "paid_cents": {"$sum": {"$ifNull": ["$paid_cents", 0]}},
+        "open_balance": {"$sum": {"$cond": [{"$eq": ["$is_closed", False]},
+            {"$max": [0, {"$subtract": [{"$multiply": ["$total", 100]}, {"$ifNull": ["$paid_cents", 0]}]}]}, 0]}}
+    }}]) if p.can("payment:manage") else []
+    counts["blocked"] = await orders.count({**open_q, "blocked": True})
     return {
+        "financial": financial[0] if financial else None,
         "risk_orders": risk_rows[:5],
         "today": today, "counts": counts, "open_value": round(value[0]["sum"], 2) if value else 0,
         "by_status": {s["_id"]: s["count"] for s in by_status},
@@ -190,16 +197,16 @@ def _number(value) -> str:
 @router.get("/export/orders.csv")
 async def export_orders(q: str = Query("", max_length=120), status: str = "", priority: str = "", assignee: str = "",
                         team: str = "", customer: str = "", supplier: str = "", period: str = "",
-                        due_from: str = "", due_to: str = "", sort: str = "due",
+                        due_from: str = "", due_to: str = "", location: str = "", sort: str = "due",
                         p: Principal = Depends(require("order:export"))):
-    query = await order_query(p, q, status, priority, assignee, team, customer, supplier, period, due_from, due_to)
+    query = await order_query(p, q, status, priority, assignee, team, customer, supplier, period, due_from, due_to, location)
     rows = await decorate(p, await p.repo("orders").find(query, sort=SORTS.get(sort, SORTS["due"]), limit=5000))
     statuses = {s["id"]: s["name"] for s in p.tenant["statuses"]}
     priorities = {s["id"]: s["name"] for s in p.tenant["priorities"]}
     custom = p.tenant.get("custom_fields", [])
     header = ["Número", "Título", "Cliente", "Fornecedor", "Referência", "Estado", "Prioridade", "Responsável",
               "Prazo", "Total (EUR)", "Artigos", "Observações", "Criada em", "Atualizada em", "Fechada em",
-              "Modalidade", "Entrega/levantamento concluído", "Morada de entrega", "Concluído em",
+              "Modalidade", "Entrega/levantamento concluído", "Morada de entrega", "Concluído em", "Estabelecimento", "Recebido (EUR)", "Por receber (EUR)", "Bloqueada",
               *[f["label"] for f in custom]]
     data = [[o["number"], o["title"], o["customer_name"], ", ".join(o.get("supplier_names", [])) or o["supplier_name"], o.get("reference", ""),
              statuses.get(o["status_id"], ""), priorities.get(o["priority_id"], ""), o["assignee_name"],
@@ -207,7 +214,7 @@ async def export_orders(q: str = Query("", max_length=120), status: str = "", pr
              " | ".join(f"{i['qty']:g} × {i['name']} [SKU: {i.get('sku', '')}; EAN13: {i.get('ean13', '')}; Fornecedor: {i.get('supplier_name', '')}]" for i in o.get("items", [])), o.get("notes", ""),
              o["created_at"][:10], o["updated_at"][:10], (o.get("closed_at") or "")[:10],
              "Entrega ao cliente" if o.get("delivery_required") else "Levantamento" if o.get("delivery_required") is False else "Não definido",
-             "Sim" if o.get("delivery_completed") else "Não", o.get("delivery_address", ""), o.get("delivered_at") or "",
+             "Sim" if o.get("delivery_completed") else "Não", o.get("delivery_address", ""), o.get("delivered_at") or "", o.get("location_name", ""), _number(o["payment"]["paid_cents"]/100), _number(o["payment"]["outstanding_cents"]/100), "Sim" if o.get("blocked") else "Não",
              *[o.get("custom", {}).get(f["id"], "") for f in custom]] for o in rows]
     return _csv(f"encomendas-{day(_tz(p))}.csv", header, data)
 
