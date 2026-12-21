@@ -549,3 +549,7 @@ summary::-webkit-details-marker {display:none}
   .loading-card i:nth-child(2) {animation-delay:.15s}
   .loading-card i:last-child {animation-delay:.3s}
 }
+
+.customer-contact-list {list-style:none;padding-inline-start:0}
+.customer-contact-list .record-row {gap:10px;flex-wrap:wrap}
+.customer-contact-list .record-row > span {min-width:0;overflow-wrap:anywhere}

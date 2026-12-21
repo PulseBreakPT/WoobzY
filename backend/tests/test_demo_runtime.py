@@ -281,6 +281,23 @@ def run(root):
     assert all(row["Encomenda"] == order["number"] for row in records)
     assert records[1]["Referência"].startswith("'=")
 
+    contact_order = next(o for o in sample_orders if o.get("customer_id") and not o["is_closed"])
+    contact_route = "/orders/" + contact_order["id"] + "/notes"
+    customer_route = "/customers/" + contact_order["customer_id"] + "/contact-attempts"
+    assert a.send(customer_route) == {"items": [], "limited": False}
+    a.send(contact_route, "POST", {"text":"Nota sem relação com contacto"})
+    a.send(contact_route, "POST", {"text":"Tentativa de contacto com o cliente · Telefone · Sem resposta\nObservação reservada"})
+    result = a.send(customer_route)
+    assert len(result["items"]) == 1
+    attempt = result["items"][0]
+    assert attempt["channel"] == "Telefone" and attempt["number"] == contact_order["number"]
+    assert attempt["order_id"] == contact_order["id"]
+    assert "Observação reservada" not in str(attempt)
+    b.send(customer_route, error=404)
+    from contact_attempts import attempt_channel
+    assert attempt_channel("Tentativa de contacto com o cliente · SMS · Sem resposta\nExemplo") == "SMS"
+    assert attempt_channel("Tentativa de contacto com o cliente · Fax · Sem resposta") is None
+
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

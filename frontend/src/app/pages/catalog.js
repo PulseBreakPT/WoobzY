@@ -1,5 +1,6 @@
 import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
+import {customerContactHistory} from './customer-contact-history.js';
 import {dateTime, initials, money} from '../model.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
@@ -40,6 +41,11 @@ function rowActions(app,page,row) {
     links.push(`<button type="button" class="catalog-orders" data-act="catalog-orders" data-value="${page}"
       data-id="${html(row.id)}" data-testid="catalog-orders-${html(row.id)}" title="${title}" aria-label="${title}">
       ${icon('Package',18)}<span>Encomendas</span>${icon('ArrowUpRight',15)}</button>`);
+  }
+  if (page==='clientes' && app.can('order:read') && app.can('catalog:read')) {
+    const label='Tentativas de contacto de '+row.name;
+    links.push(button('customer-contact-history','', 'Phone','icon-btn',row.id,'',
+      `aria-label="${html(label)}" title="${html(label)}" aria-haspopup="dialog"`));
   }
   if (page==='fornecedores' && app.can('catalog:read')) {
     const label=html('Desempenho de '+row.name);
@@ -92,6 +98,17 @@ export default {
   clientes: makePage('clientes'), fornecedores: makePage('fornecedores'), produtos: makePage('produtos'),
   shared: {
     actions: {
+      async 'customer-contact-history'(app,el) {
+        if (app.ui.page!=='clientes' || !app.can('catalog:read') || !app.can('order:read')) return;
+        const row=state(app,'clientes').items.find(item=>item.id===el.dataset.value);
+        if (!row || el.disabled) return;
+        el.disabled=true;
+        try {
+          const data=await api('/customers/'+encodeURIComponent(row.id)+'/contact-attempts');
+          if (app.ui.page==='clientes' && el.isConnected && app.can('catalog:read') && app.can('order:read'))
+            app.pop('Tentativas de contacto',customerContactHistory(row.name,data),'state-dialog');
+        } finally {el.disabled=false;}
+      },
       async 'supplier-performance'(app,el) {
         if (app.ui.page!=='fornecedores' || !app.can('catalog:read')) return;
         const row=state(app,'fornecedores').items.find(item=>item.id===el.dataset.value);
