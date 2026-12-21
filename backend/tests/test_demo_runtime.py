@@ -77,7 +77,11 @@ def run(root):
     assert b.send("/me")["tenant"]["id"] != me["tenant"]["id"]
     assert a.send("/dashboard")["counts"]["open"] == 11
     assert a.send("/customers")["total"] == 8
-    assert a.send("/suppliers")["total"] == 5
+    suppliers = a.send("/suppliers")
+    assert suppliers["total"] == 5
+    for supplier in suppliers["items"]:
+        performance = a.send("/suppliers/" + supplier["id"] + "/performance")
+        assert performance["complete_dated_lines"] >= max(performance["sample"], performance["lead_sample"])
     assert a.send("/products")["total"] == 10
     assert len(a.send("/workspace")["members"]) == 3
     assert len(a.send("/quotes")["items"]) == 2

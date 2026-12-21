@@ -27,3 +27,11 @@ test('mostra amostras distintas, não confunde ausência de prazo com 0%',()=>{
   assert.match(empty,/Sem prazo registado/);
   assert.doesNotMatch(empty,/0%|NaN/);
 });
+
+
+test('pontualidade mostra quantas linhas recebidas tinham prazo do fornecedor',()=>{
+  const base={lead_sample:5,lead_days_total:23,lead_median_days:4,sample:1,late:0};
+  assert.match(supplierPerformance('E',{...base,complete_dated_lines:5}),/1 de 5 linhas recebidas com prazo registado/);
+  assert.match(supplierPerformance('E',{...base,sample:0,complete_dated_lines:5}),/0 de 5 linhas recebidas com prazo registado/);
+  assert.doesNotMatch(supplierPerformance('E',base),/Cobertura dos prazos/);
+});

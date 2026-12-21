@@ -68,9 +68,13 @@ export function supplierPerformance(name, d) {
     ['Cumprimento do prazo',withDue ? number((withDue-late)*100/withDue)+'% · '+(withDue-late)+' de '+withDue+' a tempo' : 'Sem prazo registado'],
     ['Receções fora do prazo',withDue ? String(late) : 'Sem prazo registado']
   ];
+  const coverage=d.complete_dated_lines;
+  if (Number.isSafeInteger(coverage) && coverage > 0 && coverage >= withDue) {
+    stats.push(['Cobertura dos prazos',withDue+' de '+coverage+' linhas recebidas com prazo registado']);
+  }
   return `<div data-testid="supplier-performance-dialog"><p class="state-caption"><b>${html(name)}</b></p>
   <dl class="detail-grid">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-  <p>${completed ? 'Prazos de entrega calculados desde a criação da encomenda: '+completed+(completed===1?' receção completa.':' receções completas.') : 'Ainda não há receções completas com datas válidas para calcular o tempo de entrega.'} ${d.limited ? 'Consulta limitada às 1 000 encomendas recentes a que tens acesso. ' : ''}Os prazos em falta não contam como cumpridos ou atrasados.</p></div>`;
+  <p>${completed ? 'Prazos de entrega calculados desde a criação da encomenda: '+completed+(completed===1?' receção completa.':' receções completas.') : 'Ainda não há receções completas com datas válidas para calcular o tempo de entrega.'} ${d.limited ? 'Consulta limitada às 1 000 encomendas recentes a que tens acesso. ' : ''}As métricas contam linhas recebidas na totalidade, não encomendas. Os prazos em falta não contam como cumpridos ou atrasados.</p></div>`;
 }
 
 function makePage(page) {
