@@ -23,7 +23,7 @@ MAX_LOGO = 2 * 1024 * 1024
 
 def _user_view(user: dict) -> dict:
     return {"user_id": user["user_id"], "email": user.get("email", ""), "name": user.get("name", ""),
-            "team_id": user.get("team_id"), "notify": {**DEFAULT_NOTIFY, **(user.get("notify") or {})}, "platform_admin": platform_admin(user)}
+            "team_id": user.get("team_id"), "notify": {**DEFAULT_NOTIFY, **(user.get("notify") or {})}, "platform_admin": platform_admin(user), "location_ids": user.get("location_ids") or []}
 
 
 def _roles(max_role: str = "admin") -> list:
@@ -166,6 +166,9 @@ class OperationalRulesIn(BaseModel):
     escalation_days: int = Field(3, ge=1, le=30)
     auto_priority: bool = False
     auto_assign: bool = False
+    stale_days: int = Field(3, ge=1, le=90)
+    sla_days: int = Field(7, ge=1, le=180)
+    stage_sla: dict[str, int] = Field(default_factory=dict, max_length=15)
 
 
 class WorkspaceIn(BaseModel):
@@ -186,6 +189,8 @@ async def _tenant(p: Principal) -> dict:
 async def update_workspace(body: WorkspaceIn, p: Principal = Depends(require("settings:manage"))):
     changes = {}
     if body.operational_rules is not None:
+        if any(s not in {x["id"] for x in p.tenant["statuses"]} or not 1 <= days <= 180 for s, days in body.operational_rules.stage_sla.items()):
+            raise HTTPException(422, "SLA por etapa inválido.")
         changes["operational_rules"] = body.operational_rules.model_dump()
     if body.name is not None:
         changes["name"] = body.name.strip()
@@ -381,6 +386,7 @@ async def _team_exists(p: Principal, team_id: str):
 
 
 class MemberIn(BaseModel):
+    location_ids: Optional[list[str]] = Field(None, max_length=50)
     role: Optional[str] = None
     team_id: Optional[str] = Field(None, max_length=64)  # "" retira a equipa
 
@@ -395,11 +401,16 @@ async def update_member(user_id: str, body: MemberIn, p: Principal = Depends(req
         if body.role != "admin":
             await _keeps_admin(p, target)
         changes["role"] = body.role
+    if body.location_ids is not None:
+        if any(i not in {l["id"] for l in p.tenant.get("locations", [])} for i in body.location_ids):
+            raise HTTPException(422, "Estabelecimento inválido.")
+        changes["location_ids"] = list(dict.fromkeys(body.location_ids))
     if body.team_id is not None:
         await _team_exists(p, body.team_id)
         changes["team_id"] = body.team_id or None
     if changes:
         await db.users.update_one({"user_id": user_id, "tenant_id": p.tenant_id}, {"$set": changes})
+        await p.repo("security_events").insert({"id":new_id(),"kind":"permissions","text":"Permissões de colaborador alteradas","user_name":p.name,"at":now_iso()})
     return {"ok": True}
 
 
@@ -410,7 +421,7 @@ async def remove_member(user_id: str, p: Principal = Depends(require("team:manag
         raise HTTPException(409, "Não pode remover a sua própria conta.")
     await _keeps_admin(p, target)
     await db.users.update_one({"user_id": user_id, "tenant_id": p.tenant_id},
-                              {"$set": {"tenant_id": None, "role": None, "team_id": None}})
+                              {"$set": {"tenant_id": None, "role": None, "team_id": None, "location_ids": []}})
     await p.repo("orders").update_many({"assignee_id": user_id}, {"$set": {"assignee_id": None, "updated_at": now_iso()}})
     await p.repo("notifications").remove({"user_id": user_id}, p.user_id)
     return {"ok": True}

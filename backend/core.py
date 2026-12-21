@@ -92,6 +92,9 @@ def public_tenant(tenant: dict) -> dict:
                                       "custom_fields", "fields", "member_access", "has_demo", "created_at")},
         "operational_rules": rules(tenant),
         "locations": tenant.get("locations", []),
+        "module_flags": tenant.get("module_flags", {}),
+        "plan": tenant.get("plan") or {"plan":"unlimited","monthly_limit":0},
+        "usage": tenant.get("usage") or {},
         "brand": {"primary": brand.get("primary"), "accent": brand.get("accent"),
                   "has_logo": bool(brand.get("logo_path")), "logo_rev": brand.get("logo_rev", 0)},
     }

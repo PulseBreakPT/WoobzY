@@ -28,7 +28,7 @@ _ADMIN = _MANAGER | {"team:manage", "settings:manage"}
 PERMS = {"admin": _ADMIN, "manager": _MANAGER, "member": _MEMBER}
 
 TENANT_COLLECTIONS = {"orders", "order_events", "documents", "customers", "suppliers", "products",
-                      "teams", "notifications", "invites", "quotes", "support_tickets"}
+                      "teams", "notifications", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates"}
 
 
 def env_name() -> str:
@@ -109,6 +109,7 @@ class Principal:
     team_id: str | None
     notify: dict
     tenant: dict
+    location_ids: list[str] | None = None
 
     @property
     def tenant_id(self) -> str:
@@ -125,20 +126,22 @@ class Principal:
 
     def order_scope(self) -> dict:
         """Predicado de visibilidade das encomendas, aplicado antes de paginar ou agregar."""
-        if self._restricted() and self.tenant.get("member_access") == "own_only":
-            return {"assignee_id": self.user_id}
-        return {}
+        scope = {"assignee_id": self.user_id} if self._restricted() and self.tenant.get("member_access") == "own_only" else {}
+        if self._restricted() and self.location_ids:
+            scope["location_id"] = {"$in": self.location_ids}
+        return scope
 
     def owns(self, order: dict) -> bool:
         return order.get("assignee_id") == self.user_id
 
     def edit_scope(self) -> dict:
-        if self._restricted() and self.tenant.get("member_access") != "edit_all":
-            return {"assignee_id": self.user_id}
-        return {}
+        scope = {"assignee_id": self.user_id} if self._restricted() and self.tenant.get("member_access") != "edit_all" else {}
+        if self._restricted() and self.location_ids:
+            scope["location_id"] = {"$in": self.location_ids}
+        return scope
 
     def can_edit(self, order: dict) -> bool:
-        if not self.can("order:update"):
+        if not self.can("order:update") or (self._restricted() and self.location_ids and order.get("location_id") not in self.location_ids):
             return False
         if self._restricted() and self.tenant.get("member_access") != "edit_all":
             return self.owns(order)
@@ -190,7 +193,7 @@ async def current_principal(user: dict = Depends(current_user)) -> Principal:
         raise HTTPException(status_code=409, detail="Conclua a configuração da empresa para continuar.")
     return Principal(user_id=user["user_id"], email=user.get("email", ""), name=user.get("name", ""),
                      role=effective_role(user.get("role")), team_id=user.get("team_id"),
-                     notify={**DEFAULT_NOTIFY, **(user.get("notify") or {})}, tenant=tenant)
+                     notify={**DEFAULT_NOTIFY, **(user.get("notify") or {})}, tenant=tenant, location_ids=user.get("location_ids"))
 
 
 def require(action: str):
@@ -205,7 +208,7 @@ def require(action: str):
 async def tenant_members(tenant_id: str) -> list:
     rows = await db.users.find(
         {"tenant_id": tenant_id, **in_env()},
-        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "team_id": 1},
+        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "team_id": 1, "location_ids": 1},
     ).sort("name", 1).to_list(500)
     for row in rows:
         row["role"] = effective_role(row.get("role"))
