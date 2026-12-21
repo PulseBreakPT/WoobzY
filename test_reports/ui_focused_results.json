@@ -1,0 +1,67 @@
+[
+  {
+    "test": "Lazy-loaded workspace renders after sign-in",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Lazy-loaded workspace renders after refresh",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Chart count equals pending list; same-date completed order excluded",
+    "passed": true,
+    "detail": "chart/list=3"
+  },
+  {
+    "test": "Search preserves pending period and selected date range",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Advanced filter submit preserves pending period and dates",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Member creator initially has assigned edit button",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Reassigned creator retains GET200 but loses edit button",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Reassigned creator update mutation returns 403",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Reassigned creator status mutation returns 403",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Reassigned creator note mutation returns 403",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Reassigned creator document upload returns 403",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Denied mutations leave order, events and documents unchanged",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Reassignment back restores edit button and persisted member update",
+    "passed": true,
+    "detail": ""
+  }
+]

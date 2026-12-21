@@ -4,6 +4,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from authz import Principal, not_found, require
 from core import fold, new_id, now_iso, text_query
+from catalog_codes import validate_ean13
 
 router = APIRouter(prefix="/api")
 
@@ -15,7 +16,7 @@ SPECS = {
                   "text": {"name": 120, "contact_person": 80, "email": 120, "phone": 32, "tax_id": 20,
                            "address": 200, "notes": 1000}},
     "products": {"label": "Produto", "create": "catalog:write", "order_field": None,
-                 "text": {"name": 120, "sku": 40, "unit": 20, "notes": 1000}},
+                 "text": {"name": 120, "sku": 40, "ean13": 13, "unit": 20, "notes": 1000}},
 }
 
 
@@ -29,6 +30,7 @@ async def _clean(p: Principal, kind: str, body: dict) -> dict:
     if not doc["name"]:
         raise HTTPException(422, "Indique o nome.")
     if kind == "products":
+        doc["ean13"] = validate_ean13(doc["ean13"])
         try:
             price = round(float(body.get("price") or 0), 2)
         except (TypeError, ValueError):
@@ -78,9 +80,12 @@ def register(kind: str):
         if not await p.repo(kind).find_one({"id": item_id}):
             not_found(spec["label"])
         if spec["order_field"]:
-            used = await p.repo("orders").count({spec["order_field"]: item_id})
+            usage = {"$or": [{"supplier_id": item_id}, {"items.supplier_id": item_id}]} if kind == "suppliers" else {spec["order_field"]: item_id}
+            used = await p.repo("orders").count(usage)
             if used:
                 raise HTTPException(409, f"Existem {used} encomenda(s) associadas. Altere-as antes de eliminar.")
+        if kind == "products" and await p.repo("orders").count({"items.product_id": item_id}):
+            raise HTTPException(409, "Este produto está associado a encomendas. Altere-as antes de eliminar.")
         await p.repo(kind).remove({"id": item_id}, p.user_id)
         if kind == "suppliers":
             await p.repo("products").update_many({"supplier_id": item_id}, {"$set": {"supplier_id": None}})

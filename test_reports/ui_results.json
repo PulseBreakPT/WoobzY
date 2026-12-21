@@ -1,0 +1,172 @@
+[
+  {
+    "test": "Authenticated dashboard",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Step 1 empty title blocks continuation",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Back preserves request values",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Exact SKU lookup prefills known product and supplier",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Invalid EAN13 blocked in step 2",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Unknown code manual line, two suppliers and live total",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Delivery address required only in delivery mode",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Explicit owner, address suggestion and independent delivery flags",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Review double-submit creates exactly one persisted correct order",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Edit/reload preserves items, suppliers, owner, delivery, address and notes",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Route inicio",
+    "passed": true,
+    "detail": "O seu dia, sob controlo."
+  },
+  {
+    "test": "Route encomendas",
+    "passed": true,
+    "detail": "ENCOMENDAS"
+  },
+  {
+    "test": "Route clientes",
+    "passed": true,
+    "detail": "CLIENTES"
+  },
+  {
+    "test": "Route fornecedores",
+    "passed": true,
+    "detail": "FORNECEDORES"
+  },
+  {
+    "test": "Route produtos",
+    "passed": true,
+    "detail": "PRODUTOS"
+  },
+  {
+    "test": "Route equipa",
+    "passed": true,
+    "detail": "EQUIPA"
+  },
+  {
+    "test": "Route definicoes",
+    "passed": true,
+    "detail": "DEFINI\u00c7\u00d5ES"
+  },
+  {
+    "test": "Larger text persists after reload",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text inicio width 1440",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text encomendas width 1440",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text wizard width 1440",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text inicio width 1024",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text encomendas width 1024",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text wizard width 1024",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text inicio width 768",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text encomendas width 768",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text wizard width 768",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text inicio width 320",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text encomendas width 320",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large text wizard width 320",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Cancel/discard protection preserves draft when staying",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Mobile menu navigates to products",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "No duplicate visible data-testid",
+    "passed": true,
+    "detail": "[]"
+  },
+  {
+    "test": "No uncaught browser errors",
+    "passed": true,
+    "detail": "[]"
+  }
+]

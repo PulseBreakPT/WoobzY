@@ -13,7 +13,7 @@ import team from './pages/team.js';
 import settings from './pages/settings.js';
 import onboarding from './pages/onboarding.js';
 
-const THEME_KEY = 'cais.theme', MENU_KEY = 'cais.menu';
+const THEME_KEY = 'cais.theme', MENU_KEY = 'cais.menu', TEXT_KEY = 'cais.text-size';
 const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* preferência só nesta janela */ } };
 let controlsInstalled = false;
@@ -33,7 +33,7 @@ export function mountApp(host, bridge) {
   const app = {
     host, bridge, api, session: null, members: [], teams: [], unread: 0, openCount: 0, logo: '', cache: {},
     clock: now(), ui: {page:'inicio', params:[], loading:true, error:'', theme:stored(THEME_KEY,'light')==='dark'?'dark':'light',
-      collapsed:stored(MENU_KEY,'')==='collapsed'},
+      collapsed:stored(MENU_KEY,'')==='collapsed', textSize:stored(TEXT_KEY,'normal')==='large'?'large':'normal'},
     can: action => Boolean(app.session?.permissions.includes(action)),
     status: id => app.session.tenant.statuses.find(s => s.id===id),
     priority: id => app.session.tenant.priorities.find(s => s.id===id),
@@ -41,7 +41,8 @@ export function mountApp(host, bridge) {
     team: id => app.teams.find(t => t.id===id),
     async lookup(kind) { return app.cache[kind] ??= (await api(`/${kind}?limit=500`)).items; },
     invalidate(kind) { delete app.cache[kind]; },
-    render, go, reload, pop, dismiss, toast, confirm, refreshSession, refreshWorkspace
+    render, go, reload, pop, dismiss, toast, confirm, refreshSession, refreshWorkspace,
+    markDirty: () => { dirty = true; }
   };
   const actions = {...collect('actions'), ...globalActions()};
   const forms = collect('forms'), changes = collect('changes'), inputs = collect('inputs');
@@ -195,7 +196,13 @@ export function mountApp(host, bridge) {
       menu: () => pop('Menu', menuBody(app), 'drawer'),
       quick: () => pop('Criar registo', quickBody(app)),
       account: () => pop('A minha conta', accountBody(app)),
-      help: () => pop('Como usar o Cais', helpBody),
+      help: () => pop('Ajuda rápida', helpBody),
+      'text-size': () => {
+        app.ui.textSize = app.ui.textSize === 'large' ? 'normal' : 'large';
+        document.documentElement.dataset.textSize = app.ui.textSize;
+        store(TEXT_KEY, app.ui.textSize); render();
+        toast(app.ui.textSize === 'large' ? 'Texto maior ativado.' : 'Tamanho de texto normal.');
+      },
       'manage-account': () => { dismiss(); bridge.openAccount(); },
       'sign-out': () => { dismiss(); bridge.signOut(); },
       collapse: () => { app.ui.collapsed = !app.ui.collapsed; store(MENU_KEY, app.ui.collapsed?'collapsed':''); render(); },
@@ -260,6 +267,7 @@ export function mountApp(host, bridge) {
   const notifyTimer = setInterval(refreshNotifications, 60000);
 
   setTheme(app.ui.theme);
+  document.documentElement.dataset.textSize = app.ui.textSize;
   (async () => {
     try {
       await refreshSession();

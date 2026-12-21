@@ -98,6 +98,9 @@ function draw(picker) {
   }
   picker.panel.querySelector('[data-typed]').value=picker.input.value ?
     (picker.kind==='date'?localDate(picker.input.value):picker.input.value) : '';
+  picker.panel.querySelectorAll('button,input,[role="alert"]').forEach((element,index) => {
+    element.dataset.testid=(picker.input.dataset.testid || picker.panel.id)+'-picker-'+index;
+  });
 }
 function apply(picker,value) {
   const {input,panel,kind}=picker;

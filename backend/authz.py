@@ -126,11 +126,16 @@ class Principal:
     def order_scope(self) -> dict:
         """Predicado de visibilidade das encomendas, aplicado antes de paginar ou agregar."""
         if self._restricted() and self.tenant.get("member_access") == "own_only":
-            return {"$or": [{"assignee_id": self.user_id}, {"created_by": self.user_id}]}
+            return {"assignee_id": self.user_id}
         return {}
 
     def owns(self, order: dict) -> bool:
-        return self.user_id in (order.get("assignee_id"), order.get("created_by"))
+        return order.get("assignee_id") == self.user_id
+
+    def edit_scope(self) -> dict:
+        if self._restricted() and self.tenant.get("member_access") != "edit_all":
+            return {"assignee_id": self.user_id}
+        return {}
 
     def can_edit(self, order: dict) -> bool:
         if not self.can("order:update"):

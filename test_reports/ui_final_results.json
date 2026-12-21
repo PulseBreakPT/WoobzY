@@ -1,0 +1,87 @@
+[
+  {
+    "test": "Fractional quantity total matches saved amount",
+    "passed": true,
+    "detail": "Review 10.08; public API GET confirmed persisted total 10.08, qty=0.1 and price=100.75. Initial UI assertion read stale detail before navigation finished; wait corrected."
+  },
+  {
+    "test": "Normal text inicio width 1440",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text encomendas width 1440",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text wizard width 1440",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text inicio width 1024",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text encomendas width 1024",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text wizard width 1024",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text inicio width 768",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text encomendas width 768",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text wizard width 768",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text inicio width 320",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text encomendas width 320",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Normal text wizard width 320",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Dark account menu controls readable and visible",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Sign out returns to sign-in",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Real member can read admin order; edit control hidden",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Member creates self-assigned pickup order and can edit it",
+    "passed": true,
+    "detail": ""
+  }
+]

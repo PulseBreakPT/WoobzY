@@ -1,0 +1,61 @@
+{
+  "summary": "Real public-preview testing completed with existing Clerk accounts. yarn build passes; 13/15 backend regression tests pass. Authenticated admin/member UI, four-step wizard create/edit, EAN13 validation, lookup, multi-supplier totals, explicit suggestions, duplicate warning/confirmation, double-submit, catalog CRUD forms, global SKU search, help, sign-out and responsive checks passed. Three app defects remain. No application code changed and no app APIs mocked.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/orders/{id}/status", "issue": "Every quick status change returns 500. Reproduced twice. Traceback: routes_orders.py:270 KeyError delivery_required because change_status builds fields without delivery keys, but _changes indexes them unconditionally.", "priority": "HIGH"},
+      {"endpoint": "PUT /api/orders/{id}", "issue": "Member creates an order, admin reassigns it to admin, then original member can still update it (200 instead of required 403). Reproduced twice. authz.Principal.owns includes created_by, so can_edit permits the creator even when not assigned. This violates assigned-only editing.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Dashboard deadline chart date drilldown", "issue": "Delivered-but-open order due today is excluded from the chart (0), but clicking today's bar lists that delivered order (1). home.js dashboard-filter date uses period=open plus date range, while chart counts use delivery_completed != true. Repro: complete delivery without closing workflow, set today's due date, click today's chart column.", "affected_selectors": ["[data-testid='deadline-chart']", "[data-testid^='deadline-day-']", "[data-testid='order-result-count']"], "priority": "MEDIUM"}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_order_workflows.py",
+    "/app/test_reports/pytest/order_workflows.xml",
+    "/app/tests/ui_order_preview.py",
+    "/app/tests/ui_order_followups.py",
+    "/app/tests/ui_final_checks.py",
+    "/app/backend/tests/verify_rounding.py",
+    "/app/test_reports/ui_results.json",
+    "/app/test_reports/ui_followup_results.json",
+    "/app/test_reports/ui_final_results.json",
+    "/app/test_reports/cleanup_ids.json"
+  ],
+  "action_items": [
+    "Preserve all delivery fields when applying quick status changes; rerun status-change regression.",
+    "Make member editing depend on current assignee, not creator, under view_all_edit_own. Retain workspace-wide reading. Retest update/status/notes/documents authorization.",
+    "Apply the pending-delivery predicate to deadline-chart date drilldowns so chart and destination list match.",
+    "After fixes, rerun backend suite and the affected authenticated UI flows. Remaining scope: manager account, old-record compatibility, settings/team mutations, no-due/unassigned/closed-month UI drilldowns, storage uploads/downloads. These are not certified by this run."
+  ],
+  "critical_code_review_comments": [
+    "routes_orders.py:396-403 omits delivery_required, delivery_completed, delivery_address and delivered_at from fields consumed by _changes; verified 500 before persistence.",
+    "authz.py:132-139 treats creator ownership as edit authorization, contrary to the specified assignment-only collaborator rule; verified unauthorized write.",
+    "home.js:49 date drilldown includes delivered open orders, unlike routes_insights.py pending_delivery counts; verified UI mismatch."
+  ],
+  "updated_files": [
+    "/app/backend/tests/check_preview.py",
+    "/app/backend/tests/test_order_workflows.py",
+    "/app/backend/tests/prepare_ui.py",
+    "/app/backend/tests/final_preview_support.py",
+    "/app/backend/tests/verify_rounding.py",
+    "/app/tests/ui_order_preview.py",
+    "/app/tests/ui_order_followups.py",
+    "/app/tests/ui_final_checks.py",
+    "/app/memory/test_credentials.md",
+    "/app/test_reports/iteration_1.json"
+  ],
+  "success_rate": {"backend": "86.7% (13/15)", "frontend": "72/73 recorded checks passed; one deadline drilldown mismatch"},
+  "test_credentials": "Reused documented admin/member/other Clerk users. No new users, password changes, or role changes. Existing member accepted invitation; existing other user completed isolated workspace onboarding. Secrets and tickets were never logged.",
+  "seed_data_creation": "No seed/reset scripts run. Unique TEST_ order/catalog fixtures created via real APIs. All test records cleaned by exact IDs and verified absent, including first-run fixture leftovers after correcting test cleanup to use the permitted admin. Dedicated users, accepted membership and workspaces retained.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "App URL derived from frontend/.env. Helpers in backend/tests/preview_support.py reuse /tmp/cais_test_state.json; read credentials and auth_testing first. Fresh Clerk tickets are single-use; activate then navigate to /. Browser tool has no session option. UI files contain top-level await and are executed by wrapping contents in an async function using textwrap.indent, then awaiting it. Custom select controls use select-<slug>-trigger and select-<slug>-option-<index>; wait 200ms after opening. First UI script had a runner SyntaxError before execution, fixed by async wrapper; no app auth defect. An initial fractional-total assertion read stale detail before edit navigation completed; public API GET then confirmed total 10.08 matching review 10.08, and the wait was corrected. Initial pytest cleanup mistakenly used member DELETE (403); harness corrected, subsequent suite teardown passed, and initial leftovers were separately removed by exact IDs. Evidence stored in test_reports/evidence/authenticated_dashboard.jpg and authenticated_wizard_review.jpg. Responsive: normal text dashboard/list/wizard request step checked at 320/768/1024/1440; large text dashboard/list and all four wizard steps checked at those widths, with reachable footer and no document/dialog horizontal overflow. No duplicate visible testids found in tested page and multi-line review; no uncaught browser exceptions during main workflow. Do not reuse cleaned /tmp UI record IDs; prepare fresh fixtures for future UI tests.",
+  "flaky_tests": [],
+  "mocked_apis": false
+}

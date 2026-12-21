@@ -1,0 +1,112 @@
+[
+  {
+    "test": "Deadline chart drilldown matches pending-delivery count",
+    "passed": false,
+    "detail": "chart=0 list=1"
+  },
+  {
+    "test": "Global search by SKU opens saved order",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Product selector prefills name, codes and price",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large-text items step width 1440",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text items step width 1024",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text items step width 768",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text items step width 320",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Owner and date suggestions require explicit action",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large-text delivery step width 1440",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text delivery step width 1024",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text delivery step width 768",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text delivery step width 320",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Duplicate confirmation blocks submission; repeated item warning shown",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Large-text review step width 1440",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text review step width 1024",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text review step width 768",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Large-text review step width 320",
+    "passed": true,
+    "detail": "overflow=False footer_reachable=True"
+  },
+  {
+    "test": "Wizard repeated lines have unique visible testids",
+    "passed": true,
+    "detail": "[]"
+  },
+  {
+    "test": "Help opens and explains explicit suggestions",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "Product form validates EAN13, creates and edits persisted product",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "customers UI create and edit persist",
+    "passed": true,
+    "detail": ""
+  },
+  {
+    "test": "suppliers UI create and edit persist",
+    "passed": true,
+    "detail": ""
+  }
+]

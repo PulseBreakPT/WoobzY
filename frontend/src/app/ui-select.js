@@ -59,7 +59,7 @@ function open(menu,edge='first') {
     const row=document.createElement('button'), label=document.createElement('span');
     row.type='button'; row.tabIndex=-1;
     row.className='ui-select-option'; row.id=menu.popup.id+'-'+i; row.dataset.option=String(i);
-    row.dataset.testid='select-option-'+i;
+    row.dataset.testid=(menu.select.dataset.testid || menu.popup.id)+'-option-'+i;
     row.setAttribute('role','option'); row.setAttribute('aria-selected',String(opt.selected));
     if(isDisabled(opt)) row.setAttribute('aria-disabled','true');
     label.textContent=opt.label;
@@ -142,10 +142,11 @@ function enhance(select) {
   popup.id='site-select-'+(++sequence);
   popup.setAttribute('role','listbox');
   popup.setAttribute('aria-label',label);
+  popup.dataset.testid=(select.dataset.testid || popup.id)+'-options';
   trigger.setAttribute('aria-controls',popup.id);
   if(select.dataset.testid) trigger.dataset.testid=select.dataset.testid+'-trigger';
   text.id=popup.id+'-value';
-  trigger.setAttribute('aria-describedby',text.id);
+  trigger.setAttribute('aria-describedby',[text.id,select.getAttribute('aria-describedby')].filter(Boolean).join(' '));
   const topLayer=typeof popup.showPopover==='function';
   if(topLayer) popup.setAttribute('popover','manual');
   else popup.hidden=true;

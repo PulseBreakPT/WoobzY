@@ -48,7 +48,7 @@ export const bell = count =>
   `<button class="icon-btn bell" data-act="notifications" data-testid="notifications-button" aria-label="Notificações (${count} por ler)">${icon('Bell',22)}${count?`<i data-testid="notifications-count">${count>99?'99+':count}</i>`:''}</button>`;
 
 export function menuBody(app) {
-  return `<button class="menu-search" data-act="search" data-testid="menu-search">${icon('Search')}Pesquisar encomendas, clientes…</button>${sideMenu(app)}`;
+  return `<button class="menu-search" data-act="search" data-testid="menu-search">${icon('Search')}Pesquisar encomendas, clientes…</button>${sideMenu(app).replaceAll('data-testid="','data-testid="drawer-')}`;
 }
 export function shell(app, body) {
   const {user, tenant, role} = app.session;
@@ -69,6 +69,8 @@ export function shell(app, body) {
         </div>
         <div class="tools">
           <button class="search" data-act="search" data-testid="search-button" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar encomendas, clientes…</span><kbd>Ctrl K</kbd></button>
+          <button class="reading-toggle" type="button" data-act="text-size" data-testid="text-size-button" aria-label="Texto maior" title="Aumentar ou repor o tamanho do texto" aria-pressed="${app.ui.textSize === 'large'}"><b aria-hidden="true">A${app.ui.textSize === 'large' ? '−' : '+'}</b><span>Texto</span></button>
+          ${glyph('help','Ajuda rápida','CircleHelp','header-help','header')}
           ${bell(app.unread)}
           <span class="divider"></span>
           <button class="profile" title="A minha conta" data-act="account" data-testid="account-button" aria-label="A minha conta">
@@ -92,21 +94,22 @@ export function accountBody(app) {
     <div class="quick menu-quick">
       ${button('go','Preferências e notificações','Settings','quick-btn neutral','definicoes/conta')}
       ${button('manage-account','Email, palavra-passe e segurança','Shield','quick-btn neutral')}
-      ${button('sign-out','Terminar sessão','LogOut','quick-btn red')}
+      ${button('sign-out','Terminar sessão','LogOut','quick-btn red','','account')}
     </div>`;
 }
 export function quickBody(app) {
-  const items = [button('order-new','Nova encomenda','Package','quick-btn red')];
-  if (app.can('customer:create')) items.push(button('catalog-new','Novo cliente','Contact','quick-btn neutral','clientes'));
-  if (app.can('catalog:write')) items.push(button('catalog-new','Novo fornecedor','Truck','quick-btn neutral','fornecedores'),
-    button('catalog-new','Novo produto','Tag','quick-btn amber','produtos'));
+  const items = [button('order-new','Nova encomenda','Package','quick-btn red','','quick')];
+  if (app.can('customer:create')) items.push(button('catalog-new','Novo cliente','Contact','quick-btn neutral','clientes','quick'));
+  if (app.can('catalog:write')) items.push(button('catalog-new','Novo fornecedor','Truck','quick-btn neutral','fornecedores','quick'),
+    button('catalog-new','Novo produto','Tag','quick-btn amber','produtos','quick'));
   return `<div class="quick menu-quick">${items.join('')}</div>`;
 }
 export const helpBody = `<div class="help">
-  <h3>Acompanhe as encomendas</h3><p>Em Encomendas, use os indicadores no topo para ver o que está em aberto, o que termina hoje e o que está em atraso. Abra uma ficha para alterar o estado, juntar documentos e deixar notas.</p>
-  <h3>Encontre qualquer registo</h3><p>A pesquisa (Ctrl K ou ⌘ K) procura encomendas, clientes, fornecedores e produtos pelo nome, número, referência ou contacto.</p>
-  <h3>Organize a equipa</h3><p>O administrador convida pessoas por email e define a função de cada uma. Os gestores atribuem encomendas e gerem os registos. Os colaboradores trabalham nas encomendas a que têm acesso.</p>
-  <h3>Adapte à sua empresa</h3><p>Em Definições, o administrador altera o nome, o logótipo, as cores, os estados, as prioridades e os campos das encomendas.</p>
-  <h3>Leve os dados consigo</h3><p>Gestores e administradores podem exportar encomendas, clientes, fornecedores e produtos em CSV, pronto para abrir numa folha de cálculo.</p>
+  <h3>1. Saiba o que tratar primeiro</h3><p>No Painel, a área «Por onde começar» destaca atrasos, entregas de hoje, pedidos sem responsável e pedidos sem prazo. Selecione uma sugestão para abrir a lista correspondente. Não são feitas alterações automáticas.</p>
+  <h3>2. Registe e acompanhe um pedido</h3><p>Escolha «Nova encomenda», preencha o título, o estado e a prioridade e guarde. Para alterar os dados, abra a encomenda e escolha «Editar». Pode acrescentar notas no histórico. O botão de edição aparece apenas quando tem permissão.</p>
+  <h3>3. Encontre o que procura</h3><p>Use «Pesquisar» no topo para encontrar um número, título, cliente ou referência. Em Encomendas, os botões «Em aberto», «Para hoje» e «Em atraso» mostram grupos de pedidos. «Mais filtros» permite combinar datas, estado e responsável.</p>
+  <h3>4. Trabalhe com a equipa</h3><p>O administrador cria os convites na página Equipa. A pessoa entra com o email indicado e aceita o convite dentro do Cais. Os avisos ficam na aplicação; não são enviados emails.</p>
+  <h3>Leia com mais conforto</h3><p>O botão «A+» no topo aumenta o texto. Se preferir, pode mudar entre modo claro e escuro no menu. No telemóvel, use a barra inferior para navegar e «Menu» para encontrar as restantes páginas.</p>
+  <h3>Guarde uma cópia dos dados</h3><p>Quando a sua função permite, «Exportar» descarrega um ficheiro CSV que pode abrir numa folha de cálculo. Nas encomendas, são respeitados os filtros selecionados.</p>
 </div>`;
 export {tid};

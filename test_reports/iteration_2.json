@@ -1,0 +1,36 @@
+{
+  "summary": "Focused real-preview retest passed: 3/3 pytest cases and 13/13 authenticated browser checks. All three previously reported defects are resolved in tested sequential workflows. No application source changed; no APIs mocked.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/focused_retest_support.py",
+    "/app/backend/tests/test_focused_retest.py",
+    "/app/test_reports/pytest/focused_retest.xml",
+    "/app/tests/ui_focused_retest.py",
+    "/app/test_reports/ui_focused_results.json"
+  ],
+  "action_items": [
+    "No blocking fixes found in the requested focused sequential workflows.",
+    "Optional follow-up: exercise concurrent reassignment during note/document operations; these routes still authorize before awaited side effects, unlike the guarded order update. Document deletion and manager-role checks were not exercised in this quick run."
+  ],
+  "critical_code_review_comments": [
+    "Static concurrency caveat, not reproduced: routes_orders.add_note, upload_document and delete_document check ownership before awaited event/storage/database operations but do not condition their final writes on current assignee. The new _apply predicate protects update/status only."
+  ],
+  "updated_files": [
+    "/app/backend/tests/focused_retest_support.py",
+    "/app/backend/tests/test_focused_retest.py",
+    "/app/tests/ui_focused_retest.py",
+    "/app/test_reports/pytest/focused_retest.xml",
+    "/app/test_reports/ui_focused_results.json",
+    "/app/test_reports/iteration_2.json"
+  ],
+  "success_rate": {"backend": "100% (3/3 focused pytest cases)", "frontend": "100% (13/13 authenticated checks, including browser-issued API mutations)"},
+  "test_credentials": "Reused documented admin/member accounts and real Clerk tickets. No users, passwords or roles changed; credentials document unchanged. No secrets or tickets logged.",
+  "seed_data_creation": "Created four uniquely named TEST_Retest orders through real APIs. Only the fresh legacy fixture had delivery keys removed directly by exact ID plus tenant ID. All four orders deleted using admin API by exact IDs, each verified GET404; related records soft-deleted by application cleanup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Lazy workspace mounted after real sign-in and refresh. Same-date pending/completed open fixtures yielded chart/list count 3 and excluded completed order. Search and advanced-filter submissions retained period=pending plus both date bounds. Member-created order initially editable, then admin reassignment hid edit button while GET remained 200; member PUT/status/note/document upload each returned 403 without mutations. Reassignment back restored button and member update persisted. Quick status returned 200 and preserved delivery_required/completed/address/delivered_at for completed new-schema order and defaulted missing legacy fields safely; original statuses restored before UI checks. No manager account, document deletion, successful storage upload/download, or deterministic concurrency test performed. Full prior suite and responsive checks deliberately not repeated. First browser invocation had exec namespace NameError before tests executed; corrected runner namespace and subsequent complete run passed. Fixture IDs in /tmp/cais_retest_context.json are now cleaned; prepare fresh fixtures before rerun.",
+  "flaky_tests": [],
+  "mocked_apis": false
+}

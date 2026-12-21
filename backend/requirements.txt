@@ -94,6 +94,7 @@ pytest-xdist==3.9.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
+python-stdnum==2.2
 pytokens==0.4.1
 PyYAML==6.0.5
 referencing==0.37.0

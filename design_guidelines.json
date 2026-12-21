@@ -1,0 +1,139 @@
+{
+  "project_name": "Cais · Gestão de Encomendas para PMEs",
+  "design_tier": "SSS",
+  "design_archetype": "ARCHETYPE 2: THE PERFORMANCE PRO & SWISS ACCESSIBILITY (18-65 ANOS)",
+  "target_audience_accessibility_18_65": {
+    "principle": "Universal usability for ages 18 to 65 across desktop and mobile. Balances youthful speed and modern visual punch with mature clarity, large touch targets, high-contrast typography, and intuitive operational logic ('QI').",
+    "core_accessibility_rules": [
+      "Minimum touch target of 44x44px for all mobile buttons, tabs, links, and quick-actions.",
+      "Primary body font size never drops below 14px (0.875rem), captions minimum 12px (0.75rem) with crisp weights.",
+      "High contrast ratios (WCAG AA and APCA compliant): pure dark carbon text (#242122 or #181617) on light surfaces, signal yellow (#ffda08) with high legibility on dark headers, crimson (#c7102e) for urgent badges.",
+      "Explicit label over iconography: never display icon-only actions for critical business steps; always pair with descriptive Portuguese text or clear aria-labels and title tooltips.",
+      "Contextual Decision Support ('QI Operacional'): provide human-understandable guidance explaining what numbers mean (e.g., '3 encomendas atrasadas requerem contacto imediato com o cliente').",
+      "No transparent backgrounds on sticky topbars, mobile navigation bars, modals, or popups to prevent visual refraction and text overlapping."
+    ]
+  },
+  "colors": {
+    "palette": {
+      "brand_primary": "#c7102e",
+      "red_anchor": "#b50926",
+      "red_tint": "#fff0f1",
+      "yellow_accent": "#ffda08",
+      "carbon_surface": "#252122",
+      "carbon_deep": "#181617",
+      "ink_text": "#242122",
+      "secondary_text": "#433f40",
+      "muted_text": "#625e5e",
+      "paper_surface": "#ffffff",
+      "wash_background": "#f8f8f6",
+      "hover_surface": "#f1efeb",
+      "edge_border": "#e6e3df",
+      "rule_separator": "#eeece9",
+      "success_green": "#096847",
+      "positive_bg": "#e5f6ed",
+      "warning_amber": "#805000",
+      "warning_bg": "#fff4cf"
+    },
+    "rules": [
+      "Never use pure black (#000000). Use carbon obsidian (#252122) for tactile depth.",
+      "Ensure all hover and active states explicitly define background AND text color.",
+      "Headers and overlays must use solid or high-opacity backdrop glass with border (bg-paper or bg-carbon with 1px edge).",
+      "Color blind safety: status pills combine distinct background colors, text labels, and dot indicators."
+    ]
+  },
+  "typography": {
+    "fonts": {
+      "display": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+      "heading": "Manrope, sans-serif",
+      "body": "\"DM Sans\", system-ui, sans-serif",
+      "mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    },
+    "scales": {
+      "h1": "clamp(1.75rem, 2.8vw, 2.5rem) - Barlow Condensed 700",
+      "h2": "1.125rem to 1.25rem - Manrope 700 with letter-spacing -0.01em",
+      "h3": "1rem to 1.05rem - Manrope 600",
+      "metric_number": "clamp(2.2rem, 3.2vw, 3rem) - Barlow Condensed 700 tabular-nums",
+      "body": "0.9375rem (15px) - DM Sans 400 with line-height 1.5",
+      "body_small": "0.8125rem (13px) - DM Sans 400 with line-height 1.4",
+      "label": "0.75rem (12px) - DM Sans 700 uppercase tracking-[0.05em]"
+    }
+  },
+  "operational_qi_and_decision_support": {
+    "concept": "Empowers SME business owners, managers, and operators (ages 18-65) with instant situational intelligence derived from actual backend data without manual calculation.",
+    "features": [
+      {
+        "component": "Operational IQ Banner / Pulso do Dia",
+        "description": "Smart banner in carbon background with dynamic actionable tips: e.g., if counts.late > 0, shows alert pill 'Atenção prioritária: X encomendas com entrega ultrapassada'; if counts.today > 0, shows 'X entregas agendadas para hoje'.",
+        "data_source": "app.dashboard.counts and app.dashboard.upcoming"
+      },
+      {
+        "component": "Click-Through Filter Logic",
+        "description": "Every metric card (Em aberto, Para hoje, Em atraso) acts as a high-affordance button with hover elevation and 'Filtrar encomendas' badge, navigating directly to the pre-filtered orders view.",
+        "data_testid": "dashboard-open, dashboard-today, dashboard-late, dashboard-closed_month"
+      },
+      {
+        "component": "Workload Balance Intelligence",
+        "description": "Assignee distribution table identifies capacity distribution and displays visual percentage progress bars so managers spot bottlenecks in one glance.",
+        "data_source": "app.dashboard.by_assignee"
+      },
+      {
+        "component": "Deadline Urgency Countdown",
+        "description": "Próximos Prazos highlights overdue orders in high-contrast red badge with relative humanized time ('Atrasada há 2 dias' or 'Hoje às 17h').",
+        "data_source": "app.dashboard.upcoming and dueText()"
+      }
+    ]
+  },
+  "usability_and_mobile_enhancements": {
+    "shell_and_navigation": [
+      "Top navigation breadcrumbs include company name and current page with clear chevron separators.",
+      "Search button (Ctrl K) has prominent visual border, clear icon, and hint text for users unfamiliar with shortcuts.",
+      "Mobile bottom bar (mobileBar in shell.js) has 48px touch targets with active indicators and high contrast icons.",
+      "Sidebar links have distinct active background tint (--warm) and bold text for immediate spatial orientation."
+    ],
+    "forms_and_onboarding": [
+      "Labels placed explicitly above input fields for easy scanning.",
+      "Inputs have minimum 42px height, 1px border, and prominent focus ring.",
+      "Onboarding page (onboarding.js) presents clear descriptive step-by-step guidance for setting up new company workspaces or accepting staff invitations."
+    ]
+  },
+  "testing_and_data_testids": {
+    "rule": "Every interactive button, filter, row, modal, and metric must retain or include its data-testid attribute.",
+    "mandatory_testids": [
+      "page-title",
+      "dashboard-open",
+      "dashboard-today",
+      "dashboard-late",
+      "dashboard-closed_month",
+      "dashboard-value",
+      "dashboard-week",
+      "dashboard-company",
+      "dashboard-date",
+      "upcoming-${order.id}",
+      "activity-${event.id}",
+      "nav-inicio",
+      "nav-encomendas",
+      "nav-clientes",
+      "nav-fornecedores",
+      "nav-produtos",
+      "nav-equipa",
+      "nav-definicoes",
+      "search-button",
+      "account-button"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Preserve all existing Vanilla JS + Vite .js file architecture in /app/frontend/src/app (do not convert to .tsx).",
+    "Keep the SSS-tier visual density, Swiss tactical cards, and high information hierarchy in home.js and dashboard-charts.js.",
+    "Ensure all text copy is natural, polite European Portuguese suitable for business owners aged 18 to 65.",
+    "Add explicit explanatory subtitles and helpful status cues so that no user feels confused about operational data.",
+    "Ensure touch targets are at least 44x44px and focus rings are distinct for accessibility.",
+    "Verify that yarn build in /app/frontend compiles cleanly without warnings or errors."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "anti_ai_slop": "Avoid generic empty layouts, low-contrast pastel grey text, and meaningless decorative illustrations. Use structured data cards, tactile 1px borders, and purposeful typography.",
+    "transitions": "Never use transition: all. Use specific properties: transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease.",
+    "alignment": "Never center-align the main app layout. Maintain clean left-to-right reading flow.",
+    "contrast": "Always explicitly define hover text colors along with hover backgrounds.",
+    "surface_integrity": "Never leave headers, modals, or dropdown menus transparent."
+  }
+}

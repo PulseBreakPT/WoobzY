@@ -1,6 +1,6 @@
 // Componentes partilhados por todas as páginas.
 export const html = str => String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-export const icon = (name,size=20) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}"><use href="#i-${name}"/></svg>`;
+export const icon = (name,size=20) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}"><use href="#i-${name === 'Pencil' ? 'SquarePen' : name}"/></svg>`;
 const slug = value => String(value??'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Identificador estável para testes: ação, valor e registo.
 export const tid = (...parts) => parts.map(slug).filter(Boolean).join('-');

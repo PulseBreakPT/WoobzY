@@ -55,22 +55,25 @@ export function ago(iso, reference = new Date()) {
 
 // Situação de uma encomenda face ao prazo: fechada, em atraso, para hoje ou em aberto.
 export function duePeriod(order, today) {
+  if (order.delivery_completed) return 'delivered';
   if (order.is_closed) return 'closed';
   if (order.due_date && order.due_date < today) return 'late';
   if (order.due_date === today) return 'today';
   return 'open';
 }
 export function dueText(order, today) {
+  if (order.delivery_completed) return order.delivery_required ? 'Entrega concluída' : 'Levantamento concluído';
   if (!order.due_date) return 'Sem prazo';
   const period = duePeriod(order, today);
-  const prefix = period==='late' ? 'Em atraso · ' : period==='today' ? 'Hoje · ' :
+  const lateDays = period === 'late' ? Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(order.due_date + 'T12:00:00Z')) / 86400000) : 0;
+  const prefix = period==='late' ? `${lateDays} ${lateDays === 1 ? 'dia' : 'dias'} em atraso · ` : period==='today' ? 'Hoje · ' :
     period==='open' && order.due_date===shift(today,1) ? 'Amanhã · ' : '';
   return prefix + localDate(order.due_date);
 }
 
 export const ROLE_LABELS = {admin:'Administrador', manager:'Gestor', member:'Colaborador'};
 export const ACCESS = [
-  ['view_all_edit_own','Vê todas, edita as suas','Consulta todas as encomendas da empresa e altera apenas as que criou ou lhe estão atribuídas.'],
+  ['view_all_edit_own','Vê todas, edita as suas','Consulta todas as encomendas da empresa e altera apenas as que lhe estão atribuídas.'],
   ['own_only','Só vê e edita as suas','As encomendas de outros colegas ficam ocultas na lista, na pesquisa e no painel.'],
   ['edit_all','Vê e edita todas','Pode alterar e atribuir qualquer encomenda da empresa.']
 ];

@@ -25,11 +25,14 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
     orders, scope = p.repo("orders"), p.order_scope()
     today, month = day(_tz(p)), day(_tz(p))[:8] + "01"
     open_q = {**scope, "is_closed": False}
+    pending_delivery = {**open_q, "delivery_completed": {"$ne": True}}
     counts = {
         "open": await orders.count(open_q),
-        "late": await orders.count({**open_q, "due_sort": {"$lt": today}}),
-        "today": await orders.count({**open_q, "due_date": today}),
-        "week": await orders.count({**open_q, "due_sort": {"$gte": today, "$lte": day(_tz(p), 7)}}),
+        "late": await orders.count({**pending_delivery, "due_sort": {"$lt": today}}),
+        "today": await orders.count({**pending_delivery, "due_date": today}),
+        "week": await orders.count({**pending_delivery, "due_sort": {"$gte": today, "$lte": day(_tz(p), 6)}}),
+        "unassigned": await orders.count({**open_q, "assignee_id": None}),
+        "no_due": await orders.count({**pending_delivery, "due_date": None}),
         "closed_month": await orders.count({**scope, "is_closed": True, "closed_at": {"$gte": month}}),
         "created_month": await orders.count({**scope, "created_at": {"$gte": month}}),
         "total": await orders.count(scope),
@@ -40,13 +43,13 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
                                           {"$group": {"_id": "$priority_id", "count": {"$sum": 1}}}])
     by_assignee = await orders.aggregate([{"$match": open_q}, {"$group": {
         "_id": "$assignee_id", "open": {"$sum": 1},
-        "late": {"$sum": {"$cond": [{"$lt": ["$due_sort", today]}, 1, 0]}}}}])
+        "late": {"$sum": {"$cond": [{"$and": [{"$lt": ["$due_sort", today]}, {"$ne": [{"$ifNull": ["$delivery_completed", False]}, True]}]}, 1, 0]}}}}])
     days = await orders.aggregate([
-        {"$match": {**open_q, "due_sort": {"$gte": today, "$lte": day(_tz(p), 6)}}},
+        {"$match": {**pending_delivery, "due_sort": {"$gte": today, "$lte": day(_tz(p), 6)}}},
         {"$group": {"_id": "$due_date", "count": {"$sum": 1}}}])
     per_day = {d["_id"]: d["count"] for d in days}
     members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
-    upcoming = await orders.find({**open_q, "due_date": {"$ne": None}},
+    upcoming = await orders.find({**pending_delivery, "due_date": {"$ne": None}},
                                  sort=[("due_sort", 1), ("priority_rank", -1)], limit=6)
     event_q = {}
     if scope:  # quem só vê as suas encomendas só vê a atividade dessas encomendas
@@ -91,7 +94,7 @@ async def search(q: str = Query("", max_length=120), p: Principal = Depends(curr
 async def _deadline_alerts(p: Principal):
     """Cria, uma única vez por prazo, os avisos das encomendas atribuídas a quem pede."""
     today, tomorrow = day(_tz(p)), day(_tz(p), 1)
-    due = await p.repo("orders").find({"assignee_id": p.user_id, "is_closed": False,
+    due = await p.repo("orders").find({"assignee_id": p.user_id, "is_closed": False, "delivery_completed": {"$ne": True},
                                        "due_sort": {"$lte": tomorrow}}, limit=100)
     for order in due:
         when = "late" if order["due_date"] < today else "today" if order["due_date"] == today else "tomorrow"
@@ -161,12 +164,15 @@ async def export_orders(q: str = Query("", max_length=120), status: str = "", pr
     custom = p.tenant.get("custom_fields", [])
     header = ["Número", "Título", "Cliente", "Fornecedor", "Referência", "Estado", "Prioridade", "Responsável",
               "Prazo", "Total (EUR)", "Artigos", "Observações", "Criada em", "Atualizada em", "Fechada em",
+              "Modalidade", "Entrega/levantamento concluído", "Morada de entrega", "Concluído em",
               *[f["label"] for f in custom]]
-    data = [[o["number"], o["title"], o["customer_name"], o["supplier_name"], o.get("reference", ""),
+    data = [[o["number"], o["title"], o["customer_name"], ", ".join(o.get("supplier_names", [])) or o["supplier_name"], o.get("reference", ""),
              statuses.get(o["status_id"], ""), priorities.get(o["priority_id"], ""), o["assignee_name"],
              o.get("due_date") or "", _number(o.get("total")),
-             " | ".join(f"{i['qty']:g} × {i['name']}" for i in o.get("items", [])), o.get("notes", ""),
+             " | ".join(f"{i['qty']:g} × {i['name']} [SKU: {i.get('sku', '')}; EAN13: {i.get('ean13', '')}; Fornecedor: {i.get('supplier_name', '')}]" for i in o.get("items", [])), o.get("notes", ""),
              o["created_at"][:10], o["updated_at"][:10], (o.get("closed_at") or "")[:10],
+             "Entrega ao cliente" if o.get("delivery_required") else "Levantamento" if o.get("delivery_required") is False else "Não definido",
+             "Sim" if o.get("delivery_completed") else "Não", o.get("delivery_address", ""), o.get("delivered_at") or "",
              *[o.get("custom", {}).get(f["id"], "") for f in custom]] for o in rows]
     return _csv(f"encomendas-{day(_tz(p))}.csv", header, data)
 
@@ -177,7 +183,7 @@ EXPORTS = {
     "suppliers": ("fornecedores", [("Nome", "name"), ("Contacto", "contact_person"), ("Email", "email"),
                                    ("Telefone", "phone"), ("NIF", "tax_id"), ("Morada", "address"),
                                    ("Notas", "notes")]),
-    "products": ("produtos", [("Nome", "name"), ("Referência", "sku"), ("Unidade", "unit"), ("Preço (EUR)", "price"),
+    "products": ("produtos", [("Nome", "name"), ("SKU", "sku"), ("EAN13", "ean13"), ("Unidade", "unit"), ("Preço (EUR)", "price"),
                               ("Notas", "notes")]),
 }
 

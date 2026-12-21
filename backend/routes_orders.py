@@ -1,16 +1,18 @@
 """Encomendas: lista com filtros, ficha, histórico, notas e documentos."""
 
 from typing import Any, Optional
+from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pymongo import ReturnDocument
 from starlette.concurrency import run_in_threadpool
 
 from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_members
 from core import NO_DUE, db, day, fold, new_id, now_iso, text_query, valid_date
 from storage import APP_NAME, MIME_TYPES, extension, get_object, put_object, storage_error
+from catalog_codes import validate_ean13
 
 router = APIRouter(prefix="/api")
 MAX_DOCUMENT = 15 * 1024 * 1024
@@ -25,9 +27,17 @@ SORTS = {
 
 class ItemIn(BaseModel):
     product_id: Optional[str] = Field(None, max_length=64)
+    sku: str = Field("", max_length=40)
+    ean13: str = Field("", max_length=13)
+    supplier_id: Optional[str] = Field(None, max_length=64)
     name: str = Field(min_length=1, max_length=160)
-    qty: float = Field(gt=0, le=1_000_000)
-    unit_price: float = Field(0, ge=0, le=1_000_000_000)
+    qty: float = Field(gt=0, le=1_000_000, allow_inf_nan=False)
+    unit_price: float = Field(0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class OrderIn(BaseModel):
@@ -36,14 +46,22 @@ class OrderIn(BaseModel):
     supplier_id: Optional[str] = Field(None, max_length=64)
     reference: str = Field("", max_length=80)
     items: list[ItemIn] = Field(default_factory=list, max_length=100)
-    total: Optional[float] = Field(None, ge=0, le=10_000_000_000)
+    total: Optional[float] = Field(None, ge=0, le=10_000_000_000, allow_inf_nan=False)
     status_id: str
     priority_id: str
     assignee_id: Optional[str] = Field(None, max_length=64)
     due_date: Optional[str] = None
+    delivery_required: Optional[bool] = None
+    delivery_completed: Optional[bool] = None
+    delivery_address: str = Field("", max_length=500)
     notes: str = Field("", max_length=4000)
     custom: dict[str, Any] = Field(default_factory=dict)
     followup: str = Field("", max_length=600)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def clean_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class StatusChange(BaseModel):
@@ -76,7 +94,9 @@ async def _names(p: Principal, collection: str, ids) -> dict:
 async def decorate(p: Principal, orders: list) -> list:
     """Junta os nomes legíveis e indica se quem pede pode alterar cada encomenda."""
     customers = await _names(p, "customers", (o.get("customer_id") for o in orders))
-    suppliers = await _names(p, "suppliers", (o.get("supplier_id") for o in orders))
+    supplier_ids = [o.get("supplier_id") for o in orders]
+    supplier_ids += [item.get("supplier_id") for order in orders for item in order.get("items", [])]
+    suppliers = await _names(p, "suppliers", supplier_ids)
     members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
     for order in orders:
         for key in ("search", "tenant_id", "due_sort", "demo"):
@@ -86,6 +106,10 @@ async def decorate(p: Principal, orders: list) -> list:
         order["assignee_name"] = members.get(order.get("assignee_id"), "")
         order["created_by_name"] = members.get(order.get("created_by"), "")
         order["can_edit"] = p.can_edit(order)
+        for item in order.get("items", []):
+            item.setdefault("supplier_id", order.get("supplier_id"))
+            item["supplier_name"] = suppliers.get(item.get("supplier_id"), item.get("supplier_name", ""))
+        order["supplier_names"] = list(dict.fromkeys(i["supplier_name"] for i in order.get("items", []) if i.get("supplier_name")))
     return orders
 
 
@@ -166,15 +190,32 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         not_found("Fornecedor")
     members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
     if p.can_assign():
-        assignee_id = body.assignee_id or None
+        assignee_id = body.assignee_id or (old or {}).get("assignee_id") or p.user_id
         if assignee_id and assignee_id not in members:
             not_found("Responsável")
     else:  # quem não pode atribuir fica com as suas encomendas e não muda as dos outros
         assignee_id = old.get("assignee_id") if old else p.user_id
     items = [i.model_dump() for i in body.items] if enabled.get("items", True) else (old or {}).get("items", [])
-    for item in items:
+    item_suppliers = await _names(p, "suppliers", (i.get("supplier_id") for i in items))
+    for index, item in enumerate(items, 1):
         item["name"] = item["name"].strip()
-    total = round(sum(i["qty"] * i["unit_price"] for i in items), 2) if items else round(body.total or 0, 2)
+        item["sku"] = item.get("sku", "").strip()
+        item["ean13"] = validate_ean13(item.get("ean13", ""), f"Artigo {index}: ")
+        if item.get("supplier_id") and item["supplier_id"] not in item_suppliers:
+            not_found("Fornecedor do artigo")
+        item["supplier_name"] = item_suppliers.get(item.get("supplier_id"), "")
+        if item.get("product_id") and not await p.repo("products").find_one({"id": item["product_id"]}, projection={"id": 1}):
+            not_found("Produto")
+    amount = sum((Decimal(str(i["qty"])) * Decimal(str(i["unit_price"])) for i in items), Decimal(0)) if items else Decimal(str(body.total or 0))
+    total = float(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    if total > 10_000_000_000:
+        raise HTTPException(422, "O total da encomenda ultrapassa o valor máximo permitido.")
+    delivery_required = body.delivery_required if body.delivery_required is not None else (old or {}).get("delivery_required")
+    delivery_completed = body.delivery_completed if body.delivery_completed is not None else (old or {}).get("delivery_completed", False)
+    delivery_address = body.delivery_address.strip() if delivery_required else ""
+    if delivery_required and not delivery_address:
+        raise HTTPException(422, "Indique a morada para a entrega ao cliente.")
+    delivered_at = ((old or {}).get("delivered_at") or now_iso()) if delivery_completed else None
     fields = {
         "title": body.title.strip(), "customer_id": customer["id"] if customer else None,
         "supplier_id": supplier["id"] if supplier else None,
@@ -183,6 +224,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         "priority_id": priority["id"], "priority_rank": tenant["priorities"].index(priority),
         "assignee_id": assignee_id, "due_date": body.due_date or None, "due_sort": body.due_date or NO_DUE,
         "notes": body.notes.strip(), "custom": _custom_values(p, body.custom),
+        "delivery_required": delivery_required, "delivery_completed": delivery_completed,
+        "delivery_address": delivery_address, "delivered_at": delivered_at,
     }
     names = {"status": status["name"], "priority": priority["name"], "customer": customer["name"] if customer else "",
              "supplier": supplier["name"] if supplier else "", "assignee": members.get(assignee_id, "")}
@@ -191,7 +234,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
 
 def _search(number: str, fields: dict, names: dict) -> str:
     return fold(number, fields["title"], fields["reference"], names["customer"], names["supplier"],
-                fields["notes"][:300])
+                fields["notes"][:300], *[value for item in fields.get("items", [])
+                                       for value in (item.get("name"), item.get("sku"), item.get("ean13"), item.get("supplier_name"))])
 
 
 def _date(value) -> str:
@@ -221,6 +265,14 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append(f"Total: {new['total']:.2f} €".replace(".", ","))
     if old.get("notes", "") != new["notes"]:
         lines.append("Observações atualizadas")
+    if old.get("items", []) != new["items"]:
+        lines.append("Artigos atualizados: quantidades, códigos, designações, fornecedores ou preços")
+    if old.get("delivery_required") != new["delivery_required"]:
+        lines.append("Modalidade: " + ("entrega ao cliente" if new["delivery_required"] else "levantamento"))
+    if old.get("delivery_completed", False) != new["delivery_completed"]:
+        lines.append("Entrega/levantamento concluído" if new["delivery_completed"] else "Entrega/levantamento marcado como pendente")
+    if old.get("delivery_address", "") != new["delivery_address"]:
+        lines.append("Morada de entrega atualizada")
     return lines
 
 
@@ -230,10 +282,11 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
     parts = [p.order_scope()]
     if q.strip():
         parts += text_query(q)
-    for field, value in (("status_id", status), ("priority_id", priority), ("customer_id", customer),
-                         ("supplier_id", supplier)):
+    for field, value in (("status_id", status), ("priority_id", priority), ("customer_id", customer)):
         if value:
             parts.append({field: value})
+    if supplier:
+        parts.append({"$or": [{"supplier_id": supplier}, {"items.supplier_id": supplier}]})
     if assignee:
         parts.append({"assignee_id": None if assignee == "none" else assignee})
     if team:
@@ -242,12 +295,19 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
     today = day(p.tenant.get("timezone", "Europe/Lisbon"))
     periods = {
         "open": {"is_closed": False}, "closed": {"is_closed": True},
-        "late": {"is_closed": False, "due_sort": {"$lt": today}},
-        "today": {"is_closed": False, "due_date": today},
-        "week": {"is_closed": False, "due_sort": {"$gte": today, "$lte": day(p.tenant.get("timezone", "Europe/Lisbon"), 7)}},
+        "pending": {"is_closed": False, "delivery_completed": {"$ne": True}},
+        "late": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_sort": {"$lt": today}},
+        "today": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_date": today},
+        "week": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_sort": {"$gte": today, "$lte": day(p.tenant.get("timezone", "Europe/Lisbon"), 6)}},
+        "no_due": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_date": None},
+        "closed_month": {"is_closed": True, "closed_at": {"$gte": today[:8] + "01"}},
     }
     if period in periods:
         parts.append(periods[period])
+    if (due_from and not valid_date(due_from)) or (due_to and not valid_date(due_to)):
+        raise HTTPException(422, "Indique datas válidas nos filtros de prazo.")
+    if due_from and due_to and due_from > due_to:
+        raise HTTPException(422, "A data inicial não pode ser posterior à data final.")
     due = {}
     if valid_date(due_from):
         due["$gte"] = due_from
@@ -306,7 +366,9 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
     if old.get("is_closed") != fields["is_closed"]:
         update["closed_at"] = now_iso() if fields["is_closed"] else None
-    await p.repo("orders").update_one({"id": old["id"]}, {"$set": update})
+    result = await p.repo("orders").update_one({"id": old["id"], **p.edit_scope()}, {"$set": update})
+    if not result.matched_count:
+        forbid("A encomenda já não está disponível para edição. Atualize a página para consultar os dados atuais.")
     text = " · ".join(changes) or "Ficha atualizada"
     await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""))
     label = f"{old['number']} · {fields['title']}"
@@ -335,8 +397,9 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
     if not status:
         raise HTTPException(422, "Estado inválido.")
     keep = ("title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
-            "assignee_id", "due_date", "due_sort", "notes", "custom")
+            "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at")
     fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
+    fields.update(delivery_completed=bool(old.get("delivery_completed")), delivery_address=old.get("delivery_address", ""))
     customers = await _names(p, "customers", [old.get("customer_id")])
     suppliers = await _names(p, "suppliers", [old.get("supplier_id")])
     names = {"status": status["name"], "priority": "", "assignee": "",

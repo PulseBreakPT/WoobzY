@@ -9,6 +9,7 @@ from core import client, db
 from routes_catalog import router as catalog_router
 from routes_insights import router as insights_router
 from routes_orders import router as orders_router
+from routes_order_assistance import router as order_assistance_router
 from routes_workspace import router as workspace_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -19,6 +20,7 @@ app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 app.include_router(workspace_router)
 app.include_router(catalog_router)
 app.include_router(orders_router)
+app.include_router(order_assistance_router)
 app.include_router(insights_router)
 
 app.add_middleware(

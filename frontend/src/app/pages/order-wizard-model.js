@@ -1,0 +1,74 @@
+import {money, shift} from '../model.js';
+
+export const STEP_LABELS = ['Pedido', 'Artigos e valor', 'Entrega', 'Revisão'];
+export const STEP_ICONS = ['Contact', 'Package', 'CalendarDays', 'CircleCheck'];
+export const STEP_TONES = ['blue', 'amber', 'teal', 'green'];
+
+export function initialDraft(app, old) {
+  const tenant = app.session.tenant;
+  return {title:'',customer_id:'',supplier_id:'',reference:'',items:[],total:0,
+    status_id:tenant.statuses.find(s => !s.closed)?.id || tenant.statuses[0].id,
+    priority_id:tenant.priorities.find(p => p.name.toLowerCase() === 'normal')?.id || tenant.priorities[0].id,
+    assignee_id:'',due_date:'',delivery_required:false,delivery_completed:false,delivery_address:'',notes:'',custom:{}, ...structuredClone(old),
+    items:(old.items || []).map(item => ({sku:'',ean13:'',supplier_id:'',...structuredClone(item)}))};
+}
+export function totals(draft) {
+  const lines = draft.items || [];
+  const raw = lines.length ? lines.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.unit_price || 0), 0) : Number(draft.total || 0);
+  return {lines:lines.length, quantity:lines.reduce((sum, item) => sum + Number(item.qty || 0),0),
+    value:Math.round((raw + Number.EPSILON) * 100) / 100, valid:Number.isFinite(raw) && raw >= 0 && raw <= 10000000000};
+}
+export function capture(app, form) {
+  const w = app.orderWizard, values = Object.fromEntries(new FormData(form));
+  for (const key of ['title','customer_id','supplier_id','reference','total','status_id','priority_id','assignee_id','due_date','delivery_address','notes']) {
+    if (key in values) w.draft[key] = values[key];
+  }
+  if (w.step === 1 && app.session.tenant.fields.items) {
+    w.draft.items = [...form.querySelectorAll('[data-item]')].map(row => {
+      const value = key => values[`item_${row.dataset.item}_${key}`];
+      return {product_id:value('product_id') || null,name:value('name') || '',sku:value('sku') || '',ean13:value('ean13') || '',supplier_id:value('supplier_id') || null,qty:value('qty'),unit_price:value('unit_price')};
+    });
+  }
+  if (w.step === 2) {
+    if ('delivery_mode' in values) w.draft.delivery_required = values.delivery_mode === 'delivery';
+    w.draft.delivery_completed = values.delivery_completed === 'on';
+  }
+  for (const f of app.session.tenant.custom_fields || []) if ('custom_' + f.id in values) w.draft.custom[f.id] = values['custom_' + f.id];
+  if (w.step === 3) w.duplicateConfirmed = values.confirm_duplicate === 'on';
+  w.changed = true;
+  app.markDirty();
+}
+export function warnings(app) {
+  const w = app.orderWizard, d = w.draft, result = [];
+  if (!d.customer_id) result.push(['blue','Cliente não definido','Pode associar um cliente mais tarde.']);
+  if (!d.delivery_completed && !d.due_date) result.push(['amber','Sem prazo de entrega ou levantamento','A encomenda não aparecerá no calendário de entregas.']);
+  else if (!d.delivery_completed && d.due_date < app.clock.date) result.push(['red','A data prevista já passou','A encomenda ficará assinalada como atrasada se estiver em aberto.']);
+  if (w.assistance.can_assign && !d.assignee_id) result.push(['amber','Sem responsável','Ninguém fica diretamente responsável por acompanhar este pedido.']);
+  if (app.status(d.status_id)?.closed) result.push(['blue','Está selecionado um estado final','A encomenda ficará fechada e não contará nos pedidos em aberto.']);
+  return result;
+}
+export function titleSuggestion(draft) {
+  const named = draft.items.filter(item => item.name.trim());
+  if (!named.length) return '';
+  return (named[0].name + (named.length > 1 ? ` + ${named.length - 1} artigo(s)` : '')).slice(0,160);
+}
+export function suggestedPriority(app) {
+  const d = app.orderWizard.draft, priorities = app.session.tenant.priorities;
+  if (d.delivery_completed || !d.due_date || d.due_date > shift(app.clock.date,1) || app.status(d.status_id)?.closed) return null;
+  const candidate = priorities.at(-1);
+  return candidate.id !== d.priority_id ? candidate : null;
+}
+export function duplicateItems(draft) {
+  const seen = new Set(), repeated = [];
+  for (const item of draft.items) {
+    const key = [item.ean13 || item.sku?.toLowerCase() || item.product_id,item.supplier_id || ''].join('|');
+    if (key === '|') continue;
+    if (seen.has(key)) repeated.push(item.name);
+    seen.add(key);
+  }
+  return [...new Set(repeated)];
+}
+export function summaryText(draft) {
+  const result = totals(draft);
+  return result.valid ? money(result.value) : 'Reveja os valores';
+}
