@@ -12,6 +12,28 @@ const isObject=value=>!!value && typeof value==='object' && !Array.isArray(value
 const usableId=value=>typeof value==='string' && value.trim().length>0;
 const inputs=new WeakMap();
 
+function orderQuantityIssues(orders) {
+  let invalidLines=0, affectedOrders=0;
+  for (const order of orders) {
+    // Older exports may omit progression fields. Mirror the defaults for legacy
+    // order lines without treating explicitly invalid values as omitted.
+    if (!Array.isArray(order.items)) continue;
+    let invalid=0;
+    for (const item of order.items) {
+      if (!isObject(item)) {invalid++; continue;}
+      const {qty}=item;
+      const fulfilled=order.delivery_completed===true ? qty : 0;
+      const read=(key,fallback)=>Object.hasOwn(item,key) ? item[key] : fallback;
+      const received=read('received_qty',fulfilled), delivered=read('delivered_qty',fulfilled);
+      const reserved=read('reserved_qty',0), returned=read('returned_qty',0);
+      if (![qty,received,delivered,reserved,returned].every(value=>Number.isFinite(value) && value>=0) ||
+          qty<=0 || delivered>received || received>qty || returned>delivered || reserved>received-delivered) invalid++;
+    }
+    if (invalid) {invalidLines+=invalid; affectedOrders++;}
+  }
+  return {invalidLines,affectedOrders};
+}
+
 export function inspectBackup(data) {
   if (!isObject(data) || data.format!=='cais-logical-backup-v1' || !isObject(data.collections) ||
       !Array.isArray(data.truncated) || typeof data.created_at!=='string' || !Number.isFinite(Date.parse(data.created_at))) {
@@ -37,6 +59,8 @@ export function inspectBackup(data) {
   const orphaned=[...data.collections.order_events,...data.collections.documents]
     .filter(row=>usableId(row.order_id) && !ids.orders.has(row.order_id)).length;
   if (orphaned) warnings.push(`${orphaned} referências do histórico ou dos documentos apontam para encomendas ausentes deste ficheiro.`);
+  const {invalidLines,affectedOrders}=orderQuantityIssues(data.collections.orders);
+  if (invalidLines) warnings.push(`Quantidades incompatíveis: ${invalidLines} ${invalidLines===1?'linha':'linhas'} em ${affectedOrders} ${affectedOrders===1?'encomenda':'encomendas'}. Revê as receções, entregas, reservas e devoluções antes de usar a cópia.`);
   return {readable:true,counts,warnings};
 }
 
