@@ -84,7 +84,7 @@ function orderFacts(order) {
   const payment = order.payment?.outstanding_cents;
   const moneyKnown = Number.isFinite(payment);
   const financial = moneyKnown ?
-    [payment<0?'Crédito':payment>0?'Saldo por receber':'Saldo liquidado',money(Math.abs(payment)/100),payment>0?'amber':payment===0?'green':'blue','Wallet'] :
+    [payment<0?'Crédito':payment>0?'Saldo por receber':'Saldo liquidado',money(Math.abs(payment)/100),payment>0?'amber':payment===0?'green':'blue','Tag'] :
     ['Artigos na encomenda',quantity(order.items?.length || 0),'neutral','Package'];
   const facts = [
     ['Responsável',order.assignee_name || 'Por atribuir',order.assignee_name?'neutral':'amber','UserRound'],
