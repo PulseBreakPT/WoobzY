@@ -1,3 +1,5 @@
+import {actionTone,submitTone} from './action-colors.js';
+
 // Componentes partilhados por todas as páginas.
 export const html = str => String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export const icon = (name,size=20) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}"><use href="#i-${name === 'Pencil' ? 'SquarePen' : name}"/></svg>`;
@@ -5,7 +7,8 @@ const slug = value => String(value??'').toLowerCase().replace(/[^a-z0-9]+/g,'-')
 // Identificador estável para testes: ação, valor e registo.
 export const tid = (...parts) => parts.map(slug).filter(Boolean).join('-');
 export function button(act,title,ic='',style='secondary',value='',id='',attrs='') {
-  return `<button type="button" class="btn ${style}" data-act="${act}" data-value="${html(value)}" data-id="${html(id)}" data-testid="${tid(act,value,id)}" ${attrs}>${ic?icon(ic):''}${html(title)}</button>`;
+  const tone=actionTone(act,value);
+  return `<button type="button" class="btn ${style}" data-act="${act}"${tone?` data-action-tone="${tone}"`:''} data-value="${html(value)}" data-id="${html(id)}" data-testid="${tid(act,value,id)}" ${attrs}>${ic?icon(ic):''}${html(title)}</button>`;
 }
 export const glyph = (act,title,ic,style='',id='',value='') =>
   button(act,'',ic,'icon-btn '+style,value,id,`aria-label="${html(title)}" title="${html(title)}"`);
@@ -33,8 +36,10 @@ export const loading = () => `<section class="loading-card" role="status" data-t
   <span>A carregar…</span>
   <div aria-hidden="true">${'<i></i>'.repeat(3)}</div>
 </section>`;
-export const submit = (title,ic='Check',testid='form-submit') =>
-  `<button class="btn primary" type="submit" data-testid="${testid}">${ic?icon(ic):''}${html(title)}</button>`;
+export const submit = (title,ic='Check',testid='form-submit') => {
+  const tone=submitTone(testid);
+  return `<button class="btn primary" type="submit" data-testid="${testid}"${tone?` data-action-tone="${tone}"`:''}>${ic?icon(ic):''}${html(title)}</button>`;
+};
 export function empty(ic,title,text,cta='') {
   return `<div class="empty"><span class="empty-icon">${icon(ic,32)}</span><h3>${html(title)}</h3><p>${html(text)}</p>${cta}</div>`;
 }

@@ -42,7 +42,7 @@ function rowActions(app,page,row) {
   }
   if (page==='fornecedores' && app.can('catalog:read')) {
     const label=html('Desempenho de '+row.name);
-    links.push(`<button type="button" class="catalog-orders" data-act="supplier-performance"
+    links.push(`<button type="button" class="catalog-orders" data-act="supplier-performance" data-action-tone="documents"
       data-value="${html(row.id)}" data-testid="supplier-performance-${html(row.id)}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
       ${icon('ChartNoAxesCombined',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
   }

@@ -19,6 +19,7 @@ import "./styles/dispatch.css";
 import "./styles/order-detail.css";
 import "./styles/expedition.css";
 import "./styles/editorial.css";
+import "./styles/action-colors.css";
 
 document.getElementById("icons").innerHTML = sprite;
 
