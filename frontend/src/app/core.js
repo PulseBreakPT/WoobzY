@@ -77,10 +77,6 @@ export function mountApp(host, bridge) {
       const body = app.ui.error ? `<section class="card">${empty('TriangleAlert','Não foi possível carregar',app.ui.error,button('retry','Tentar novamente','RotateCcw','secondary'))}</section>` :
         app.ui.loading && !page.ready?.(app) ? loading() : page.view(app);
       host.innerHTML = shell(app, body);
-      if (!app.ui.loading && !app.ui.error && app.ui.page==='encomendas' && app.ui.params.length) {
-        const number = app.ui.params[0]==='orcamentos' ? (app.ui.params[1] && app.quoteDetail?.number) : app.orderDetail?.order?.number;
-        if (number) document.title = number + ' · ' + document.title;
-      }
     }
     restoreFocus(keep);
   }
@@ -98,10 +94,7 @@ export function mountApp(host, bridge) {
   function reload() { return app.session?.tenant ? load() : render(); }
   function route() {
     if (!app.session?.tenant) return render();
-    let path;
-    try { path = decodeURIComponent(location.hash.slice(1)); }
-    catch { path = 'inicio'; history.replaceState(null, '', '#inicio'); }
-    const [key, ...params] = path.split('/');
+    const [key, ...params] = decodeURIComponent(location.hash.slice(1)).split('/');
     let page = Object.hasOwn(pages, key) ? key : 'inicio';
     if (pages[page].perm && !app.can(pages[page].perm)) page = 'inicio';
     if (page !== key && key) history.replaceState(null, '', '#' + page);
@@ -159,7 +152,7 @@ export function mountApp(host, bridge) {
     modal.innerHTML = dialogFrame(title, body);
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
-    (modal.querySelector('[autofocus]') || modal.querySelector('#modal-heading'))?.focus({preventScroll:true});
+    modal.querySelector('[autofocus]')?.focus({preventScroll:true});
   }
   function close() {
     if (!dirty) return dismiss();

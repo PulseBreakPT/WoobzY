@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {mountApp} from './app/core.js';
 import {demoRequest, resetDemo} from './app/demo-session.js';
-
+import './styles/demo.css';
 import AuthLayout from './auth/AuthLayout.jsx';
 
 export default function DemoWorkspace() {
@@ -18,9 +18,9 @@ export default function DemoWorkspace() {
   }, [closed]);
 
   if (closed) return <AuthLayout><section className="demo-welcome">
-    <span className="eyebrow" data-testid="demo-welcome-eyebrow">Demonstração</span>
-    <h1 data-testid="demo-welcome-title">Explore o Cais</h1>
-    <p data-testid="demo-welcome-description">Experimente criar uma encomenda e acompanhar a entrega. Os dados são fictícios e ficam neste navegador. Evite introduzir dados reais.</p>
+    <span className="eyebrow" data-testid="demo-welcome-eyebrow">CONHEÇA O SEU PRÓXIMO ESPAÇO DE TRABALHO</span>
+    <h1 data-testid="demo-welcome-title">Experimentar <b>o Cais</b></h1>
+    <p data-testid="demo-welcome-description">Explore encomendas, clientes e produtos com dados fictícios. Esta demonstração fica neste navegador e não dá acesso a contas reais.</p>
     <button className="btn primary" type="button" data-testid="demo-enter" onClick={() => {
       history.replaceState(null, '', '/');
       setClosed(false);
