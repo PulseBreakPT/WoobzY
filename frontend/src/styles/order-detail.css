@@ -161,3 +161,39 @@
   .dossier-focus {padding:12px}
   .has-focus .dossier-commitment {padding:9px 12px}
 }
+
+/* Os estados usam o espaço do próprio cartão, não a largura total do ecrã. */
+.decision-panel {container:decision-panel / inline-size}
+.decision-panel > .decision-states {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0;
+  border:1px solid var(--edge); border-radius:10px; overflow:hidden;
+}
+.decision-panel > .decision-states > [data-state-dimension] {
+  display:grid; grid-template-columns:minmax(0,40%) minmax(0,1fr);
+  align-items:baseline; gap:5px 12px; min-width:0; padding:9px 10px;
+  background:var(--paper); border-radius:0; border-top:1px solid var(--edge);
+}
+.decision-panel > .decision-states > [data-state-dimension]:first-child {border-top:0}
+.decision-panel > .decision-states dt {
+  min-width:0; font-size:.8125rem; line-height:1.35; overflow-wrap:anywhere;
+}
+.decision-panel > .decision-states dd {
+  min-width:0; margin:0; font-size:.875rem; line-height:1.4;
+  overflow-wrap:anywhere; white-space:normal;
+}
+@container decision-panel (min-width:28rem) {
+  .decision-panel > .decision-states {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+    border:0; overflow:visible;
+  }
+  .decision-panel > .decision-states > [data-state-dimension] {
+    grid-template-columns:minmax(0,1fr); align-content:start;
+    padding:10px 12px; background:var(--wash); border:1px solid var(--edge); border-radius:8px;
+  }
+  .decision-panel > .decision-states > [data-state-dimension]:first-child {border-top:1px solid var(--edge)}
+  .decision-panel > .decision-states > [data-state-dimension]:last-child:nth-child(odd) {grid-column:1/-1}
+}
+@container decision-panel (min-width:52rem) {
+  .decision-panel > .decision-states {grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))}
+  .decision-panel > .decision-states > [data-state-dimension]:last-child:nth-child(odd) {grid-column:auto}
+}
