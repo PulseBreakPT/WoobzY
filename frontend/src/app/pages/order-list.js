@@ -33,7 +33,7 @@ export function removeFilter(selection,key) {
   const next = {...selection,offset:0};
   if (key==='date') {
     next.due_from=''; next.due_to='';
-  } else if (['sort','period','location','status','priority','assignee','due_from','due_to','customer','supplier','q'].includes(key)) {
+  } else if (['sort','period','location','status','priority','assignee','team','due_from','due_to','customer','supplier','q'].includes(key)) {
     next[key]=key==='sort'?'due':'';
   }
   return next;
@@ -53,13 +53,14 @@ function filters(app, selection, total, scoped) {
     ...(tenant.locations?.length ? [['location','Estabelecimento',[['','Todos'],['none','Sem estabelecimento'],...choices(tenant.locations)]]] : []),
     ['status','Estado',[['','Todos'], ...choices(tenant.statuses)]],
     ['priority','Prioridade',[['','Todas'], ...choices(tenant.priorities)]],
-    ['assignee','Responsável',[['','Todos'], ['none','Sem responsável'], ...app.members.map(m => [m.user_id,m.name])]]
+    ['assignee','Responsável',[['','Todos'], ['none','Sem responsável'], ...app.members.map(m => [m.user_id,m.name])]],
+    ...(app.teams?.length ? [['team','Equipa',[['','Todas'],...choices(app.teams)]]] : [])
   ];
   const selected = fields.flatMap(([key,label,options]) => {
     const value = selection[key];
     if (!value || (key === 'sort' && value === 'due') || (key === 'period' && tabs.some(([v]) => v === value))) return [];
     const name = options.find(([id]) => id === value)?.[1];
-    return name ? [[key, key==='sort' ? 'Por ' + name.toLowerCase() : name]] : [];
+    return name ? [[key, key==='sort' ? 'Por ' + name.toLowerCase() : key==='team' ? 'Equipa · '+name : name]] : [];
   });
   const party = app.orderParty;
   if (party && selection[party.key]===party.id) selected.unshift([party.key, (party.key==='customer'?'Cliente · ':'Fornecedor · ')+party.name]);
@@ -117,7 +118,7 @@ function row(app, order, financial) {
 
 export function orderList(app, selection) {
   const {items,counts,total} = app.orderList;
-  const scoped = ['due_from','due_to','q','priority','status','assignee','location','customer','supplier'].some(key=>selection[key]);
+  const scoped = ['due_from','due_to','q','priority','status','assignee','team','location','customer','supplier'].some(key=>selection[key]);
   const filtered = scoped || selection.period;
   const financial = selection.period==='unpaid_open' && app.can('payment:manage');
   const heading = pageHeading('Encomendas','Consulta o prazo, o estado e a próxima ação de cada encomenda.',tools(app),{variant:'queue-heading'});
