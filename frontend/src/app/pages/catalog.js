@@ -1,5 +1,5 @@
 import {api, download, query} from '../api.js';
-import {button, field, glyph, html, icon, pageHeading, select, submit} from '../ui.js';
+import {button, field, glyph, html, icon, pageHeading, select, createButton, searchBox} from '../ui.js';
 import {dateTime, initials, money} from '../model.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
@@ -33,10 +33,13 @@ function makePage(page) {
     async load(app) { const current = state(app, page); Object.assign(current, await api(`/${spec.kind}` + query({q: current.q, offset: current.offset, limit: 30}))); },
     view(app) {
       const current = state(app, page);
-      const note = {clientes:'As pessoas e empresas com quem o seu negócio cresce.',fornecedores:'Os parceiros que mantêm a sua operação em movimento.',produtos:'O catálogo da sua empresa, sempre organizado.'}[page];
-      return pageHeading(spec.title, note, (app.can('catalog:export') ? button('catalog-export', 'Exportar', 'Download', 'secondary', page) : '') + (app.can(spec.create) ? button('catalog-new', `Novo ${spec.singular}`, 'Plus', 'primary', page) : '')) +
-        `<form id="catalog-search" class="filter-line catalog-searchbar" data-testid="catalog-search">${field('q', 'Pesquisar', current.q, 'type="search" maxlength="120" placeholder="Nome, referência ou contacto…"')}${submit('Pesquisar', 'Search', 'catalog-search-submit')}<span class="catalog-count" data-testid="catalog-total">${current.total}<small>${spec.title.toLowerCase()}</small></span></form>
-        <div class="list-caption"><span>${icon(page === 'produtos' ? 'Tag' : page === 'clientes' ? 'Contact' : 'Truck',16)}Registos da empresa</span><span>${page === 'produtos' ? 'Referência · Unidade · Preço' : 'Contactos · Informação'}</span></div>` +
+      const add = app.can(spec.create) ? createButton('catalog-new', spec.singular, page) : '';
+      const download = app.can('catalog:export') ? glyph('catalog-export', 'Exportar ' + spec.title.toLowerCase(), 'Download', 'secondary', '', page) : '';
+      return pageHeading(spec.title, '', add + download) +
+        `<form id="catalog-search" class="catalog-lookup" data-testid="catalog-search">
+          ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,page==='produtos'?'Nome ou referência':'Nome ou contacto','catalog-search-submit')}
+          <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
+        </form>` +
         recordList(current.items, row => `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${page === 'produtos' ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${page === 'produtos' ? icon('Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong><small>${html(page === 'produtos' ? row.sku || 'Sem referência' : row.address || (row.tax_id ? 'NIF ' + row.tax_id : 'Sem morada definida'))}</small></button>${page === 'produtos' ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}${html(row.email)}</a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}${html(row.phone)}</a>` : ''}</span>`}${app.can('catalog:delete') ? glyph('catalog-delete', 'Eliminar registo', 'Trash2', 'catalog-remove', row.id, page) : ''}</div>`, spec.title.toLowerCase()) + pager('catalog-page', current.offset, current.total);
     }
   };

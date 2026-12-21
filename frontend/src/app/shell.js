@@ -11,14 +11,18 @@ const active = on => on ? ' active' : '';
 
 function sideMenu(app) {
   const {page, theme} = app.ui;
+  const quotes = page === 'encomendas' && app.ui.params[0] === 'orcamentos';
   const link = key => {
-    const [title,ic] = nav[key];
+    const isQuote = key === 'orcamentos';
+    const [title,ic] = isQuote ? ['Orçamentos','FileText'] : nav[key];
+    const path = isQuote ? 'encomendas/orcamentos' : key;
+    const selected = quotes ? isQuote : page===key;
     const count = key==='encomendas' && app.openCount ? `<b>${app.openCount>99?'99+':app.openCount}</b>` : '';
-    return `<a class="nav-link${active(page===key)}" href="#${key}" data-act="go" data-value="${key}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${key===page?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${count}</a>`;
+    return `<a class="nav-link${active(selected)}" href="#${path}" data-act="go" data-value="${path}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${selected?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${count}</a>`;
   };
   const dark = theme==='dark';
   return `<nav class="links" aria-label="Navegação principal">
-      <div class="group"><div class="section-label">Operação</div>${['inicio','encomendas'].map(link).join('')}</div>
+      <div class="group"><div class="section-label">Operação</div>${['inicio','encomendas','orcamentos'].map(link).join('')}</div>
       <div class="group"><div class="section-label">Registos</div>${['clientes','fornecedores','produtos'].map(link).join('')}</div>
       <div class="group"><div class="section-label">Empresa</div>${link('equipa')}</div>
       <div class="group utility">
@@ -37,8 +41,9 @@ function brand(app) {
 }
 export function mobileBar(app) {
   const items = [['inicio','Início','LayoutGrid'],['encomendas','Encomendas','Package'],['add'],['clientes','Clientes','Contact'],['menu','Menu','Menu']];
+  if (!['order:create','catalog:write','customer:create'].some(key=>app.can(key))) items.splice(2,1);
   const listed = items.map(item=>item[0]);
-  return `<nav class="mobile" aria-label="Acessos principais">${items.map(([key,name,ic])=>{
+  return `<nav class="mobile${items.length===4?' without-create':''}" aria-label="Acessos principais">${items.map(([key,name,ic])=>{
     if (key==='add') return glyph('quick','Criar registo','Plus','fab');
     const current = app.ui.page===key;
     const selected = current || (key==='menu' && !listed.includes(app.ui.page));
@@ -53,7 +58,7 @@ export function menuBody(app) {
 }
 export function shell(app, body) {
   const {user, tenant, role} = app.session;
-  const title = nav[app.ui.page][0];
+  const title = app.ui.page === 'encomendas' && app.ui.params[0] === 'orcamentos' ? 'Orçamentos' : nav[app.ui.page][0];
   return `<div class="workspace${app.ui.collapsed?' collapsed':''}">
     <aside class="sidebar">
       <a class="brand" href="#inicio" data-act="go" data-value="inicio" data-testid="brand-link" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
@@ -69,7 +74,7 @@ export function shell(app, body) {
           <a class="mobile-home" href="#inicio" data-act="go" data-value="inicio" data-testid="mobile-home" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
         </div>
         <div class="tools">
-          <button class="search" data-act="search" data-testid="search-button" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar encomendas, clientes…</span><kbd>Ctrl K</kbd></button>
+          <button class="search" data-act="search" data-testid="search-button" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar no Cais</span><kbd>Ctrl K</kbd></button>
           <button class="reading-toggle" type="button" data-act="text-size" data-testid="text-size-button" aria-label="Texto maior" title="Aumentar ou repor o tamanho do texto" aria-pressed="${app.ui.textSize === 'large'}"><b aria-hidden="true">A${app.ui.textSize === 'large' ? '−' : '+'}</b><span>Texto</span></button>
           ${glyph('help','Ajuda rápida','CircleHelp','header-help','header')}
           ${bell(app.unread)}
@@ -79,8 +84,8 @@ export function shell(app, body) {
           </button>
         </div>
       </header>
-      ${app.demo ? '<div class="demo-bar" data-testid="demo-banner"><span><strong>Demonstração</strong> · Use apenas dados fictícios</span><button type="button" data-act="demo-info">Opções</button></div>' : ''}
-      <main id="main" tabindex="-1">${body}</main>
+      ${app.demo ? '<div class="demo-bar" data-testid="demo-banner"><span><strong>Demonstração</strong> · Só dados fictícios</span><button type="button" data-act="demo-info">Opções</button></div>' : ''}
+      <main id="main" data-page="${app.ui.page}" tabindex="-1">${body}</main>
     </div>${mobileBar(app)}</div>`;
 }
 export function dialogFrame(title, body) {
@@ -100,18 +105,19 @@ export function accountBody(app) {
     </div>`;
 }
 export function quickBody(app) {
-  const items = [button('order-new','Nova encomenda','Package','quick-btn red','','quick')];
+  const items = [];
+  if (app.can('order:create')) items.push(button('order-new','Nova encomenda','Package','quick-btn red','','quick'));
   if (app.can('customer:create')) items.push(button('catalog-new','Novo cliente','Contact','quick-btn neutral','clientes','quick'));
   if (app.can('catalog:write')) items.push(button('catalog-new','Novo fornecedor','Truck','quick-btn neutral','fornecedores','quick'),
     button('catalog-new','Novo produto','Tag','quick-btn amber','produtos','quick'));
   return `<div class="quick menu-quick">${items.join('')}</div>`;
 }
 export const helpBody = `<div class="help">
-  <h3>1. Saiba o que tratar primeiro</h3><p>No Painel, a área «Por onde começar» destaca atrasos, entregas de hoje, pedidos sem responsável e pedidos sem prazo. Selecione uma sugestão para abrir a lista correspondente. Não são feitas alterações automáticas.</p>
+  <h3>1. Saiba o que tratar primeiro</h3><p>No Painel, a área «Atenção» destaca atrasos, entregas de hoje, pedidos sem responsável e pedidos sem prazo. Selecione uma sugestão para abrir a lista correspondente. Não são feitas alterações automáticas.</p>
   <h3>2. Registe e acompanhe um pedido</h3><p>Escolha «Nova encomenda», preencha o título, o estado e a prioridade e guarde. Para alterar os dados, abra a encomenda e escolha «Editar». Pode acrescentar notas no histórico. O botão de edição aparece apenas quando tem permissão.</p>
-  <h3>3. Encontre o que procura</h3><p>Use «Pesquisar» no topo para encontrar um número, título, cliente ou referência. Em Encomendas, os botões «Em aberto», «Para hoje» e «Em atraso» mostram grupos de pedidos. «Mais filtros» permite combinar datas, estado e responsável.</p>
-  <h3>4. Trabalhe com a equipa</h3><p>O administrador cria os convites na página Equipa. A pessoa entra com o email indicado e aceita o convite dentro do Cais. Os avisos ficam na aplicação; não são enviados emails.</p>
+  <h3>3. Encontre o que procura</h3><p>Use «Pesquisar» no topo para encontrar um número, título, cliente ou referência. Em Encomendas, os botões «Abertas», «Hoje» e «Atraso» mostram grupos de pedidos. «Filtros» permite combinar datas, estado e responsável.</p>
+  <h3>4. Trabalhe com a equipa</h3><p>O administrador cria convites na página Equipa. Cada pessoa entra com o email indicado e aceita o convite no Cais. Os avisos ficam na aplicação.</p>
   <h3>Leia com mais conforto</h3><p>O botão «A+» no topo aumenta o texto. Se preferir, pode mudar entre modo claro e escuro no menu. No telemóvel, use a barra inferior para navegar e «Menu» para encontrar as restantes páginas.</p>
-  <h3>Guarde uma cópia dos dados</h3><p>Quando a sua função permite, «Exportar» descarrega um ficheiro CSV que pode abrir numa folha de cálculo. Nas encomendas, são respeitados os filtros selecionados.</p>
+  <h3>Guarde uma cópia dos dados</h3><p>Quando a sua função permite, «Mais» permite exportar um ficheiro CSV que pode abrir numa folha de cálculo. Nas encomendas, são respeitados os filtros selecionados.</p>
 </div>`;
 export {tid};

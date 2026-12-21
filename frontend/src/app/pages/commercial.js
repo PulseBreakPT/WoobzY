@@ -1,6 +1,6 @@
 import {api,download,query} from '../api.js';
-import {badge,button,field,html,pageHeading,select,submit} from '../ui.js';
-import {dateTime,money,quantity} from '../model.js';
+import {badge,button,field,html,pageHeading,select,createButton,searchBox,moreActions,glyph} from '../ui.js';
+import {dateTime,localDate,money,quantity} from '../model.js';
 import {checkbox,form,pager,recordList,textarea,textField} from './shared.js';
 import {openOrderEditor} from './order-editor.js';
 
@@ -9,21 +9,26 @@ const tones={draft:'blue',converting:'amber',converted:'green',cancelled:'neutra
 const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro'};
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
-  return pageHeading('Orçamentos','Propostas antes da confirmação do cliente.',button('go','Encomendas','ArrowLeft','secondary','encomendas')+(app.can('order:create')?button('quote-new','Novo orçamento','Plus','primary'):'')) +
-    `<form id="quote-search" class="filter-line">${field('q','Pesquisar orçamento',f.q||'','type="search" maxlength="120"')}${submit('Pesquisar','Search')}</form>` +
-    recordList(d.items,q=>`<button class="record-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}"><span class="record-main"><strong>${html(q.number)} · ${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>${badge(states[q.state],tones[q.state])}<strong>${money(q.total)}</strong></button>`,'orçamentos')+
+  return pageHeading('Orçamentos','',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
+    `<form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>` +
+    recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}"><span class="record-main"><strong>${html(q.number)} · ${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>${badge(states[q.state],tones[q.state])}<strong>${money(q.total)}</strong></button>`,'orçamentos')+
     pager('quote-page',f.offset||0,d.total);
 }
 export function quoteDetail(app) {
   const q=app.quoteDetail, editable=q.can_edit && q.state==='draft';
-  return pageHeading(html(q.number),html(q.title),button('go','Orçamentos','ArrowLeft','secondary','encomendas/orcamentos')+button('quote-pdf','PDF','Download','secondary',q.id)+(editable?button('quote-edit','Editar','Pencil','secondary'):'')+((editable || (q.can_edit && q.state==='converting'))?button('quote-convert','Converter em encomenda','Check','primary'):'')+(editable?button('quote-cancel','Cancelar orçamento','X','text-btn'):'')+(q.order_id?button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id):''))+
-    `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div><div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(q.due_date||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
+  const tools = button('quote-pdf','Descarregar PDF','Download','secondary',q.id) +
+    (editable ? button('quote-edit','Editar','Pencil')+button('quote-cancel','Cancelar orçamento','X','text-btn') : '');
+  const action = (editable || (q.can_edit && q.state==='converting')) ? button('quote-convert','Converter em encomenda','Check','primary') :
+    q.order_id ? button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id) : '';
+  return `<div class="record-actions">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
+    pageHeading(html(q.number),html(q.title)) +
+    `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div><div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
 }
 export function paymentSection(app) {
   const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
   if (!p) return '';
   const writable=app.can('payment:manage') && order.can_edit;
-  return `<section class="page-section"><div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}${writable && p.paid_cents>0 ? button('payment-new','Registar reembolso','RotateCcw','secondary','refund'):''}</div></div><dl class="detail-grid"><div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div><div><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div><div><dt>Por receber</dt><dd>${money(p.outstanding_cents/100)}</dd></div></dl><p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>${app.can('payment:manage')?recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}</section>`;
+  return `<section class="page-section" tabindex="-1" id="payments"><div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}${writable && p.paid_cents>0 ? button('payment-new','Registar reembolso','RotateCcw','secondary','refund'):''}</div></div><dl class="detail-grid"><div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div><div><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div><div><dt>Por receber</dt><dd>${money(p.outstanding_cents/100)}</dd></div></dl><p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>${app.can('payment:manage') && movements.length ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}</section>`;
 }
 export const commercialActions={
   'quote-new':app=>openOrderEditor(app,{},true),

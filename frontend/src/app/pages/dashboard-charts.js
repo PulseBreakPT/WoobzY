@@ -3,7 +3,7 @@ import {initials, label} from '../model.js';
 
 export function deadlineChart(data) {
   const max = Math.max(1, ...data.next_days.map(day => day.count));
-  return `<div class="deadline-chart" data-testid="deadline-chart" aria-label="Encomendas em aberto nos próximos sete dias">${data.next_days.map((day, index) => `<button type="button" class="day-column ${index === 0 ? 'is-today' : ''}" data-act="dashboard-filter" data-filter="date" data-value="${day.date}" data-testid="deadline-day-${day.date}" aria-label="${label(day.date)}: ${day.count} encomendas"><strong>${day.count}</strong><span class="bar-track"><span style="--bar:${Math.round(day.count / max * 100)}%" class="bar-fill ${day.count === 0 ? 'zero' : ''}"></span></span><span class="bar-day">${index === 0 ? 'Hoje' : label(day.date,{weekday:'short'}).replace('.','')}</span><small>${day.date.slice(8)}</small></button>`).join('')}</div>`;
+  return `<div class="deadline-chart" data-testid="deadline-chart" aria-label="Encomendas em aberto nos próximos sete dias">${data.next_days.map((day, index) => `<button type="button" class="day-column ${index === 0 ? 'is-today' : ''}" data-act="dashboard-filter" data-filter="date" data-value="${day.date}" data-testid="deadline-day-${day.date}" aria-label="${label(day.date)}: ${day.count} encomendas"><strong>${day.count}</strong><span class="bar-track"><span style="--bar:${Math.round(day.count / max * 100)}%" class="bar-fill ${day.count === 0 ? 'zero' : ''}"></span></span><span class="bar-day">${index === 0 ? 'Hoje' : label(day.date,{weekday:'long'}).slice(0,3)}</span><small>${day.date.slice(8)}</small></button>`).join('')}</div>`;
 }
 export function statusChart(app, data) {
   const statuses = app.session.tenant.statuses, total = data.counts.total;

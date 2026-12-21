@@ -70,3 +70,21 @@ export function onViewportChange(reposition) {
   window.visualViewport?.addEventListener('resize',reposition);
   window.visualViewport?.addEventListener('scroll',reposition);
 }
+
+// Ferramentas secundárias abrem no diálogo comum. A lista mantém as permissões da vista.
+export function moreActions(contents, title = 'Mais ações') {
+  if (!contents) return '';
+  return `<span class="action-menu">${button('show-tools','Mais','Ellipsis','secondary tools-trigger','','',`aria-label="${html(title)}" aria-haspopup="dialog"`)}<template>${contents}</template></span>`;
+}
+
+export function createButton(action, noun, item = '') {
+  const title = `${noun==='encomenda' ? 'Nova' : 'Novo'} ${noun}`;
+  return `<button type="button" class="btn primary create-record" data-act="${action}" data-value="${html(item)}" data-testid="${tid(action,item)}" aria-label="${title}">${icon('Plus')}<span>${title.split(' ')[0]}<span class="create-noun"> ${noun}</span></span></button>`;
+}
+
+export function searchBox(label, value, placeholder, id) {
+  return `<div class="record-search" role="search" aria-label="${html(label)}">
+    <input type="search" name="q" aria-label="${html(label)}" data-testid="input-q" value="${html(value)}" placeholder="${html(placeholder)}" maxlength="120" enterkeyhint="search">
+    <button class="btn search-send" type="submit" data-testid="${id}" aria-label="${html(label)}">${icon('Search')}</button>
+  </div>`;
+}

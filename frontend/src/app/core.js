@@ -68,7 +68,8 @@ export function mountApp(host, bridge) {
       host.innerHTML = onboarding.view(app);
     } else {
       const page = pages[app.ui.page];
-      document.title = `${nav[app.ui.page][0]} · ${app.session.tenant.name} · Cais`;
+      const area = app.ui.page==='encomendas' && app.ui.params[0]==='orcamentos' ? 'Orçamentos' : nav[app.ui.page][0];
+      document.title = `${area} · ${app.session.tenant.name} · Cais`;
       const body = app.ui.error ? `<section class="card">${empty('TriangleAlert','Não foi possível carregar',app.ui.error,button('retry','Tentar novamente','RotateCcw','secondary'))}</section>` :
         app.ui.loading && !page.ready?.(app) ? loading() : page.view(app);
       host.innerHTML = shell(app, body);
@@ -193,6 +194,13 @@ export function mountApp(host, bridge) {
       close, stay: () => { modal.querySelector('.discard').hidden = true; }, discard: dismiss,
       retry: () => route(),
       'confirm-run': async () => { const run = pending; pending = null; if (run) { await run(); } if (modal.open && !pending) dismiss(); },
+      'show-tools': (_, el) => pop(el.getAttribute('aria-label'), `<div class="tool-choices">${el.nextElementSibling.innerHTML}</div>`, 'tools-dialog'),
+      'section-jump': (_, el) => {
+        const target = document.getElementById(el.dataset.value);
+        if (!target || !host.contains(target)) return;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+      },
       menu: () => pop('Menu', menuBody(app), 'drawer'),
       quick: () => pop('Criar registo', quickBody(app)),
       account: () => pop('A minha conta', accountBody(app)),
@@ -200,7 +208,12 @@ export function mountApp(host, bridge) {
       'text-size': () => {
         app.ui.textSize = app.ui.textSize === 'large' ? 'normal' : 'large';
         document.documentElement.dataset.textSize = app.ui.textSize;
-        store(TEXT_KEY, app.ui.textSize); render();
+        store(TEXT_KEY, app.ui.textSize);
+        const toggle = host.querySelector('.reading-toggle');
+        if (toggle) {
+          toggle.setAttribute('aria-pressed',String(app.ui.textSize==='large'));
+          toggle.querySelector('b').textContent = app.ui.textSize==='large'?'A−':'A+';
+        }
         toast(app.ui.textSize === 'large' ? 'Texto maior ativado.' : 'Tamanho de texto normal.');
       },
       'manage-account': () => { dismiss(); bridge.openAccount?.(); },
@@ -224,6 +237,7 @@ export function mountApp(host, bridge) {
     if (el && inside(el)) {
       event.preventDefault();
       const run = actions[el.dataset.act];
+      if (el.closest('.tool-choices')) dismiss();
       if (run) Promise.resolve().then(() => run(app, el)).catch(error => report(error));
     } else if (event.target === modal) {
       const r = modal.getBoundingClientRect();

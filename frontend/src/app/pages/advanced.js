@@ -16,7 +16,7 @@ function draftFrom(order,tenant,item=null) {
 }
 export function lineControls(app,item,index) {
   const o=current(app);
-  return `<small>Reservadas: ${quantity(item.reserved_qty||0)} · Devolvidas: ${quantity(item.returned_qty||0)}</small>${item.supplier_confirmation?`<small>Fornecedor: ${html({available:'Disponível',partial:'Parcial',unavailable:'Indisponível'}[item.supplier_confirmation.availability])} · ${html(item.supplier_confirmation.eta||'Sem data')}</small>`:''}${item.anomaly?`<small class="due-late">${html(item.anomaly)}</small>`:''}${o.can_edit&&!o.is_closed?button('line-reserve','Reserva','Package','text-btn',index):''}${o.can_edit && item.delivered_qty> (item.returned_qty||0)?button('line-return','Devolução','RotateCcw','text-btn',index):''}${o.can_edit && item.returned_qty>0?button('line-replace','Substituição','Plus','text-btn',index):''}`;
+  return `<small>Reservadas: ${quantity(item.reserved_qty||0)} · Devolvidas: ${quantity(item.returned_qty||0)}</small>${item.supplier_confirmation?`<small>Fornecedor: ${html({available:'Disponível',partial:'Parcial',unavailable:'Indisponível'}[item.supplier_confirmation.availability])} · ${html(item.supplier_confirmation.eta||'Sem data')}</small>`:''}${item.anomaly?`<small class="due-late">${html(item.anomaly)}</small>`:''}<div class="item-actions">${o.can_edit&&!o.is_closed?button('line-reserve','Reserva','Package','text-btn',index):''}${o.can_edit && item.delivered_qty> (item.returned_qty||0)?button('line-return','Devolução','RotateCcw','text-btn',index):''}${o.can_edit && item.returned_qty>0?button('line-replace','Substituição','Plus','text-btn',index):''}</div>`;
 }
 export function advancedDetail(app) {
   const order=current(app), flags=order.attention||[];

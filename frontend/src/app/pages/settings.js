@@ -1,6 +1,17 @@
 import {api} from '../api.js';
-import {badge,button,field,html,pageHeading,select} from '../ui.js';
+import {badge,button,field,html,icon,pageHeading,select} from '../ui.js';
 import {checkbox,form,recordList,textarea,textField} from './shared.js';
+
+function categories(app, groups) {
+  const available = groups.filter(([, , , body]) => body);
+  const current = available.find(([key]) => key===app.ui.params[0]) || available[0];
+  return pageHeading('Definições') + `<div class="settings-layout">
+    <nav class="settings-links" aria-label="Categorias das definições">
+      ${available.map(([key,title,symbol])=>`<a href="#definicoes/${key}" data-act="go" data-value="definicoes/${key}" data-testid="settings-${key}" ${key===current[0]?'aria-current="page"':''}>${icon(symbol,18)}${title}</a>`).join('')}
+    </nav>
+    <div class="settings-panel" data-testid="settings-panel">${current[3]}</div>
+  </div>`;
+}
 
 export default {
   async load(app) { await app.refreshSession(); app.support=app.demo?null:await api('/support').catch(err=>({items:[],error:err.message})); app.platform=app.session.user.platform_admin?await api('/platform/overview').catch(err=>({error:err.message})):null; },
@@ -10,7 +21,9 @@ export default {
     const profile = `<section class="page-section"><h2>A minha conta</h2>${form('profile-save', textField('name', 'Nome', user.name, 80, true) + `<fieldset class="notification-options"><legend>Notificações na aplicação</legend>${notifications.map(([key, label]) => checkbox(key, label, user.notify[key])).join('')}</fieldset>`)}</section>`;
     const support=`<section class="page-section"><div class="section-heading"><h2>Suporte</h2>${button('support-new','Novo pedido','Plus','secondary')}</div>${app.support?.error?html(app.support.error):recordList(app.support?.items||[],t=>`<div class="record-row"><span class="record-main"><strong>${html(t.subject)}</strong><small>${html(t.message)}</small>${t.reply?`<p class="preserve-lines">Resposta: ${html(t.reply)}</p>`:''}</span>${badge(t.state==='resolved'?'Resolvido':'Em aberto',t.state==='resolved'?'green':'amber')}</div>`,'pedidos de suporte')}</section>`;
     const platform=app.session.user.platform_admin?`<section class="page-section"><h2>Administração da plataforma</h2>${button('platform-plans','Planos e limites','Settings','secondary')}${app.platform?.error?html(app.platform.error):`<dl class="detail-grid"><div><dt>Empresas</dt><dd>${app.platform?.companies||0}</dd></div><div><dt>Utilizadores</dt><dd>${app.platform?.users||0}</dd></div><div><dt>Pedidos em aberto</dt><dd>${app.platform?.open_tickets||0}</dd></div></dl>${recordList(app.platform?.tickets||[],t=>`<div class="record-row"><span class="record-main"><strong>${html(t.subject)}</strong><small>${html(t.message)}</small></span>${button('support-reply','Responder','Check','secondary',t.id)}</div>`,'pedidos')}</section>`}`:'';
-    if (!app.can('settings:manage')) return pageHeading('Definições') + profile + support + platform;
+    const account = ['conta','Conta','UserRound',profile];
+    const extras = app.demo ? [] : [['suporte','Suporte','CircleHelp',support], ['plataforma','Plataforma','Shield',platform]];
+    if (!app.can('settings:manage')) return categories(app,[account,...extras]);
     const locations=`<section class="page-section"><h2>Estabelecimentos</h2>${recordList(tenant.locations||[],l=>`<div class="record-row"><span><strong>${html(l.name)}</strong><small>${html(l.address||'Sem morada')}</small></span></div>`,'estabelecimentos')}${form('location-save',textField('name','Nome do estabelecimento','',80,true)+textField('address','Morada','',200),'Adicionar')}</section>`;
     const plan=tenant.plan||{};
     const entitlement=`<section class="page-section"><h2>Plano da empresa</h2><p>${html({unlimited:'Sem limite',trial:'Experimental',starter:'Inicial',pro:'Profissional'}[plan.plan]||'Sem limite')}${plan.monthly_limit?' · Limite mensal: '+plan.monthly_limit:''}${plan.trial_until?' · Até '+html(plan.trial_until):''}</p><p class="field-help">Plano administrado pelo operador da plataforma; não há cobrança automática.</p></section>`;
@@ -20,7 +33,17 @@ export default {
     const security=`<section class="page-section"><h2>Dados e auditoria</h2><p class="field-help">Exportação lógica de dados, sem ficheiros anexos nem credenciais. Até 5 000 registos por coleção.</p><div class="heading-actions">${button('workspace-backup','Exportar cópia lógica','Download','secondary')}${button('workspace-audit','Ver auditoria','History','secondary')}</div></section>`;
     const rules = tenant.operational_rules || {risk_days:2,escalation_days:3};
     const operating = `<section class="page-section"><h2>Regras de acompanhamento</h2>${form('operational-save', field('risk_days','Dias de antecedência para risco',rules.risk_days,'type="number" min="1" max="14" required') + field('escalation_days','Dias de atraso até alertar gestores',rules.escalation_days,'type="number" min="1" max="30" required') + field('stale_days','Dias sem atividade até alertar',rules.stale_days||3,'type="number" min="1" max="90" required') + field('sla_days','Limite geral por etapa (dias)',rules.sla_days||7,'type="number" min="1" max="180" required') + (tenant.statuses||[]).filter(s=>!s.closed).map(s=>field('sla_'+s.id,'SLA: '+s.name,rules.stage_sla?.[s.id]||'','type="number" min="1" max="180"')).join('') + checkbox('auto_priority','Elevar a prioridade ao criar encomendas com prazo próximo',rules.auto_priority) + checkbox('auto_assign','Atribuir automaticamente pela carga quando não é escolhido responsável',rules.auto_assign))}</section>`;
-    return pageHeading('Definições', html(tenant.name)) + profile + `<section class="page-section"><h2>Empresa</h2>${form('settings-save', `<div class="form-grid">${textField('company_name', 'Nome da empresa', tenant.name, 80, true)}${field('prefix', 'Prefixo das encomendas', tenant.prefix, 'required pattern="[A-Z0-9]{1,6}" maxlength="6"')}${field('primary', 'Cor principal', tenant.brand.primary, 'type="color"')}${field('accent', 'Cor de destaque', tenant.brand.accent, 'type="color"')}${field('email', 'Email', tenant.contact.email, 'type="email" maxlength="120"')}${textField('phone', 'Telefone', tenant.contact.phone, 32)}${textField('address', 'Morada', tenant.contact.address, 200)}${textField('website', 'Website', tenant.contact.website, 120)}${textField('tax_id', 'NIF', tenant.contact.tax_id, 20)}</div>`)}</section>` + operating + `<section class="page-section"><h2>Confirmação nos estados finais</h2>${form('status-delivery-save',tenant.statuses.filter(s=>s.closed).map(s=>checkbox('delivery_'+s.id, s.name, s.requires_delivery || ['entregue','levantada','levantado'].includes(s.name.toLowerCase()),['entregue','levantada','levantado'].includes(s.name.toLowerCase())?'disabled':'')).join(''))}<p class="field-help">Os estados Entregue e Levantada exigem sempre confirmação.</p></section>` + locations + (app.demo ? '' : entitlement + modules) + fields + security + (app.demo ? '' : `<section class="page-section"><h2>Identidade visual</h2>${form('logo-save','<label>Logótipo (PNG/JPG/WebP)<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required></label>','Carregar logótipo')}</section>` + support + platform);
+    const business = `<section class="page-section"><h2>Empresa</h2>${form('settings-save', `<div class="form-grid">${textField('company_name', 'Nome da empresa', tenant.name, 80, true)}${field('prefix', 'Prefixo das encomendas', tenant.prefix, 'required pattern="[A-Z0-9]{1,6}" maxlength="6"')}${field('primary', 'Cor principal', tenant.brand.primary, 'type="color"')}${field('accent', 'Cor de destaque', tenant.brand.accent, 'type="color"')}${field('email', 'Email', tenant.contact.email, 'type="email" maxlength="120"')}${textField('phone', 'Telefone', tenant.contact.phone, 32)}${textField('address', 'Morada', tenant.contact.address, 200)}${textField('website', 'Website', tenant.contact.website, 120)}${textField('tax_id', 'NIF', tenant.contact.tax_id, 20)}</div>`)}</section>`;
+    const confirmation = `<section class="page-section"><h2>Confirmação nos estados finais</h2>${form('status-delivery-save',tenant.statuses.filter(s=>s.closed).map(s=>checkbox('delivery_'+s.id, s.name, s.requires_delivery || ['entregue','levantada','levantado'].includes(s.name.toLowerCase()),['entregue','levantada','levantado'].includes(s.name.toLowerCase())?'disabled':'')).join(''))}<p class="field-help">Os estados Entregue e Levantada exigem sempre confirmação.</p></section>`;
+    const logo = app.demo ? '' : `<section class="page-section"><h2>Identidade visual</h2>${form('logo-save','<label>Logótipo (PNG/JPG/WebP)<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required></label>','Carregar logótipo')}</section>`;
+    return categories(app, [
+      account,
+      ['empresa','Empresa','Building2',business+logo+locations],
+      ['operacao','Operação','ListChecks',operating+confirmation+fields],
+      ['modulos','Módulos','Layers',app.demo ? '' : modules+entitlement],
+      ['dados','Dados','History',security],
+      ...extras
+    ]);
   },
   actions: {
     async 'platform-plans'(app){const d=await api('/platform/plans');app.plans=d.items;app.pop('Planos de empresas',recordList(d.items,t=>`<div class="record-row"><span>${html(t.name)} · ${html(t.plan?.plan||'unlimited')}</span>${button('platform-plan-edit','Configurar','Pencil','secondary',t.id)}</div>`,'empresas'));},

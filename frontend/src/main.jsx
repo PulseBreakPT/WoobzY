@@ -14,6 +14,8 @@ import "./styles/app.css";
 import "./styles/refinements.css";
 import "./styles/accessibility.css";
 import "./styles/order-wizard.css";
+import "./styles/workspace.css";
+import "./styles/dispatch.css";
 
 document.getElementById("icons").innerHTML = sprite;
 

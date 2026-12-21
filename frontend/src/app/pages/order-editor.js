@@ -7,10 +7,19 @@ import {summary} from './order-wizard-review.js';
 
 const currentForm = () => document.getElementById('order-save');
 export function resumeWizard(app) { draw(app); }
-function draw(app) {
+function draw(app, itemIndex = null) {
   const w = app.orderWizard;
   app.pop(w.draft.id ? `Editar ${w.draft.number}` : w.quote ? 'Novo orçamento' : 'Nova encomenda',wizardView(app),'order-editor order-wizard');
   if (w.changed) app.markDirty();
+  if (itemIndex !== null) {
+    const row = currentForm().querySelector(`[data-item="${itemIndex}"]`);
+    if (row) {
+      row.tabIndex = -1;
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'start'});
+      return;
+    }
+  }
   const heading = document.querySelector('.wizard-section-heading h3');
   if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
 }
@@ -56,17 +65,22 @@ export async function openOrderEditor(app, old = {}, quote = false) {
   } catch(error) { app.dismiss(); throw error; }
 }
 export const editorActions = {
+  'toggle-overview'(app,el) {
+    const expanded = el.getAttribute('aria-expanded') === 'true';
+    el.setAttribute('aria-expanded', String(!expanded));
+    el.firstChild.textContent = expanded ? 'Ver resumo ' : 'Ocultar resumo ';
+  },
   'order-new': app => openOrderEditor(app),
   'order-edit': app => openOrderEditor(app,app.orderDetail.order),
   'order-back'(app) { const w = app.orderWizard; if (w.saving) return; capture(app,currentForm()); w.step = Math.max(0,w.step-1); draw(app); },
   'order-step'(app,el) { const w = app.orderWizard, target = Number(el.dataset.value); if (w.saving || target >= w.step) return; capture(app,currentForm()); w.step=target; draw(app); },
-  'order-item-add'(app) { capture(app,currentForm()); const w=app.orderWizard; if (w.draft.items.length>=100) throw new ApiError(422,'Pode adicionar até 100 artigos.'); w.draft.items.push({product_id:null,name:'',sku:'',ean13:'',supplier_id:'',qty:1,unit_price:0}); draw(app); },
+  'order-item-add'(app) { capture(app,currentForm()); const w=app.orderWizard; if (w.draft.items.length>=100) throw new ApiError(422,'Pode adicionar até 100 artigos.'); w.draft.items.push({product_id:null,name:'',sku:'',ean13:'',supplier_id:'',qty:1,unit_price:0}); draw(app,w.draft.items.length-1); },
   'order-item-remove'(app,el) { capture(app,currentForm()); app.orderWizard.draft.items.splice(Number(el.dataset.value),1); draw(app); },
   'order-add-product'(app,el) {
     capture(app,currentForm()); const w=app.orderWizard, product=w.products.find(p=>p.id===el.dataset.value);
     if (!product) return;
     if (w.draft.items.length>=100) throw new ApiError(422,'Pode adicionar até 100 artigos.');
-    w.draft.items.push({product_id:product.id,name:product.name,sku:product.sku || '',ean13:product.ean13 || '',supplier_id:product.supplier_id || '',qty:1,unit_price:product.price}); draw(app);
+    w.draft.items.push({product_id:product.id,name:product.name,sku:product.sku || '',ean13:product.ean13 || '',supplier_id:product.supplier_id || '',qty:1,unit_price:product.price}); draw(app,w.draft.items.length-1);
   },
   'order-use-title'(app) { capture(app,currentForm()); app.orderWizard.draft.title=titleSuggestion(app.orderWizard.draft); app.orderWizard.duplicateConfirmed=false; draw(app); app.toast('Título atualizado a partir dos artigos.'); },
   'order-date'(app,el) { capture(app,currentForm()); app.orderWizard.draft.due_date=shift(app.clock.date,Number(el.dataset.value)); draw(app); },
@@ -84,7 +98,7 @@ export const editorActions = {
       if (!w.products.some(product=>product.id===p.id)) w.products.push(p);
       w.lookupMessages[index]='Artigo preenchido a partir do catálogo.';
     } else w.lookupMessages[index]=result.matches.length ? 'Há vários produtos com esse código. Selecione o produto no catálogo.' : 'Código não encontrado. Pode preencher o artigo manualmente.';
-    draw(app);
+    draw(app,index);
   },
   'order-customer-toggle'(app) { capture(app,currentForm()); app.orderWizard.newCustomerOpen=!app.orderWizard.newCustomerOpen; draw(app); },
   async 'order-customer-create'(app,el) {
