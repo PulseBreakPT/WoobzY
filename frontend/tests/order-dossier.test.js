@@ -107,3 +107,13 @@ test('não esconde o estado independente quando o estado operacional ainda não 
   assert.match(text,/Entregue ou levantada/);
   assert.doesNotMatch(text,/Operacional e logística/);
 });
+
+test('contacto no cabeçalho de dados é acionável mesmo sem artigos e não se repete nas linhas',()=>{
+  const customer_contact={first_name:'Rui',last_name:'Parceiro',phone:'912345678',email:'teste@example.com'};
+  for (const items of [[],[{name:'Peça',qty:1,received_qty:0,delivered_qty:0,unit_price:2}]]) {
+    const markup=orderDetail(appFor({customer_contact,items}));
+    assert.match(markup,/id="data"[\s\S]*href="tel:912345678"/);
+    assert.equal((markup.match(/href="mailto:teste@example.com"/g)||[]).length,1);
+    assert.doesNotMatch(markup,/order-item-context[^>]*>[^<]*<small>[^<]*teste@example.com/);
+  }
+});

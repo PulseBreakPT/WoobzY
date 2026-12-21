@@ -1,4 +1,4 @@
-import {field,select} from '../ui.js';
+import {field,html,select} from '../ui.js';
 
 const keys=['first_name','last_name','phone','email','company_name'];
 export const blankOrderContact = () => ({first_name:'',last_name:'',phone:'',email:'',is_company:false,company_name:''});
@@ -38,4 +38,21 @@ export function contactDisplayRows(contact, currentName='') {
   const person=[contact.first_name,contact.last_name].filter(Boolean).join(' ');
   return [['Contacto do pedido',person===currentName?'':person],['Empresa',contact.company_name===currentName?'':contact.company_name],
     ['Telemóvel',contact.phone],['Email',contact.email]].filter(([,value])=>Boolean(value));
+}
+
+
+export function contactFactValue(label,value) {
+  const display=html(value ?? '—') || '—';
+  if (typeof value!=='string') return display;
+  const normalized=value.trim();
+  if (label==='Telemóvel' && /^\+?[\d\s().-]+$/.test(normalized)) {
+    const target=normalized.replace(/[\s().-]/g,'');
+    if (/^\+?\d{6,15}$/.test(target))
+      return `<a class="order-contact-link" href="tel:${target}" aria-label="Ligar para ${html(normalized)}">${display}</a>`;
+  }
+  if (label==='Email' && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(normalized)) {
+    const target=encodeURIComponent(normalized).replace('%40','@');
+    return `<a class="order-contact-link" href="mailto:${html(target)}" aria-label="Preparar email para ${html(normalized)}">${display}</a>`;
+  }
+  return display;
 }
