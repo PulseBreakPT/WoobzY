@@ -29,7 +29,8 @@ function metrics(data) {
 function balances(data) {
   const financial = data.financial;
   return `<section class="dashboard-section balances">${sectionHead('Valores e fechos')}
-    ${financial ? `<dl><div data-ink="${financial.open_balance>0?'amber':'neutral'}"><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd></div>
+    ${financial ? `<dl><div data-ink="${financial.open_balance>0?'amber':'neutral'}"><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd>
+      ${financial.open_balance_count>0 ? button('dashboard-filter',financial.open_balance_count===1?'Ver 1 encomenda':`Ver ${financial.open_balance_count} encomendas`,'ArrowUpRight','text-btn','unpaid_open','open-balance','data-filter="period"') : ''}</div>
       <div data-ink="${financial.paid_cents>0?'green':'neutral'}"><dt>Total recebido</dt><dd>${money(financial.paid_cents / 100)}</dd></div></dl>` : ''}
     <button class="month-count" data-act="dashboard-filter" data-filter="period" data-value="closed_month" data-testid="dashboard-closed_month">
       <span>Fechadas este mês<small>${data.counts.created_month} criadas este mês</small></span><strong>${data.counts.closed_month}</strong>${icon('ChevronRight',16)}

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from authz import Principal, current_principal, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
+from commercial import outstanding_cents_expr, outstanding_orders_filter
 from core import day, new_id, now_iso, text_query, db
 from operational import risk, rules
 from decision import decide
@@ -80,8 +81,11 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
     financial = await orders.aggregate([{"$match": scope}, {"$group": {"_id": None,
         "paid_cents": {"$sum": {"$ifNull": ["$paid_cents", 0]}},
         "open_balance": {"$sum": {"$cond": [{"$eq": ["$is_closed", False]},
-            {"$max": [0, {"$subtract": [{"$multiply": ["$total", 100]}, {"$ifNull": ["$paid_cents", 0]}]}]}, 0]}}
+            {"$max": [0, outstanding_cents_expr()]}, 0]}}
     }}]) if p.can("payment:manage") else []
+    if financial:
+        financial[0]["open_balance"] = int(financial[0]["open_balance"])
+        financial[0]["open_balance_count"] = await orders.count({**scope, **outstanding_orders_filter()})
     counts["blocked"] = await orders.count({**open_q, "blocked": True})
     counts["stale"] = await orders.count({**open_q, "updated_at": {"$lt": day(_tz(p), 1-rules(p.tenant)["stale_days"])}})
     return {

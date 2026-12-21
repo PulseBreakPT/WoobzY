@@ -27,6 +27,7 @@ async function editor(app, page, id = '') {
   }
   content += textarea('notes', 'Notas', row.notes, 1000);
   app.catalogEditor = {page, id};
+  if (page==='clientes' && id && app.can('payment:manage') && app.can('order:read')) content+=button('catalog-debt','Ver saldo por receber','FileText','secondary','clientes',id);
   if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`);
@@ -103,6 +104,15 @@ export default {
       async 'consent-open'(app,el){const id=el.dataset.value;app.consentCustomer=id;const d=await api('/customers/'+id+'/consent');app.pop('Consentimentos',form('consent-save',select('status','Decisão',[['granted','Concedido'],['withdrawn','Retirado'],['unknown','Desconhecido']],'unknown')+textField('purpose','Finalidade','','120',true)+textField('source','Origem / prova','','240',true)+'<p class="field-help">Registe a decisão real do cliente e a respetiva prova. O registo não substitui a avaliação de conformidade.</p>')+recordList(d.items.slice().reverse(),e=>`<div class="record-row"><span><strong>${html(e.purpose)} · ${html({granted:'Concedido',withdrawn:'Retirado',unknown:'Desconhecido'}[e.status])}</strong><small>${html(e.source)} · ${dateTime(e.at)}</small></span></div>`,'consentimentos'));},
       'catalog-new': (app, el) => editor(app, el.dataset.value),
       'catalog-edit': (app, el) => editor(app, el.dataset.value, el.dataset.id),
+      'catalog-debt'(app,el) {
+        if (app.ui.page!=='clientes' || !app.can('order:read') || !app.can('payment:manage')) return;
+        const item=state(app,'clientes').items.find(row=>row.id===el.dataset.id);
+        if (!item) return;
+        app.dismiss();
+        app.orderParty = {key:'customer',id:item.id,name:item.name};
+        app.orderFilters = {customer:item.id,q:'',period:'unpaid_open',sort:'due',offset:0};
+        return app.go('encomendas');
+      },
       'catalog-orders'(app,el) {
         const page=el.dataset.value;
         const key=page==='clientes'?'customer':page==='fornecedores'?'supplier':'';

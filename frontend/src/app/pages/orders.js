@@ -1,3 +1,4 @@
+import {orderCommunicationActions} from './order-communication.js';
 import {api, download, query} from '../api.js';
 import {orderList,removeFilter,submittedPeriod} from './order-list.js';
 import {editorActions, editorChanges, editorInputs, saveOrder} from './order-editor.js';
@@ -35,6 +36,7 @@ export default {
     ...editorActions,
     ...commercialActions,
     ...advancedActions,
+    ...orderCommunicationActions,
     'status-choose': statusChooser,
     'order-line-filter': changeLineFilter,
     'order-preparation'(app,el) {

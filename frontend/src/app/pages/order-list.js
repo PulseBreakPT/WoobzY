@@ -6,7 +6,7 @@ import {decisionSummary} from './order-decision.js';
 
 const periods = [['','Todas'],['open','Em aberto'],['pending','Por entregar / levantar'],['today','Hoje'],
   ['late','Em atraso'],['week','Próximos 7 dias'],['no_due','Em aberto sem prazo'],['closed','Fechadas'],
-  ['blocked','Bloqueadas'],['stale','Sem atividade'],['closed_month','Fechadas este mês']];
+  ['blocked','Bloqueadas'],['stale','Sem atividade'],['closed_month','Fechadas este mês'],['unpaid_open','Saldo por receber']];
 const sorts = [['due','Prazo'], ['updated','Última alteração'], ['priority','Prioridade'], ['created','Criação'], ['number','Número']];
 export const orderQuickTabs = [['','Todas'],['open','Abertas'],['today','Hoje'],['late','Atraso']];
 
@@ -45,7 +45,7 @@ function filterChip([key,label]) {
 }
 
 function filters(app, selection, total, scoped) {
-  const extraPeriods = [['','Usar seleção da lista'],...periods.filter(([id])=>!tabs.some(([quick])=>quick===id))];
+  const extraPeriods = [['','Usar seleção da lista'],...periods.filter(([id])=>!tabs.some(([quick])=>quick===id) && (id!=='unpaid_open' || app.can('payment:manage')))];
   const tenant = app.session.tenant;
   const fields = [
     ['sort','Ordenar por',sorts],
@@ -90,7 +90,7 @@ function filters(app, selection, total, scoped) {
   </form>`;
 }
 
-function row(app, order) {
+function row(app, order, financial) {
   const priority = app.priority(order.priority_id), status = app.status(order.status_id);
   const due = duePeriod(order, app.clock.date);
   const customer = (order.customer_name || 'Sem cliente') + (order.location_name ? ' · '+order.location_name : '');
@@ -107,7 +107,7 @@ function row(app, order) {
       <span class="order-state">${risk ? badge(risk,'red') : ''}${status && status.name !== risk ? badge(status.name,status.tone) : ''}</span>
       <span class="order-due" title="${html(fullDeadline)}">${icon('Clock3',14)}<span>${html(deadline)}${date ? `<span class="due-date"> · ${html(date)}</span>` : ''}</span></span>
     </span>
-    <strong class="order-price">${money(order.total)}</strong>${icon('ChevronRight',17)}
+    <strong class="order-price">${financial ? money(order.payment?.outstanding_cents/100) : money(order.total)}</strong>${icon('ChevronRight',17)}
     ${decision ? `<span class="order-next-action" data-ink="${order.blocked ? 'red' : decision.priority?.tone || 'neutral'}" data-testid="next-action-${html(order.id)}">
       ${icon('ListChecks',15)}<span><small>Próxima ação:</small> ${html(decision.action)}</span>
       ${decision.priority ? badge(decision.priority.score+'/100',decision.priority.tone,false) : ''}
@@ -119,14 +119,15 @@ export function orderList(app, selection) {
   const {items,counts,total} = app.orderList;
   const scoped = ['due_from','due_to','q','priority','status','assignee','location','customer','supplier'].some(key=>selection[key]);
   const filtered = scoped || selection.period;
+  const financial = selection.period==='unpaid_open' && app.can('payment:manage');
   const heading = pageHeading('Encomendas','Consulta o prazo, o estado e a próxima ação de cada encomenda.',tools(app),{variant:'queue-heading'});
   return heading +
     `<section class="queue-tools" aria-label="Consulta e organização"><div class="period-switch" role="group" aria-label="Filtrar por situação">
       ${tabs.map(([value,title]) => `<button type="button" data-act="order-period" data-value="${value}" aria-pressed="${selection.period === value}" data-testid="order-period-${value || 'all'}">${title}${scoped?'':`<span>${counts[value || 'all']}</span>`}</button>`).join('')}
     </div>${filters(app,selection,total,scoped)}</section>` +
     `<div class="order-book${app.ui.compactOrders?' is-compact':''}">
-      ${items.length ? '<div class="book-head" aria-hidden="true"><span>Referência</span><span>Encomenda e cliente</span><span>Responsável</span><span>Estado e prazo</span><span>Total</span></div>' : ''}
-      ${!items.length && filtered ? empty('SearchX','Sem correspondências','Retire um dos filtros ou volte à lista completa.',button('order-reset','Ver todas as encomendas','RotateCcw','secondary','empty')) : recordList(items, order=>row(app,order), 'encomendas')}
+      ${items.length ? '<div class="book-head" aria-hidden="true"><span>Referência</span><span>Encomenda e cliente</span><span>Responsável</span><span>Estado e prazo</span><span>'+ (financial?'Por receber':'Total')+'</span></div>' : ''}
+      ${!items.length && filtered ? empty('SearchX','Sem correspondências','Retire um dos filtros ou volte à lista completa.',button('order-reset','Ver todas as encomendas','RotateCcw','secondary','empty')) : recordList(items, order=>row(app,order,financial), 'encomendas')}
     </div>` +
     pager('order-page', selection.offset, total);
 }

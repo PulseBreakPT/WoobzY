@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from pydantic import BaseModel, Field, field_validator
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
-from commercial import payment_summary, cents, location_name
+from commercial import payment_summary, cents, location_name, outstanding_orders_filter
 from decision import decide, line_amounts, require_recorded_delivery
 from inventory_orders import order_holds, release_cancelled_stock, validate_stock_links
 from advanced import attention, estimate, anomaly
@@ -416,7 +416,11 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
         "no_due": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_date": None},
         "closed_month": {"is_closed": True, "closed_at": {"$gte": today[:8] + "01"}},
     }
-    if period in periods:
+    if period == "unpaid_open":
+        if not p.can("payment:manage"):
+            forbid()
+        parts.append(outstanding_orders_filter())
+    elif period in periods:
         parts.append(periods[period])
     if (due_from and not valid_date(due_from)) or (due_to and not valid_date(due_to)):
         raise HTTPException(422, "Indique datas válidas nos filtros de prazo.")
