@@ -14,8 +14,8 @@ function quantityMeter(label, value, total) {
 function itemDetails(app, item, i, stats) {
   const {order} = app.orderDetail, supplier = stats[item.supplier_id];
   const received = Number(item.received_qty || 0), done = Number(item.delivered_qty || 0);
-  const counts = [['Disponível',received-done],['Por receber',Number(item.qty)-received],
-    [order.delivery_required===false?'Por levantar':'Por entregar',Number(item.qty)-done]];
+  const counts = [['Disponível',received-done,'green'],['Por receber',Number(item.qty)-received,'amber'],
+    [order.delivery_required===false?'Por levantar':'Por entregar',Number(item.qty)-done,'amber']];
   const codes = [item.ean13 ? 'EAN13 ' + item.ean13 : '',item.sku ? 'SKU ' + item.sku : ''].filter(Boolean).join(' · ');
   const info = [
     codes,
@@ -35,8 +35,8 @@ function itemDetails(app, item, i, stats) {
         ${quantityMeter('Recebidas',item.received_qty,item.qty)}
         ${quantityMeter('Entregues',item.delivered_qty,item.qty)}
       </div>
-      ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count])=>
-        `<div><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
+      ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count,tone])=>
+        `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
       ${lineControls(app,item,i)}
       <details class="supplier-info"><summary>Referências e fornecedor ${icon('ChevronDown',16)}</summary>
         ${info.map(label=>`<small>${html(label)}</small>`).join('')}

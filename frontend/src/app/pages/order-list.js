@@ -101,7 +101,7 @@ function row(app, order) {
       <span class="order-due" title="${html(fullDeadline)}">${icon('Clock3',14)}<span>${html(deadline)}${date ? `<span class="due-date"> · ${html(date)}</span>` : ''}</span></span>
     </span>
     <strong class="order-price">${money(order.total)}</strong>${icon('ChevronRight',17)}
-    ${decision ? `<span class="order-next-action" data-testid="next-action-${html(order.id)}">
+    ${decision ? `<span class="order-next-action" data-ink="${order.blocked ? 'red' : decision.priority?.tone || 'neutral'}" data-testid="next-action-${html(order.id)}">
       ${icon('ListChecks',15)}<span><small>Próxima ação:</small> ${html(decision.action)}</span>
       ${decision.priority ? badge(decision.priority.score+'/100',decision.priority.tone,false) : ''}
     </span>` : ''}
