@@ -1,3 +1,4 @@
+import {orderCompletionActions,orderCompletionForms} from './order-completion.js';
 import {orderContactActions,orderContactForms} from './order-contact-attempt.js';
 import {orderSummaryActions} from './order-summary.js';
 import {orderCancellationActions,orderCancellationForms} from './order-cancellation.js';
@@ -41,6 +42,7 @@ export default {
     ...advancedActions,
     ...orderCommunicationActions,
     ...orderCancellationActions,
+    ...orderCompletionActions,
     ...orderContactActions,
     ...orderSummaryActions,
     'status-choose': statusChooser,
@@ -97,6 +99,7 @@ export default {
     ...commercialForms,
     ...advancedForms,
     ...orderCancellationForms,
+    ...orderCompletionForms,
     ...orderContactForms,
     'order-filter': (app, el, data) => {
       if (data.due_from && data.due_to && data.due_from > data.due_to) {

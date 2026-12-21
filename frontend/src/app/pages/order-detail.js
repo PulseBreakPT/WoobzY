@@ -1,3 +1,4 @@
+import {canCompleteOrder} from './order-completion.js';
 import {contactAttemptButton} from './order-contact-attempt.js';
 import {canCancelOrder} from './order-cancellation.js';
 import {badge, button, html, icon, moreActions} from '../ui.js';
@@ -117,6 +118,7 @@ function followFocus(app,order,focus,sections) {
     if (focus.code==='unblock' && order.blocked) return button('order-block','Tratar bloqueio','ArrowUpRight','dossier-focus-action');
     if (['reschedule','set_due'].includes(focus.code)) return button('order-schedule',focus.code==='set_due'?'Definir prazo':'Rever prazo','ArrowUpRight','dossier-focus-action');
     if (focus.code==='assign' && (app.can('order:assign') || app.session.tenant.member_access==='edit_all')) return button('order-schedule','Escolher responsável','ArrowUpRight','dossier-focus-action');
+    if (focus.code==='close' && canCompleteOrder(app,order)) return button('order-complete-open','Concluir encomenda','Check','dossier-focus-action',order.id,'','aria-haspopup="dialog"');
     if (focus.code==='close' && app.can('order:update') && (app.session.tenant.statuses?.length || 0)>1) return button('status-choose','Rever estado','ArrowUpRight','dossier-focus-action','','focus','aria-haspopup="dialog"');
   }
   return sections.includes(focus.section) ?
@@ -168,6 +170,7 @@ export function orderDetail(app) {
       !app.demo && order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : ''
     ]),
     toolGroup('Encerrar ou remover',[
+      focus?.code!=='close' && canCompleteOrder(app,order) ? button('order-complete-open','Concluir encomenda','Check','secondary',order.id,'','aria-haspopup="dialog"') : '',
       canCancelOrder(app,order) ? button('order-cancel-open','Cancelar encomenda','X','text-btn',order.id,'','aria-haspopup="dialog"') : '',
       app.can('order:delete') && !order.cancellation ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
     ])
