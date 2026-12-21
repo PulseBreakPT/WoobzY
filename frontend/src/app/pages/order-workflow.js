@@ -1,6 +1,6 @@
 import {api} from '../api.js';
 import {badge, button, html, icon, submit} from '../ui.js';
-import {fold, money} from '../model.js';
+import {fold} from '../model.js';
 import {errorBox} from './shared.js';
 
 export function transitionHint(order, status) {
@@ -60,31 +60,11 @@ export async function saveStatus(app, form, data) {
   }
 }
 
-export function orderSections(app, sequence = null) {
-  const {order, events, documents} = app.orderDetail;
-  let links = [];
-  if (order.items?.length) {
-    const complete = order.items.every(item=>item.qty>0 && item.delivered_qty>=item.qty);
-    const started = order.items.some(item=>item.delivered_qty>0);
-    const label = complete ? 'Tudo entregue' : started ? 'Entrega parcial' : order.items.length===1 ? '1 artigo' : order.items.length+' artigos';
-    links.push(['items','Artigos','Package',label]);
-  }
-  if (order.payment) {
-    const remaining = order.payment.outstanding_cents;
-    const caption = remaining > 0 ? money(remaining/100)+' em falta' : remaining < 0 ? 'Crédito' : 'Sem saldo em falta';
-    links.push(['payments','Pagamentos','FileText',caption]);
-  }
-  if (!app.demo) links.push(['attachments','Documentos','Paperclip',documents.length===1?'1 ficheiro':documents.length+' ficheiros']);
-  links.push(['history','Histórico','History',events.length===1?'1 registo':events.length+' registos']);
-  if (sequence) {
-    const all = new Map(links.map(link=>[link[0],link]));
-    all.set('context',['context','Contexto','ListChecks','Risco e tarefas']);
-    all.set('data',['data','Dados','Tag','Referências e morada']);
-    links = sequence.map(key=>all.get(key)).filter(Boolean);
-  }
-  if (links.length < 2) return '';
-  return `<nav class="order-jumps" aria-label="Ir para a secção">${links.map(([id,text,symbol,caption])=>
-    `<button type="button" data-act="section-jump" data-value="${id}" data-testid="section-jump-${id}">
-      ${icon(symbol,19)}<span><strong>${text}</strong><small>${html(caption)}</small></span>${icon('ChevronDown',15)}
-    </button>`).join('')}</nav>`;
+export function documentShortcut(app, sequence) {
+  if (app.demo || !sequence.includes('attachments')) return '';
+  const count=app.orderDetail.documents.length;
+  return `<nav class="order-jumps order-jumps-documents" aria-label="Atalho para documentos">
+    <button type="button" data-act="section-jump" data-value="attachments" data-testid="section-jump-attachments">
+      ${icon('Paperclip',19)}<span><strong>Documentos</strong><small>${count===1?'1 ficheiro':count+' ficheiros'}</small></span>${icon('ChevronDown',15)}
+    </button></nav>`;
 }

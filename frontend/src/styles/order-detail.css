@@ -197,3 +197,5 @@
   .decision-panel > .decision-states {grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))}
   .decision-panel > .decision-states > [data-state-dimension]:last-child:nth-child(odd) {grid-column:auto}
 }
+
+.order-dossier .order-jumps-documents {display:flex}
