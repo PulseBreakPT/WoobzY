@@ -5,7 +5,7 @@ from math import isfinite
 import re
 import unicodedata
 
-DEFAULT_RULES = {"risk_days": 2, "escalation_days": 3, "auto_priority": False, "auto_assign": False}
+DEFAULT_RULES = {"risk_days": 2, "escalation_days": 3, "auto_priority": False, "auto_assign": False, "stale_days": 3, "sla_days": 7, "stage_sla": {}}
 
 def rules(tenant):
     return {**DEFAULT_RULES, **(tenant.get("operational_rules") or {})}
@@ -45,6 +45,11 @@ def risk(order, today, settings, supplier_history=None):
         return {"level": "high", "reason": "Encomenda bloqueada", "action": order.get("blocked_reason") or "Resolver o impedimento e atualizar a ficha."}
     if order.get("delivery_completed"):
         return {"level": "none", "reason": "", "action": ""}
+    from advanced import attention
+    flags = attention(order, today, settings)
+    if order.get("due_date") and order["due_date"] >= today and any(f["kind"] in ("sla", "stale") for f in flags):
+        flag = next(f for f in flags if f["kind"] in ("sla", "stale"))
+        return {"level": "high", "reason": flag["reason"], "action": flag["action"]}
     due = order.get("due_date")
     if not due:
         return {"level": "attention", "reason": "Sem prazo", "action": "Definir prazo com o cliente."}

@@ -72,6 +72,7 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
             {"$max": [0, {"$subtract": [{"$multiply": ["$total", 100]}, {"$ifNull": ["$paid_cents", 0]}]}]}, 0]}}
     }}]) if p.can("payment:manage") else []
     counts["blocked"] = await orders.count({**open_q, "blocked": True})
+    counts["stale"] = await orders.count({**open_q, "updated_at": {"$lt": day(_tz(p), 1-rules(p.tenant)["stale_days"])}})
     return {
         "financial": financial[0] if financial else None,
         "risk_orders": risk_rows[:5],
@@ -109,7 +110,7 @@ async def search(q: str = Query("", max_length=120), p: Principal = Depends(curr
 async def _deadline_alerts(p: Principal):
     """Cria, uma única vez por prazo, os avisos das encomendas atribuídas a quem pede."""
     today, tomorrow = day(_tz(p)), day(_tz(p), 1)
-    due = db.orders.find({"tenant_id": p.tenant_id, "is_deleted": {"$ne": True}, "assignee_id": p.user_id, "is_closed": False, "delivery_completed": {"$ne": True},
+    due = db.orders.find({"tenant_id": p.tenant_id, "is_deleted": {"$ne": True}, "assignee_id": p.user_id, **p.order_scope(), "is_closed": False, "delivery_completed": {"$ne": True},
                           "due_sort": {"$lte": tomorrow}}, {"_id": 0})
     async for order in due:
         if not order.get("due_date"):
@@ -134,8 +135,29 @@ async def scheduled_alerts():
         tenant = await db.tenants.find_one({"id": user["tenant_id"]}, {"_id": 0})
         if not tenant:
             continue
-        p = Principal(user["user_id"], user.get("email", ""), user.get("name", ""), effective_role(user.get("role")), user.get("team_id"), preferences, tenant)
+        p = Principal(user["user_id"], user.get("email", ""), user.get("name", ""), effective_role(user.get("role")), user.get("team_id"), preferences, tenant, user.get("location_ids"))
         await _deadline_alerts(p)
+        from advanced import attention, date_age
+        manager = p.role in ("admin", "manager")
+        query_attention = {"is_closed":False, **p.order_scope()}
+        if not manager:
+            query_attention["assignee_id"] = p.user_id
+        candidates = await p.repo("orders").find(query_attention,sort=[("updated_at",1)],limit=500)
+        for order in candidates:
+            for flag in attention(order, day(_tz(p)), rules(tenant)):
+                if flag["kind"] not in ("stale","sla"):
+                    continue
+                revision = (order.get("stage_entered_at") or order.get("created_at")) if flag["kind"]=="sla" else order.get("updated_at")
+                if manager and order.get("assignee_id") != p.user_id:
+                    age = date_age(revision,day(_tz(p))) or 0
+                    threshold = rules(tenant)["stage_sla"].get(order["status_id"],rules(tenant)["sla_days"]) if flag["kind"]=="sla" else rules(tenant)["stale_days"]
+                    if age < threshold + rules(tenant)["escalation_days"]:
+                        continue
+                key=f"attention:{order['id']}:{flag['kind']}:{revision}"
+                try:
+                    await p.repo("notifications").update_one({"user_id":p.user_id,"key":key},{"$setOnInsert":{"id":new_id(),"kind":"deadlines","text":f"{order['number']} · {flag['reason']}","order_id":order["id"],"read":False,"created_at":now_iso()}},upsert=True)
+                except DuplicateKeyError:
+                    pass
         if p.role not in ("admin", "manager"):
             continue
         cutoff = day(_tz(p), -rules(tenant)["escalation_days"])
@@ -155,10 +177,14 @@ async def notifications(p: Principal = Depends(current_principal)):
     if p.notify.get("deadlines", True) and p.can("order:read"):
         await _deadline_alerts(p)
     repo = p.repo("notifications")
-    rows = await repo.find({"user_id": p.user_id}, sort=[("created_at", -1)], limit=40)
+    scope = {"user_id": p.user_id}
+    if p.order_scope():
+        visible = await p.repo("orders").find(p.order_scope(), projection={"id":1}, limit=5000)
+        scope["order_id"] = {"$in":[o["id"] for o in visible]}
+    rows = await repo.find(scope, sort=[("created_at", -1)], limit=40)
     fields = ("id", "kind", "text", "order_id", "read", "created_at")
     return {"items": [{k: n.get(k) for k in fields} for n in rows],
-            "unread": await repo.count({"user_id": p.user_id, "read": False})}
+            "unread": await repo.count({**scope, "read": False})}
 
 
 class ReadIn(BaseModel):

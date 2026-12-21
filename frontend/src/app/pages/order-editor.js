@@ -6,6 +6,7 @@ import {customerCard, deliveryAdvice, suggestTitle, wizardView} from './order-wi
 import {summary} from './order-wizard-review.js';
 
 const currentForm = () => document.getElementById('order-save');
+export function resumeWizard(app) { draw(app); }
 function draw(app) {
   const w = app.orderWizard;
   app.pop(w.draft.id ? `Editar ${w.draft.number}` : w.quote ? 'Novo orçamento' : 'Nova encomenda',wizardView(app),'order-editor order-wizard');
@@ -102,6 +103,7 @@ export const editorActions = {
 };
 export const editorInputs = {'order-live': app => sync(app)};
 export const editorChanges = {
+  async 'order-scan'(app,el){const f=el.files?.[0];if(!f)return;const row=el.closest('[data-item]');const bitmap=await createImageBitmap(f);try{const detector=new BarcodeDetector({formats:['ean_13']});const codes=await detector.detect(bitmap);if(!codes.length)throw Error('Código EAN13 não encontrado. Introduza manualmente.');row.querySelector('[name$="_ean13"]').value=codes[0].rawValue;row.querySelector('[name$="_product_id"]').value='';capture(app,currentForm());await editorActions['order-code-lookup'](app,{dataset:{value:row.dataset.item}});}finally{bitmap.close();}},
   'order-customer'(app) { sync(app); app.orderWizard.duplicateConfirmed=false; document.getElementById('wizard-client-card').innerHTML=customerCard(app); },
   'order-delivery': app => sync(app),
   'order-delivery-mode'(app) { capture(app,currentForm()); draw(app); },
@@ -121,7 +123,7 @@ export async function saveOrder(app, element) {
   capture(app,element);
   if (!validateStep(app,element)) return;
   if (w.step<3) {
-    if (w.step===1 && w.draft.items.length) await api('/order-assistance/validate-items',{method:'POST',body:{items:w.draft.items.map(item=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)}))}});
+    if (w.step===1 && w.draft.items.length) { try { await api('/order-assistance/validate-items',{method:'POST',body:{items:w.draft.items.map(item=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)}))}}); } catch(error) { if(error.status!==0)throw error; app.toast('Sem ligação. A validação final será feita ao guardar online.'); } }
     if (w.step===0 || w.step===2) await assistance(app);
     w.step++; draw(app); return;
   }

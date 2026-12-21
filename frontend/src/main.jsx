@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Show, SignIn, SignUp } from "@clerk/react";
 import ClerkAuthProvider from "./auth/ClerkAuthProvider.jsx";
 import AuthLayout from "./auth/AuthLayout.jsx";
+import Portal from "./Portal.jsx";
 const Workspace = lazy(() => import("./Workspace.jsx"));
 import sprite from "./app/icons.js";
 import "./styles/styles.css";
@@ -16,7 +17,8 @@ import "./styles/order-wizard.css";
 
 document.getElementById("icons").innerHTML = sprite;
 
-createRoot(document.getElementById("root")).render(
+const portalToken = window.location.hash.startsWith("#portal/") ? window.location.hash.slice(8) : "";
+createRoot(document.getElementById("root")).render(portalToken ? <Portal token={portalToken}/> :
   <BrowserRouter>
     <ClerkAuthProvider>
       <Routes>

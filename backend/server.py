@@ -13,6 +13,9 @@ from routes_orders import router as orders_router
 from routes_order_assistance import router as order_assistance_router
 from routes_workspace import router as workspace_router
 from routes_commercial import router as commercial_router
+from routes_advanced import router as advanced_router, run_recurrences
+from integration import router as integration_router, run_webhooks
+from plans import router as plans_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -25,6 +28,9 @@ app.include_router(orders_router)
 app.include_router(order_assistance_router)
 app.include_router(insights_router)
 app.include_router(commercial_router)
+app.include_router(advanced_router)
+app.include_router(integration_router)
+app.include_router(plans_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -50,6 +56,15 @@ async def security_headers(request: Request, call_next):
 async def health():
     return {"status": "ok"}
 
+@app.get("/api/ready")
+async def readiness():
+    from fastapi import HTTPException
+    try:
+        await asyncio.wait_for(db.command("ping"), timeout=3)
+    except Exception:
+        raise HTTPException(503,"Serviço de dados indisponível.")
+    return {"status":"ready"}
+
 
 @app.on_event("startup")
 async def create_indexes():
@@ -57,10 +72,16 @@ async def create_indexes():
     await db.users.create_index("tenant_id")
     await db.tenants.create_index("id", unique=True)
     await db.invites.create_index([("email", 1), ("status", 1)])
-    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets"):
+    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates"):
         await db[name].create_index([("tenant_id", 1), ("id", 1)], unique=True)
     await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("due_sort", 1)])
     await db.orders.create_index([("tenant_id", 1), ("assignee_id", 1)])
+    await db.order_links.create_index("token_hash", unique=True)
+    await db.integration_keys.create_index("token_hash", unique=True)
+    await db.order_events.create_index([("tenant_id",1),("at",1),("id",1)])
+    await db.order_links.create_index([("tenant_id", 1), ("order_id", 1), ("expires_at", 1)])
+    await db.recurrences.create_index([("env", 1), ("active", 1), ("next_on", 1)])
+    await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("updated_at", 1)])
     await db.orders.create_index([("tenant_id", 1), ("location_id", 1), ("is_closed", 1)])
     await db.orders.create_index([("tenant_id", 1), ("quote_id", 1)], unique=True, partialFilterExpression={"quote_id": {"$type": "string"}})
     await db.orders.create_index([("tenant_id", 1), ("created_by", 1), ("request_id", 1)], unique=True, partialFilterExpression={"request_id": {"$type": "string"}})
@@ -80,6 +101,14 @@ async def alert_loop():
             await scheduled_alerts()
         except Exception:
             logging.exception("Operational alert cycle failed")
+        try:
+            await run_recurrences()
+        except Exception:
+            logging.exception("Recurrence cycle failed")
+        try:
+            await run_webhooks()
+        except Exception:
+            logging.exception("Webhook cycle failed")
         await asyncio.sleep(300)
 
 

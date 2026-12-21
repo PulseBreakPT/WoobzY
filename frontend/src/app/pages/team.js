@@ -1,7 +1,7 @@
 import {api} from '../api.js';
 import {badge, button, field, html, pageHeading, select} from '../ui.js';
 import {initials, ROLE_LABELS} from '../model.js';
-import {blankChoice, form, recordList} from './shared.js';
+import {blankChoice, checkbox, form, recordList} from './shared.js';
 
 export default {
   async load(app) { app.teamData = await api('/team'); app.members = app.teamData.members; app.teams = app.teamData.teams; },
@@ -16,12 +16,12 @@ export default {
     'team-invite'(app) { app.pop('Convidar pessoa', form('invite-save', field('email', 'Email', '', 'type="email" required maxlength="120"') + select('role', 'Função', app.teamData.roles.map(r => [r.key, r.label]), 'member') + select('team_id', 'Equipa', blankChoice(app.teams))) + '<p class="hint" data-testid="invite-delivery-note">O convite ficará disponível quando a pessoa entrar no Cais com este email. Não é enviado email.</p>'); },
     'team-new'(app) { app.editTeam = ''; app.pop('Nova equipa', form('team-save', field('name', 'Nome', '', 'required maxlength="40"'))); },
     'team-rename'(app, el) { app.editTeam = el.dataset.id; app.pop('Editar equipa', form('team-save', field('name', 'Nome', app.team(el.dataset.id).name, 'required maxlength="40"'))); },
-    'member-edit'(app, el) { const member = app.member(el.dataset.id); app.editMember = member.user_id; app.pop('Editar pessoa', form('member-save', select('role', 'Função', app.teamData.roles.map(r => [r.key, r.label]), member.role) + select('team_id', 'Equipa', blankChoice(app.teams), member.team_id))); },
+    'member-edit'(app, el) { const member = app.member(el.dataset.id); app.editMember = member.user_id; app.pop('Editar pessoa', form('member-save', select('role', 'Função', app.teamData.roles.map(r => [r.key, r.label]), member.role) + select('team_id', 'Equipa', blankChoice(app.teams), member.team_id) + (app.session.tenant.locations?.length ? '<fieldset><legend>Estabelecimentos permitidos (nenhum = todos; só colaboradores)</legend>'+app.session.tenant.locations.map(l=>checkbox('location_'+l.id,l.name,(member.location_ids||[]).includes(l.id))).join('')+'</fieldset>':''))); },
     'invite-revoke'(app, el) { app.confirm({title: 'Revogar convite', text: 'A pessoa deixará de poder aceitar este convite.', label: 'Revogar', run: async () => { await api(`/team/invites/${el.dataset.id}`, {method: 'DELETE'}); await app.reload(); }}); }
   },
   forms: {
     async 'invite-save'(app, el, data) { await api('/team/invites', {method: 'POST', body: {...data, team_id: data.team_id || null}}); app.dismiss(); await app.reload(); app.toast('Convite criado.'); },
     async 'team-save'(app, el, data) { await api('/team/teams' + (app.editTeam ? '/' + app.editTeam : ''), {method: app.editTeam ? 'PATCH' : 'POST', body: data}); app.dismiss(); await app.reload(); },
-    async 'member-save'(app, el, data) { await api(`/team/members/${app.editMember}`, {method: 'PATCH', body: data}); app.dismiss(); await app.refreshSession(); await app.reload(); }
+    async 'member-save'(app, el, data) { await api(`/team/members/${app.editMember}`, {method: 'PATCH', body: {role:data.role,team_id:data.team_id,location_ids:Object.keys(data).filter(k=>k.startsWith('location_')&&data[k]==='on').map(k=>k.slice(9))}}); app.dismiss(); await app.refreshSession(); await app.reload(); }
   }
 };
