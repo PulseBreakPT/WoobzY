@@ -63,7 +63,7 @@ function filters(app, selection, total) {
   }
   const active = selected.length || selection.q;
   return `<form id="order-filter" class="list-controls" data-testid="order-filter">
-    ${searchBox('Pesquisar encomendas',selection.q,'Pesquisar…','order-filter-submit')}
+    ${searchBox('Pesquisar encomendas',selection.q,'Número, título ou cliente','order-filter-submit')}
     <button type="button" class="filter-options" data-act="toggle-filters" aria-expanded="false" aria-controls="order-fields" data-testid="advanced-filters-toggle">
       ${icon('SlidersHorizontal',18)}Filtros${selected.length ? `<b>${selected.length}</b>` : ''}</button>
     <div class="filter-fields" id="order-fields" hidden><div class="filter-grid">
@@ -78,7 +78,7 @@ function filters(app, selection, total) {
       ${selected.length + Number(!!selection.q)>1 ? button('order-reset','Limpar tudo','','text-btn','all') : ''}
     </div>` : ''}
     <div class="results-line"><span role="status" data-testid="order-result-count">${total} ${total===1?'encomenda':'encomendas'}</span>
-      ${button('order-density','Compacta','ListChecks','density-toggle','','',`aria-label="Vista compacta" title="Vista compacta" aria-pressed="${!!app.ui.compactOrders}"`)}
+      ${button('order-density','Vista compacta','ListChecks','density-toggle','','',`aria-label="Vista compacta" title="Vista compacta" aria-pressed="${!!app.ui.compactOrders}"`)}
     </div>
   </form>`;
 }
@@ -102,8 +102,8 @@ function row(app, order) {
     </span>
     <strong class="order-price">${money(order.total)}</strong>${icon('ChevronRight',17)}
     ${decision ? `<span class="order-next-action" data-ink="${order.blocked ? 'red' : decision.priority?.tone || 'neutral'}" data-testid="next-action-${html(order.id)}">
-      ${icon('ListChecks',15)}<span><small>Próxima ação:</small> ${html(decision.action)}</span>
-      ${decision.priority ? badge(decision.priority.score+'/100',decision.priority.tone,false) : ''}
+      ${icon('ListChecks',15)}<span><small>Próxima ação</small> ${html(decision.action)}</span>
+      ${decision.priority ? `<span class="order-score" title="Prioridade automática"><span class="sr-only">Prioridade automática </span>${badge(decision.priority.score+'/100',decision.priority.tone,false)}</span>` : ''}
     </span>` : ''}
   </button>${fulfilment(order)}</div>`;
 }
@@ -112,10 +112,8 @@ export function orderList(app, selection) {
   const {items,counts,total} = app.orderList;
   const scoped = ['due_from','due_to','q','priority','status','assignee','location','customer','supplier'].some(key=>selection[key]);
   const filtered = scoped || selection.period;
-  const heading = `<header class="page-heading expedition-heading queue-heading">
-    <div class="page-title"><span class="expedition-kicker">${icon('Package',14)} Fluxo de trabalho</span>
-      <h1 data-testid="page-title">Encomendas</h1>
-      <p>Consulte os prazos, o estado e a próxima ação de cada encomenda.</p></div>
+  const heading = `<header class="page-heading queue-heading">
+    <div class="page-title"><h1 data-testid="page-title">Encomendas</h1></div>
     <div class="heading-actions">${tools(app)}</div>
   </header>`;
   return heading +

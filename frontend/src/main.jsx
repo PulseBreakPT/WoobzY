@@ -7,18 +7,7 @@ import AuthLayout from "./auth/AuthLayout.jsx";
 import Portal from "./Portal.jsx";
 const Workspace = lazy(() => import("./Workspace.jsx"));
 import sprite from "./app/icons.js";
-import "./styles/styles.css";
-import "./styles/orders.css";
-import "./styles/ui.css";
-import "./styles/app.css";
-import "./styles/refinements.css";
-import "./styles/accessibility.css";
-import "./styles/order-wizard.css";
-import "./styles/workspace.css";
-import "./styles/dispatch.css";
-import "./styles/order-detail.css";
-import "./styles/expedition.css";
-import "./styles/editorial.css";
+import "./styles/cais.css";
 
 document.getElementById("icons").innerHTML = sprite;
 

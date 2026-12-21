@@ -1,4 +1,0 @@
-.demo-welcome {max-width:380px;padding:24px}
-.demo-welcome p {margin:16px 0;line-height:1.55}
-.demo-wordmark {font:700 1.6rem/1 var(--big);letter-spacing:-.065em;color:var(--ink)}
-@media(min-width:1001px){.collapsed .demo-wordmark{display:none}}

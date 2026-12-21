@@ -12,14 +12,14 @@ export function guidance(app, data) {
     ${app.can('order:create') ? button('order-new','Criar primeira encomenda','Plus','secondary','first-order') : ''}
   </section>`;
   const tasks = [
-    task(counts.stale,'Sem atividade','period','stale','stale','Clock3'),
+    task(counts.stale,'Sem atividade recente','period','stale','stale','Clock3'),
     task(counts.unassigned,'Sem responsável','unassigned','none','unassigned','UserRound'),
     task(counts.no_due,'Sem prazo','period','no_due','no-due','CalendarDays')
   ].join('');
   const risks = (data.risk_orders || []).filter(r => r.reason !== 'Prazo ultrapassado');
   if (!tasks && !risks.length) return '';
   return `<section class="attention" data-testid="daily-guidance" aria-labelledby="guidance-title">
-    <h2 id="guidance-title" data-testid="guidance-title">A tratar</h2>
+    <h2 id="guidance-title" data-testid="guidance-title">${icon('ListChecks',20)}A tratar</h2>
     ${tasks}
     ${risks.length ? `<details class="risk-list"><summary>${icon('TriangleAlert',18)}<span>Recomendações</span><b>${risks.length}</b>${icon('ChevronDown',16)}</summary>
       ${risks.map(r=>`<button type="button" data-act="go" data-value="encomendas/${html(r.id)}">
