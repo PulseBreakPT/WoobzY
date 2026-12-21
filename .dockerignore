@@ -1,0 +1,11 @@
+.git
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/node_modules
+**/build
+**/__pycache__
+test_reports
+tests
+memory

@@ -43,7 +43,7 @@ const localization = {
   userProfile: { navbar: { title: "Conta", description: "Gerir os dados da conta.", account: "Perfil", security: "Segurança" } },
 };
 
-const BACKEND_URL = import.meta.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = (import.meta.env.REACT_APP_BACKEND_URL || '').replace(/\/$/, '');
 
 function useDarkTheme() {
   const read = () => document.documentElement.dataset.theme === "dark";
@@ -74,7 +74,10 @@ export default function ClerkAuthProvider({ children }) {
         if (cfg.enabled) return cancelled || setConfig(cfg);
       } catch {}
       if (cancelled) return;
-      if (attempt >= 20) return setUnavailable(true);
+      if (attempt >= 20) {
+        document.getElementById("boot")?.remove();
+        return setUnavailable(true);
+      }
       setTimeout(() => load(attempt + 1), 1500);
     };
     load();

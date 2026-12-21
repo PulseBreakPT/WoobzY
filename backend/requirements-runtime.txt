@@ -1,0 +1,15 @@
+# Only runtime imports; the original requirements.txt remains unchanged for Emergent.
+fastapi==0.141.1
+uvicorn==0.25.0
+motor==3.7.1
+pymongo==4.18.3
+python-dotenv==1.2.4
+python-multipart==0.0.34
+PyJWT[crypto]==2.15.1
+requests==2.34.2
+httpx==0.29.0
+reportlab==4.4.10
+openpyxl==3.1.5
+python-stdnum==2.2
+email-validator==2.4.0
+tzdata==2026.6

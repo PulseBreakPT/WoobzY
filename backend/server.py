@@ -34,7 +34,7 @@ app.include_router(plans_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ["CORS_ORIGINS"].split(","),
+    allow_origins=[origin.strip() for origin in os.environ.get("CORS_ORIGINS", "").split(",") if origin.strip()],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -124,3 +124,13 @@ async def shutdown_db_client():
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
     client.close()
+
+# Optional on Emergent; required in the standalone production container.
+from pathlib import Path
+from web import CaisFrontend
+
+frontend_build = Path(os.environ.get("CAIS_FRONTEND_DIR", str(Path(__file__).resolve().parent.parent / "frontend" / "build")))
+if (frontend_build / "index.html").is_file():
+    app.mount("/", CaisFrontend(directory=frontend_build, html=True), name="cais-frontend")
+elif os.environ.get("CAIS_FRONTEND_DIR"):
+    raise RuntimeError("Cais frontend build is missing")

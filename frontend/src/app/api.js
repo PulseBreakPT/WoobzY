@@ -1,5 +1,5 @@
 // Todos os pedidos passam por aqui: juntam o token da sessão e traduzem os erros do servidor.
-const BASE = import.meta.env.REACT_APP_BACKEND_URL + '/api';
+const BASE = (import.meta.env.REACT_APP_BACKEND_URL || '').replace(/\/$/, '') + '/api';
 let bridge;
 export const setBridge = value => { bridge = value; };
 

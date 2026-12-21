@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Cais · Gestão de encomendas</title><style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#f8f8f6;color:#242124;font-family:system-ui,sans-serif;padding:24px}main{max-width:480px;background:#fff;border:1px solid #e5e3e1;border-radius:20px;padding:32px;box-shadow:0 12px 40px #2721220b}h1{font-size:36px;margin:0 0 6px;letter-spacing:-1.5px}p{line-height:1.55;color:#555}small{color:#777}a{display:inline-block;background:#c7102e;color:white;font-weight:600;padding:12px 18px;border-radius:10px;text-decoration:none}a[hidden]{display:none}
+</style></head><body><main><h1>Cais</h1><small>GESTÃO DE ENCOMENDAS</small><p id="status" role="status">O endereço da aplicação está a ser configurado. A versão antiga do WoobzY deixou de ser publicada aqui.</p><a id="open" hidden>Abrir Cais</a></main>
+<script>
+(async () => {
+  // Retire only the legacy SW/cache under the current project scope. Do not clear user records.
+  if ('serviceWorker' in navigator) {
+    const scope = new URL('./', location.href).href;
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.filter(r => r.scope === scope && [r.active,r.waiting,r.installing].some(w => w?.scriptURL === new URL('sw.js',scope).href)).map(r => r.unregister()));
+    } catch {}
+  }
+  if ('caches' in window) {
+    try { await Promise.all((await caches.keys()).filter(k=>k.startsWith('woobzy-faro-shell-')).map(k=>caches.delete(k))); } catch {}
+  }
+  try {
+    const response = await fetch('./cais-deployment.json', {cache:'no-store'});
+    if (!response.ok) return;
+    const cfg = await response.json();
+    if (!cfg.url) return;
+    const target = new URL(cfg.url);
+    if (target.protocol !== 'https:' || target.origin === location.origin || target.username || target.password) return;
+    const link = document.getElementById('open');
+    link.href = target.href; link.hidden = false;
+    document.getElementById('status').textContent = 'A abrir a nova aplicação Cais…';
+    location.replace(target.href);
+  } catch {}
+})();
+</script></body></html>
