@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from commercial import payment_summary, cents, location_name
+from decision import decide, line_amounts, require_recorded_delivery
 from advanced import attention, estimate, anomaly
 from starlette.concurrency import run_in_threadpool
 
@@ -66,6 +67,7 @@ class OrderIn(BaseModel):
     notes: str = Field("", max_length=4000)
     custom: dict[str, Any] = Field(default_factory=dict)
     followup: str = Field("", max_length=600)
+    commercial_commitment: Optional[bool] = None
 
     @field_validator("title", mode="before")
     @classmethod
@@ -115,6 +117,7 @@ async def decorate(p: Principal, orders: list) -> list:
     supplier_ids += [item.get("supplier_id") for order in orders for item in order.get("items", [])]
     suppliers = await _names(p, "suppliers", supplier_ids)
     members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
+    today, settings = day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant)
     for order in orders:
         for key in ("search", "tenant_id", "due_sort", "demo"):
             order.pop(key, None)
@@ -125,11 +128,15 @@ async def decorate(p: Principal, orders: list) -> list:
         order["can_edit"] = p.can_edit(order)
         order["location_name"] = location_name(p.tenant, order.get("location_id"))
         order["payment"] = payment_summary(order)
+        order["items"] = progress(order.get("items", []), order.get("delivery_completed", False))
+        status = _by_id(p.tenant["statuses"], order["status_id"]) or {}
+        order["attention"] = attention(order, today, settings)
+        order["operational"] = risk(order, today, settings)
+        order["decision"] = decide(order, today, settings, status=status, priorities=p.tenant["priorities"])
+        for line in order["items"]:
+            line["quantity_state"] = line_amounts(line)
         order.pop("payment_movements", None)
         order.pop("return_movements", None)
-        order["items"] = progress(order.get("items", []), order.get("delivery_completed", False))
-        order["attention"] = attention(order, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant))
-        order["operational"] = risk(order, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant))
         if success_status(_by_id(p.tenant["statuses"], order["status_id"]) or {}) and not order.get("delivery_completed"):
             order["operational"] = {"level": "high", "reason": "Estado final sem entrega confirmada", "action": "Rever o estado e confirmar a entrega apenas se efetuada."}
         for item in order.get("items", []):
@@ -154,9 +161,14 @@ async def editable_order(p: Principal, order_id: str) -> dict:
     return order
 
 
-async def add_event(p: Principal, order_id: str, kind: str, text: str):
-    await p.repo("order_events").insert({"id": new_id(), "order_id": order_id, "kind": kind, "text": text,
-                                         "user_id": p.user_id, "user_name": p.name, "at": now_iso()})
+async def add_event(p: Principal, order_id: str, kind: str, text: str, *, changes=None, reason="", origin="api"):
+    event = {"id": new_id(), "order_id": order_id, "kind": kind, "text": text,
+             "user_id": p.user_id, "user_name": p.name, "at": now_iso(), "origin": origin}
+    if changes:
+        event["changes"] = changes
+    if reason:
+        event["reason"] = reason
+    await p.repo("order_events").insert(event)
 
 
 async def notify(p: Principal, recipients: set, pref: str, text: str, order: dict):
@@ -286,10 +298,10 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     delivery_address = body.delivery_address.strip() if delivery_required else ""
     if delivery_required and not delivery_address:
         raise HTTPException(422, "Indique a morada para a entrega ao cliente.")
-    if delivery_completed:
-        for item in items:
-            item["received_qty"] = item["delivered_qty"] = item["qty"]
-            item["reserved_qty"] = 0
+    try:
+        require_recorded_delivery(items, delivery_completed)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     if success_status(status) and (old or {}).get("blocked"):
         raise HTTPException(422, "Resolva o bloqueio antes de concluir a encomenda.")
     if success_status(status) and not delivery_completed:
@@ -319,6 +331,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         "notes": body.notes.strip(), "custom": _custom_values(p, body.custom),
         "delivery_required": delivery_required, "delivery_completed": delivery_completed,
         "delivery_address": delivery_address, "delivered_at": delivered_at,
+        "commercial_commitment": (body.commercial_commitment if body.commercial_commitment is not None
+                                  else bool((old or {}).get("commercial_commitment"))),
     }
     names = {"status": status["name"], "priority": priority["name"], "customer": customer["name"] if customer else "",
              "supplier": supplier["name"] if supplier else "", "assignee": members.get(assignee_id, "")}
@@ -346,6 +360,8 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append(f"Prioridade: {previous['name'] if previous else '—'} → {names['priority']}")
     if old.get("assignee_id") != new["assignee_id"]:
         lines.append(f"Responsável: {names['assignee'] or 'sem responsável'}")
+    if bool(old.get("commercial_commitment")) != bool(new.get("commercial_commitment")):
+        lines.append("Compromisso comercial " + ("assinalado" if new.get("commercial_commitment") else "retirado"))
     if old.get("due_date") != new["due_date"]:
         lines.append(f"Prazo: {_date(old.get('due_date'))} → {_date(new['due_date'])}")
     if old.get("customer_id") != new["customer_id"]:
@@ -482,21 +498,22 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     supplier_ids = {i.get("supplier_id") for i in decorated.get("items", []) if i.get("supplier_id")}
     if supplier_ids:
         supplier_history = await p.repo("orders").find({**p.order_scope(), "items.supplier_id": {"$in": list(supplier_ids)}}, limit=1000, sort=[("updated_at", -1)])
-        stats = supplier_statistics(supplier_history, supplier_ids)
+        stats = supplier_statistics(supplier_history, supplier_ids, include_distribution=True)
         decorated["supplier_performance"] = stats
         if not decorated.get("is_closed"):
             decorated["operational"] = risk(decorated, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant), stats)
+            decorated["decision"] = decide({**decorated, "payment_movements": movements}, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant), status=_by_id(p.tenant["statuses"], order["status_id"]), priorities=p.tenant["priorities"], supplier_stats=stats)
     comparable = await p.repo("orders").find({**p.order_scope(), "delivery_completed": True, **({"location_id": decorated["location_id"]} if decorated.get("location_id") else {})}, limit=150, sort=[("delivered_at", -1)])
     decorated["estimated_delivery"] = estimate(decorated, comparable, day(p.tenant.get("timezone", "Europe/Lisbon")))
     for item in decorated.get("items", []):
         product = await p.repo("products").find_one({"id":item["product_id"]}) if item.get("product_id") else None
         item["anomaly"] = anomaly(item, product, comparable)
     return {"order": decorated, "return_movements":returns, "payment_movements": movements if p.can("payment:manage") else [],
-            "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at")} for e in history],
+            "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at", "origin", "changes", "reason")} for e in history],
             "documents": [_document_view(d) for d in files]}
 
 
-async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str = ""):
+async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str = "", *, origin="order_edit"):
     changes = await _changes(p, old, fields, names)
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
     if old.get("status_id") != fields["status_id"]:
@@ -507,7 +524,12 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página antes de guardar.")
     text = " · ".join(changes) or "Ficha atualizada"
-    await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""))
+    tracked = ("status_id", "priority_id", "assignee_id", "due_date", "location_id",
+               "supplier_id", "customer_id", "delivery_completed", "commercial_commitment")
+    delta = {key: {"before": old.get(key), "after": fields[key]}
+             for key in tracked if key in fields and fields[key] != old.get(key)}
+    await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""),
+                    changes=delta, reason=note, origin=origin)
     label = f"{old['number']} · {fields['title']}"
     followers = {fields["assignee_id"], old.get("created_by")}
     if old.get("assignee_id") != fields["assignee_id"]:
@@ -549,7 +571,7 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
     suppliers = await _names(p, "suppliers", [old.get("supplier_id")])
     names = {"status": status["name"], "priority": "", "assignee": "",
              "customer": customers.get(old.get("customer_id"), ""), "supplier": suppliers.get(old.get("supplier_id"), "")}
-    return await _apply(p, old, fields, names)
+    return await _apply(p, old, fields, names, origin="order_status")
 
 
 @router.post("/orders/{order_id}/progress")
@@ -565,6 +587,7 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
         validate_progress(item["qty"], body.received_qty, body.delivered_qty)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+    before = {key: item[key] for key in ("received_qty", "delivered_qty")}
     item["received_qty"], item["delivered_qty"] = body.received_qty, body.delivered_qty
     item["received_at"] = (item.get("received_at") or now_iso()) if body.received_qty == item["qty"] else None
     item["reserved_qty"] = min(item.get("reserved_qty", 0), body.received_qty-body.delivered_qty)
@@ -574,11 +597,16 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
     for line in items:
         line["line_id"] = line.get("line_id") or new_id()
     completed = all(line["delivered_qty"] == line["qty"] for line in items)
+    if completed and order.get("blocked"):
+        raise HTTPException(422, "Resolva o bloqueio antes de concluir a entrega.")
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
         {"$set": {"items": items, "delivery_completed": completed, "delivered_at": (order.get("delivered_at") or now_iso()) if completed else None, "updated_at": now_iso()}})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
-    await add_event(p, order_id, "progress", f"{item['name']}: {body.received_qty:g} recebidas · {body.delivered_qty:g} entregues de {item['qty']:g}")
+    await add_event(p, order_id, "progress", f"{item['name']}: {body.received_qty:g} recebidas · {body.delivered_qty:g} entregues de {item['qty']:g}",
+                    changes={"line_id": item["line_id"], "quantities": {"before": before,
+                             "after": {"received_qty": body.received_qty, "delivered_qty": body.delivered_qty}}},
+                    origin="order_progress")
     return {"ok": True}
 
 

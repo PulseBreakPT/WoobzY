@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from decision import PRIORITY_WEIGHTS
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -169,6 +170,7 @@ class OperationalRulesIn(BaseModel):
     stale_days: int = Field(3, ge=1, le=90)
     sla_days: int = Field(7, ge=1, le=180)
     stage_sla: dict[str, int] = Field(default_factory=dict, max_length=15)
+    priority_weights: Optional[dict[str, int]] = Field(None, max_length=8)
 
 
 class WorkspaceIn(BaseModel):
@@ -191,7 +193,14 @@ async def update_workspace(body: WorkspaceIn, p: Principal = Depends(require("se
     if body.operational_rules is not None:
         if any(s not in {x["id"] for x in p.tenant["statuses"]} or not 1 <= days <= 180 for s, days in body.operational_rules.stage_sla.items()):
             raise HTTPException(422, "SLA por etapa inválido.")
-        changes["operational_rules"] = body.operational_rules.model_dump()
+        changes["operational_rules"] = body.operational_rules.model_dump(exclude={"priority_weights"})
+        active_weights = (p.tenant.get("operational_rules") or {}).get("priority_weights") or {}
+        weights = body.operational_rules.priority_weights
+        if weights is not None:
+            if not set(weights) <= PRIORITY_WEIGHTS.keys() or any(not 0 <= value <= 100 for value in weights.values()):
+                raise HTTPException(422, "Pesos de prioridade inválidos (0–100).")
+            active_weights = weights
+        changes["operational_rules"]["priority_weights"] = active_weights
     if body.name is not None:
         changes["name"] = body.name.strip()
     if body.prefix is not None:

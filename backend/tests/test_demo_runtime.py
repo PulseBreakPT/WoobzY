@@ -89,6 +89,27 @@ def run(root):
     assert a.send(convert, "POST", action)["id"] == order["id"]
     route = "/orders/" + order["id"]
     b.send(route, error=404)
+    assert set(order["decision"]["dimensions"]) == {"operational", "logistics", "finance", "risk", "block"}
+    first = order["items"][0]
+    assert first["quantity_state"]["to_receive"] == first["qty"]
+    edit = {key: order.get(key) for key in ("title", "customer_id", "supplier_id", "status_id", "priority_id", "location_id")}
+    edit.update(items=order["items"], delivery_completed=True)
+    a.send(route, "PUT", edit, error=422)
+    a.send(route + "/progress", "POST", {"index": 0, "received_qty": 0, "delivered_qty": 1,
+          "expected_updated_at": order["updated_at"]}, error=422)
+    a.send(route + "/progress", "POST", {"index": 0, "received_qty": first["qty"], "delivered_qty": 0,
+          "expected_updated_at": order["updated_at"]})
+    detail = a.send(route)
+    assert detail["order"]["items"][0]["quantity_state"]["available_for_this_order"] == first["qty"]
+    event = next(e for e in detail["events"] if e["kind"] == "progress")
+    assert event["origin"] == "order_progress"
+    assert event["changes"]["quantities"]["before"]["received_qty"] == 0
+    assert event["changes"]["quantities"]["after"]["received_qty"] == first["qty"]
+    order = detail["order"]
+    a.send("/workspace", "PATCH", {"operational_rules": {"priority_weights": {"overdue": -1}}}, error=422)
+    a.send("/workspace", "PATCH", {"operational_rules": {"priority_weights": {"overdue": 12}}})
+    a.send("/workspace", "PATCH", {"operational_rules": {"risk_days": 4}})
+    assert a.send("/me")["tenant"]["operational_rules"]["priority_weights"] == {"overdue": 12}
     assert a.send(route + "/pdf").startswith(b"%PDF")
     movement = {"amount_cents": 100, "kind": "payment", "method": "card",
                 "expected_updated_at": order["updated_at"], "request_id": "test-payment-id-12345"}

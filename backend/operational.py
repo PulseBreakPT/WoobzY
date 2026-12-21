@@ -2,6 +2,7 @@
 from datetime import date
 from difflib import SequenceMatcher
 from math import isfinite
+from statistics import median
 import re
 import unicodedata
 
@@ -82,8 +83,9 @@ def workload(order, today):
         weight += 1
     return weight
 
-def supplier_statistics(orders, supplier_ids):
+def supplier_statistics(orders, supplier_ids, *, include_distribution=False):
     result = {sid: {"sample": 0, "late": 0, "lead_days_total": 0, "lead_sample": 0} for sid in supplier_ids}
+    lead_samples = {sid: [] for sid in supplier_ids}
     for order in orders:
         for i in order.get("items", []):
             sid, due, received = i.get("supplier_id"), i.get("supplier_due"), i.get("received_at")
@@ -96,6 +98,13 @@ def supplier_statistics(orders, supplier_ids):
                     if days >= 0:
                         result[sid]["lead_days_total"] += days
                         result[sid]["lead_sample"] += 1
+                        if include_distribution:
+                            lead_samples[sid].append(days)
                 except (TypeError, ValueError):
                     pass
+    if include_distribution:
+        for sid, stats in result.items():
+            leads = lead_samples[sid]
+            stats["lead_median_days"] = median(leads) if leads else None
+            stats["on_time_rate"] = (stats["sample"] - stats["late"]) / stats["sample"] if stats["sample"] else None
     return result
