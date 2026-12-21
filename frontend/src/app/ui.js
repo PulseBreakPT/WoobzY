@@ -17,20 +17,13 @@ export const select = (name,title,entries,value,attrs='') =>
 export const field = (name,title,value='',attrs='') =>
   `<label>${title}<input name="${name}" value="${html(value)}" data-testid="${tid('input',name)}" ${attrs}></label>`;
 export const cardTitle = (text,right='') => `<div class="card-title"><h2>${text}</h2>${right}</div>`;
-const headingContext = {
-  'Equipa': ['Users', 'Pessoas e colaboração'],
-  'Definições': ['Settings', 'O Cais à sua medida'],
-  'Orçamentos': ['FileText', 'Do primeiro contacto ao pedido'],
-};
-export const pageHeading = (title,note='',actions='') => {
-  const context = headingContext[title] || ['FileText','Gestão de encomendas'];
-  return `<header class="page-heading editorial-heading"><div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon(context[0],15)}${context[1]}</span><h1 data-testid="page-title">${title}</h1>${note?`<p data-testid="page-description">${note}</p>`:''}</div>${actions?`<div class="heading-actions">${actions}</div>`:''}</header>`;
-};
+export const pageHeading = (title,note='',actions='') =>
+  `<header class="page-heading"><div class="page-title"><h1 data-testid="page-title">${title}</h1>${note?`<p data-testid="page-description">${note}</p>`:''}</div>${actions?`<div class="heading-actions">${actions}</div>`:''}</header>`;
 export const segments = (label,act,current,items) =>
   `<div class="segments" role="group" aria-label="${label}">${items.map(([value,title,ic])=>
     button(act,title,ic,'segment'+(value===current?' active':''),value,'',`aria-pressed="${value===current}"`)).join('')}</div>`;
 export const loading = () => `<section class="loading-card" role="status" data-testid="loading">
-  <span>A carregar…</span>
+  <span>A carregar dados…</span>
   <div aria-hidden="true">${'<i></i>'.repeat(3)}</div>
 </section>`;
 export const submit = (title,ic='Check',testid='form-submit') =>
@@ -94,7 +87,7 @@ export function createButton(action, noun, item = '') {
 
 export function searchBox(label, value, placeholder, id) {
   return `<div class="record-search" role="search" aria-label="${html(label)}">
-    <input type="search" name="q" aria-label="${html(label)}" data-testid="input-q" value="${html(value)}" placeholder="${html(placeholder)}" maxlength="120" enterkeyhint="search">
+    <input type="search" autocomplete="off" name="q" aria-label="${html(label)}" data-testid="input-q" value="${html(value)}" placeholder="${html(placeholder)}" maxlength="120" enterkeyhint="search">
     <button class="btn search-send" type="submit" data-testid="${id}" aria-label="${html(label)}">${icon('Search')}</button>
   </div>`;
 }

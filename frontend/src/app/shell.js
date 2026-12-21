@@ -34,7 +34,7 @@ function sideMenu(app) {
     </nav>`;
 }
 function brand(app) {
-  if (app.demo) return '<img src="/assets/icone.svg" width="36" height="36" alt=""><b class="demo-wordmark">Cais</b>';
+  if (app.demo) return '<img src="/assets/icone.svg" width="36" height="36" alt=""><b class="demo-wordmark">Cais<small>Gestão de encomendas</small></b>';
   const name = app.session.tenant.name;
   return app.logo ? `<img class="brand-logo" src="${app.logo}" alt="${html(name)}">` :
     `<span class="brand-mark" aria-hidden="true">${html(initials(name))}</span><span class="brand-name">${html(name)}<small>Cais · Gestão de encomendas</small></span>`;
@@ -69,9 +69,9 @@ export function shell(app, body) {
         <div class="top-left">
           ${glyph('collapse',app.ui.collapsed?'Expandir menu':'Recolher menu','PanelLeft','collapse')}
           <span class="divider"></span>
-          <div class="location"><a href="#inicio" data-act="go" data-value="inicio" data-testid="breadcrumb-home">${icon('Building2',19)}${html(tenant.name)}</a>${icon('ChevronRight',15)}<strong data-testid="breadcrumb-current">${title}</strong></div>
+          <div class="location"><a href="#inicio" data-act="go" data-value="inicio" data-testid="breadcrumb-home">${icon('Building2',18)}<span>${html(tenant.name)}</span></a>${icon('ChevronRight',15)}<strong data-testid="breadcrumb-current">${title}</strong></div>
           <a class="mobile-home" href="#inicio" data-act="go" data-value="inicio" data-testid="mobile-home" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
-          ${app.demo ? `<button type="button" class="demo-badge" data-act="demo-info" data-testid="demo-banner" aria-label="Demonstração com dados fictícios. Opções"><span>Dados fictícios</span>${icon('ChevronDown',14)}</button>` : ''}
+          ${app.demo ? `<button type="button" class="demo-badge" data-act="demo-info" data-testid="demo-banner" aria-label="Demonstração com dados fictícios. Opções"><span>Demo<span class="demo-suffix"> · Dados fictícios</span></span>${icon('ChevronDown',14)}</button>` : ''}
         </div>
         <div class="tools">
           <button class="search" data-act="search" data-testid="search-button" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar no Cais</span><kbd>Ctrl K</kbd></button>
@@ -88,8 +88,8 @@ export function shell(app, body) {
     </div>${mobileBar(app)}</div>`;
 }
 export function dialogFrame(title, body) {
-  return `<div class="modal-head"><h2 id="modal-heading" data-testid="modal-title">${html(title)}</h2>${glyph('close','Fechar','X')}</div>
-    <div class="discard" hidden>Sair sem guardar as alterações?<div class="actions">${button('stay','Continuar a editar','','secondary')+button('discard','Sair','','primary')}</div></div>
+  return `<div class="modal-head"><h2 id="modal-heading" tabindex="-1" data-testid="modal-title">${html(title)}</h2>${glyph('close','Fechar','X')}</div>
+    <div class="discard" role="alert" hidden>Quer sair sem guardar as alterações?<div class="actions">${button('stay','Continuar a editar','','secondary')+button('discard','Sair sem guardar','','primary')}</div></div>
     <div class="modal-body">${body}</div>`;
 }
 export function accountBody(app) {
@@ -119,11 +119,11 @@ export function quickBody(app) {
   return operation + (records ? `<div class="make-records">${records}</div>` : '');
 }
 export const helpBody = `<div class="help">
-  <h3 data-testid="help-priorities-title">Saiba o que tratar primeiro</h3><p data-testid="help-priorities-copy">No painel, escolha um dia da agenda para ver as entregas e os levantamentos. Em «A tratar» encontra pedidos sem atividade, sem responsável ou sem prazo.</p>
-  <h3 data-testid="help-orders-title">Crie e acompanhe um pedido</h3><p data-testid="help-orders-copy">Escolha «Nova encomenda» e siga os quatro passos: pedido, artigos, entrega e revisão. Na ficha, consulte a próxima ação, atualize o estado ou acrescente uma nota. As ações disponíveis respeitam as suas permissões.</p>
+  <h3 data-testid="help-priorities-title">Como organizar o dia</h3><p data-testid="help-priorities-copy">No painel, escolha um dia da agenda para ver as entregas e os levantamentos. Em «A tratar» encontra pedidos sem atividade, sem responsável ou sem prazo.</p>
+  <h3 data-testid="help-orders-title">Crie e acompanhe um pedido</h3><p data-testid="help-orders-copy">Escolha «Nova encomenda» e preencha o pedido, os artigos e a entrega. Confirme os dados na revisão. Na ficha, consulte a próxima ação, atualize o estado ou acrescente uma nota. As ações disponíveis respeitam as suas permissões.</p>
   <h3 data-testid="help-search-title">Encontre o que procura</h3><p data-testid="help-search-copy">A pesquisa no topo encontra números, títulos, clientes e referências. Na lista de encomendas, combine os filtros de prazo, estado e responsável. A vista compacta permite comparar mais pedidos de uma só vez.</p>
   <h3 data-testid="help-team-title">Trabalhe com a equipa</h3><p data-testid="help-team-copy">O administrador cria o convite na página Equipa. A pessoa entra com o email indicado e aceita-o no Cais. As notificações ficam na aplicação.</p>
-  <h3 data-testid="help-reading-title">Leia com mais conforto</h3><p data-testid="help-reading-copy">Use «A+» para aumentar o texto e escolha o modo claro ou escuro no menu. No telemóvel, a barra inferior dá acesso às áreas principais; «Menu» mostra as restantes.</p>
+  <h3 data-testid="help-reading-title">Leia com mais conforto</h3><p data-testid="help-reading-copy">Use «A+» para aumentar o texto e escolha o modo claro ou escuro no menu. No telemóvel, toque em «Menu» na barra inferior para ver todas as áreas.</p>
   <h3 data-testid="help-export-title">Leve os dados consigo</h3><p data-testid="help-export-copy">Quando tem permissão, pode exportar listas para CSV através de «Mais» ou do botão de exportação. A exportação de encomendas respeita os filtros selecionados.</p>
 </div>`;
 export {tid};
