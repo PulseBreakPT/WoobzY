@@ -36,3 +36,23 @@ class CommercialTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+def test_outstanding_query_matches_integer_balances_for_open_orders():
+    from mongomock import MongoClient
+    from commercial import outstanding_cents_expr, outstanding_orders_filter, payment_summary
+
+    rows = MongoClient().demo.orders
+    # Cent amounts that lose precision in binary multiplication, partial and
+    # overpaid historical rows, and a closed record must not leak into the queue.
+    rows.insert_many([
+        {"id":"cents", "total":0.29, "is_closed":False},
+        {"id":"full", "total":113.80, "paid_cents":11380, "is_closed":False},
+        {"id":"partial", "total":368.8, "paid_cents":20000, "is_closed":False},
+        {"id":"closed", "total":0.58, "is_closed":True},
+        {"id":"credit", "total":0.24, "paid_cents":25, "is_closed":False},
+    ])
+    pending = list(rows.find(outstanding_orders_filter()))
+    assert {row["id"] for row in pending} == {"cents", "partial"}
+    result = list(rows.aggregate([{"$match": outstanding_orders_filter()},
+        {"$group":{"_id":None, "total":{"$sum":outstanding_cents_expr()}}}]))
+    assert result[0]["total"] == sum(payment_summary(row)["outstanding_cents"] for row in pending) == 16909

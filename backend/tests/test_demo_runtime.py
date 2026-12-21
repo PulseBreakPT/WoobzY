@@ -36,6 +36,17 @@ def run(root):
     os.environ["CAIS_FRONTEND_DIR"] = str(root)
     from sandbox import create_demo_app
     from core import client
+    from authz import Principal
+    from routes_orders import order_query
+    from fastapi import HTTPException
+    import asyncio
+
+    member = Principal("a", "", "Pessoa", "member", None, {}, {"id":"fake"})
+    try:
+        asyncio.run(order_query(member, period="unpaid_open"))
+        assert False, "member must not be able to query the financial queue"
+    except HTTPException as error:
+        assert error.status_code == 403
     assert client is None
 
     def browser():
@@ -72,6 +83,17 @@ def run(root):
     assert len(a.send("/quotes")["items"]) == 2
     sample_orders = a.send("/orders")["items"]
     assert len(sample_orders) == 14
+    due = a.send("/orders?period=unpaid_open")
+    financial = a.send("/dashboard")["financial"]
+    assert due["total"] == financial["open_balance_count"]
+    assert sum(o["payment"]["outstanding_cents"] for o in due["items"]) == financial["open_balance"]
+    assert all(not o["is_closed"] and o["payment"]["outstanding_cents"] > 0 for o in due["items"])
+    customer = next(o["customer_id"] for o in due["items"] if o.get("customer_id"))
+    by_client = a.send("/orders?period=unpaid_open&customer=" + customer)
+    assert by_client["items"] and all(o["customer_id"] == customer for o in by_client["items"])
+    csv = a.send("/export/orders.csv?period=unpaid_open")
+    assert all(o["number"].encode() in csv for o in due["items"])
+    assert all(o["number"].encode() not in csv for o in sample_orders if o["is_closed"])
     blocked_sample = next(o for o in sample_orders if o.get("blocked"))
     completed_sample = next(o for o in sample_orders if o["is_closed"])
     assert blocked_sample["decision"]["focus"]["code"] == "unblock"

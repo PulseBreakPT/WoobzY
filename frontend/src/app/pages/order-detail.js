@@ -146,6 +146,7 @@ export function orderDetail(app) {
     ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
   ];
   const tools = [
+    app.can('order:read') ? button('order-message-open','Preparar mensagem','Mail','secondary',order.id,'','aria-haspopup="dialog"') : '',
     canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
     order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : '',
     app.can('order:create') ? button('order-template','Reutilizar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',

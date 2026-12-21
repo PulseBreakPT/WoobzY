@@ -4,6 +4,17 @@ from decimal import Decimal, ROUND_HALF_UP
 def cents(value):
     return int((Decimal(str(value or 0)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
+# Totals are stored as non-negative two-decimal EUR numbers. Round each
+# order before aggregation so arithmetic and filtering use integer cents.
+def outstanding_cents_expr():
+    total_in_cents = {"$floor": {"$add": [{"$multiply": [{"$ifNull": ["$total", 0]}, 100]}, 0.5]}}
+    return {"$subtract": [total_in_cents, {"$ifNull": ["$paid_cents", 0]}]}
+
+
+def outstanding_orders_filter():
+    return {"is_closed": False, "$expr": {"$gt": [outstanding_cents_expr(), 0]}}
+
+
 def payment_balance(total, paid, amount, kind):
     if amount <= 0 or kind not in ("payment", "refund"):
         raise ValueError("Movimento inválido.")
