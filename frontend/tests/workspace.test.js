@@ -73,17 +73,17 @@ test('ações das encomendas respeitam as permissões e os módulos, inclusive n
   assert.doesNotMatch(sidebar,/data-testid="nav-encomendas"[^>]+aria-current/);
 });
 
-test('a ficha só tem atalhos para secções disponíveis e não mostra funções restritas',()=>{
+test('retira só os atalhos pedidos, conserva as secções e respeita permissões',()=>{
   const app = workspace();
   app.orderDetail = {order:{id:'o',title:'Teste',number:'1',items:[{name:'Peça',qty:1,unit_price:5}],total:5},events:[],documents:[]};
   const page = orderDetail(app);
-  assert.match(page,/section-jump-items/);
-  assert.match(page,/section-jump-history/);
-  assert.doesNotMatch(page,/section-jump-payments|section-jump-attachments|order-delete|order-progress|order-edit/);
+  assert.match(page,/tabindex="-1" id="items"/);
+  assert.match(page,/tabindex="-1" id="history"/);
+  assert.doesNotMatch(page,/data-testid="section-jump-(?:items|history|context|data|payments|attachments)"|order-delete|order-progress|order-edit/);
   app.orderDetail.order.payment = {total_cents:500,paid_cents:0,outstanding_cents:500};
   app.demo=false;
   const full = orderDetail(app);
-  assert.match(full,/section-jump-payments/);
+  assert.match(full,/id="payments"/);
   assert.match(full,/section-jump-attachments/);
   assert.doesNotMatch(full,/payment-new|document-upload/);
 });

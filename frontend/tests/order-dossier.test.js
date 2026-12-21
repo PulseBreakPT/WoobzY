@@ -33,7 +33,7 @@ test('encomenda fechada não fica em atraso e não inventa saldo sem permissão'
 test('ações de artigos, documentos e histórico sobrevivem à nova estrutura de ficha',()=>{
   const order={can_edit:true,location_id:'L1',items:[{line_id:'l1',product_id:'p1',name:'Peça',qty:5,unit_price:2,received_qty:3,delivered_qty:1}]};
   const text=orderDetail(appFor(order,()=>true,false));
-  for (const marker of ['order-return','order-move','order-pdf','order-edit','order-progress','stock-line','line-reserve','line-return','document-upload','order-note','section-jump-items','section-jump-attachments','section-jump-history']) assert.ok(text.includes(marker),marker);
+  for (const marker of ['order-return','order-move','order-pdf','order-edit','order-progress','stock-line','line-reserve','line-return','document-upload','order-note','section-jump-attachments']) assert.ok(text.includes(marker),marker);
   assert.match(text,/Fornecedor e opções do artigo/);
   for (const id of ['items','attachments','history']) assert.match(text,new RegExp('tabindex="-1" id="'+id+'"'));
 });
@@ -52,8 +52,8 @@ test('a ação vem antes dos dados fixos e a execução segue a sequência do se
   assert.ok(text.indexOf('data-testid="order-commitment"') < text.indexOf('data-testid="order-details"'));
   assert.deepEqual([...text.matchAll(/class="dossier-stage[^"]*" data-section="([^"]+)"/g)].map(match=>match[1]),
     ['payments','context','history','items','data']);
-  assert.deepEqual([...text.matchAll(/data-testid="section-jump-([a-z]+)"/g)].map(match=>match[1]),
-    ['payments','context','history','items','data']);
+  assert.doesNotMatch(text,/data-testid="section-jump-(?:payments|context|history|items|data)"/);
+  assert.match(text,/data-testid="section-jump-payments-focus"/);
   assert.equal(text.match(/A entrega foi confirmada\./g)?.length,1);
   assert.match(text,/O pagamento foi parcial/);
   assert.doesNotMatch(text,/Ação duplicada antiga/);

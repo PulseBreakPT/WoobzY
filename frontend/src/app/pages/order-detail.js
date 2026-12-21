@@ -1,7 +1,7 @@
 import {badge, button, html, icon, moreActions} from '../ui.js';
 import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity, validDate} from '../model.js';
 import {form, recordList, textarea} from './shared.js';
-import {orderSections,statusControl} from './order-workflow.js';
+import {documentShortcut,statusControl} from './order-workflow.js';
 import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
 import {decisionPriority, orderDecision} from './order-decision.js';
@@ -204,7 +204,7 @@ export function orderDetail(app) {
       </div>
       ${orderFacts(order)}
     </section>
-    ${orderSections(app,sections)}
+    ${documentShortcut(app,sections)}
     <div class="dossier-body">
       ${sections.map((key,index)=>`<div class="dossier-stage${key==='items'?' dossier-work':''}" data-section="${key}"${index===0?' data-first="true"':''}>${stages[key]}</div>`).join('')}
     </div>
