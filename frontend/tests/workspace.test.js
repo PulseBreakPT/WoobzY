@@ -35,7 +35,7 @@ test('agenda mantém a data em português, a urgência e o acesso ao registo',()
   assert.match(page,/2 dias em atraso/);
   assert.match(page,/Bloqueada/);
   assert.match(page,/data-value="blocked" data-testid="dashboard-blocked"/);
-  assert.match(page,/class="parcel-art"[^>]+aria-hidden="true"/);
+  assert.doesNotMatch(page,/class="parcel-art"/);
   assert.equal(page.match(/data-testid="dashboard-value"/g)?.length,1);
   assert.match(page,/encomendas\/one/);
   assert.match(page,/&lt;teste&gt;/);

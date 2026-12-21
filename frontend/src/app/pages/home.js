@@ -2,7 +2,6 @@ import {api, download, query} from '../api.js';
 import {badge, button, createButton, html, icon, moreActions} from '../ui.js';
 import {ago, duePeriod, dueText, initials, label, money} from '../model.js';
 import {deadlineChart, statusChart, workload} from './dashboard-charts.js';
-import {parcels} from './parcels.js';
 import {guidance} from './dashboard-guidance.js';
 
 // A pontuação e até a ordem dos campos em Intl variam entre navegadores.
@@ -13,17 +12,18 @@ function calendarDate(iso) {
 }
 const sectionHead = (title, action = '') => `<div class="section-heading"><h2 data-testid="section-${title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}">${title}</h2>${action}</div>`;
 function metrics(data) {
-  const items = [['today','Para hoje','CalendarDays','amber','Entregas e levantamentos'], ['late','Em atraso','Clock3','red','Prazos que precisam de atenção'], ['blocked','Bloqueadas','Lock','red','Pedidos à espera de resolução']];
-  return `<section class="dispatch-totals" aria-label="Encomendas">
-    <button class="dispatch-open" data-act="dashboard-filter" data-filter="period" data-value="open" data-testid="dashboard-open">
-      <span data-testid="dashboard-open-label">Encomendas em aberto</span><strong data-testid="dashboard-open-count">${data.counts.open}</strong>
-      <span data-testid="dashboard-value">${money(data.open_value)} ${icon('ArrowUpRight',18)}</span>
-      ${parcels}
-    </button>
-    ${items.map(([period,title,symbol,tone,caption])=>`<button type="button" class="dispatch-count ${period}" data-act="dashboard-filter" data-filter="period" data-value="${period}" data-testid="dashboard-${period}" data-ink="${data.counts[period] > 0 ? tone : 'neutral'}">
-      <span class="metric-icon">${icon(symbol,19)}</span><span class="metric-title">${title}</span>
-      <strong data-testid="dashboard-${period}-count">${data.counts[period] ?? 0}</strong>${icon('ArrowUpRight',18)}<small class="metric-caption" data-testid="dashboard-${period}-caption">${caption}</small>
-    </button>`).join('')}
+  const items = [
+    ['late','Em atraso','Clock3','danger','Prazos por cumprir'],
+    ['blocked','Bloqueadas','Lock','warning','A aguardar resolução'],
+    ['today','Para hoje','CalendarDays','','Entregas e levantamentos'],
+    ['open','Em aberto','Package','','Encomendas ativas']
+  ];
+  return `<section class="operations-strip" aria-label="Resumo de encomendas">
+    ${items.map(([period,title,symbol,tone,caption])=>`<button type="button" class="operations-indicator" data-act="dashboard-filter"
+      data-filter="period" data-value="${period}" data-testid="dashboard-${period}" ${tone && data.counts[period]>0 ? `data-operation-tone="${tone}"` : ''}>
+      <span class="operations-indicator-label" data-testid="dashboard-${period}-label">${icon(symbol,18)}${title}</span>
+      <strong data-testid="dashboard-${period}-count">${data.counts[period] ?? 0}</strong>
+      <small data-testid="dashboard-${period}-caption">${caption}</small></button>`).join('')}
   </section>`;
 }
 
@@ -40,7 +40,7 @@ function balances(data) {
 function upcoming(app, data) {
   const {date:selected,items,total,busy,error} = app.agenda || {};
   const action = selected ? button('dashboard-filter','Ver dia','ArrowUpRight','text-btn',selected,'day','data-filter="date"')
-    : button('dashboard-filter', 'Ver todas', 'ArrowUpRight', 'text-btn', '', 'all', 'data-filter="period"');
+    : button('dashboard-filter', 'Ver esta semana', 'ArrowUpRight', 'text-btn', 'week', '', 'data-filter="period"');
   const filter = selected ? `<div class="agenda-filter">
     <strong>${label(selected,{weekday:'long',day:'numeric',month:'short'})}${busy || error ? '' : ' · '+total}</strong>
     ${button('agenda-date','Limpar','X','text-btn')}
@@ -68,8 +68,10 @@ function upcoming(app, data) {
     ${selected?'':'<p>Os pedidos com data de entrega ou levantamento aparecem aqui.</p>'}
   </div>`;
   else if (selected && total>items.length) contents += button('dashboard-filter','Ver as '+total+' encomendas','ArrowUpRight','text-btn',selected,'more','data-filter="date"');
-  return `<section class="dashboard-section deadline-section">
-    ${sectionHead('Agenda de entregas', action)}
+  return `<section class="dashboard-section deadline-section operations-agenda">
+    ${sectionHead('Agenda', action)}
+    <p class="operations-caption">Escolhe um dia para ver as entregas e os levantamentos.</p>
+    ${deadlineChart(data,selected)}
     <div class="deadline-table" id="agenda-table" aria-live="polite" aria-busy="${!!busy}">${filter}${contents}</div>
   </section>`;
 }
@@ -127,29 +129,37 @@ export default {
     const actions = (app.can('order:create') ? createButton('order-new','encomenda') : '') +
       moreActions(button('shift-summary','Passagem de turno','FileText') +
         (app.can('order:export') ? button('dashboard-export','Exportar em aberto','Download') : ''), 'Ações do painel');
-    const date = label(data.today,{weekday:'long'}).split('-')[0];
-    return `<div class="page-heading shift-heading expedition-heading">
-        <div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon("LayoutGrid",14)} Tudo ligado. Tudo à vista.</span><h1 data-testid="page-title">Painel <b>da operação</b></h1>
-          <time datetime="${data.today}" data-testid="dashboard-date"><span>${date}, ${calendarDate(data.today).join(' ')}</span><span>${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</span></time>
-          <span data-testid="dashboard-company">${html(app.session.tenant.name)}</span></div>
+    const expanded=app.ui.dashboardOverview===true;
+    const queue=guidance(app,data) || '<section class="attention operations-quiet" data-testid="daily-guidance"><h2>Sem outras pendências</h2><p>Consulta a agenda para preparar as próximas entregas e levantamentos.</p></section>';
+    return `<div class="page-heading shift-heading expedition-heading operations-heading">
+        <div class="page-title"><h1 data-testid="page-title">Painel</h1>
+          <time datetime="${data.today}" data-testid="dashboard-date">${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time></div>
         <div class="heading-actions">${actions}</div>
       </div>
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
       ${metrics(data)}
-      <div class="dispatch-layout${(app.agenda?.items || data.upcoming).length<5 ? ' short-agenda' : ''}">
-        <div class="dispatch-schedule">
-          <section class="dashboard-section week-plan">${sectionHead('Próximos 7 dias',`<button class="week-count" data-testid="dashboard-week" data-act="dashboard-filter" data-filter="period" data-value="week">${data.counts.week} ${data.counts.week===1?'entrega':'entregas'} ${icon('ArrowUpRight',16)}</button>`)}${deadlineChart(data,app.agenda?.date)}</section>
-          ${upcoming(app,data)}
-        </div>
-        <div class="dispatch-insights">
-          ${guidance(app,data)}
-          ${balances(data)}
-        </div>
+      <div class="operations-today" data-testid="operations-today">
+        <div class="operations-queue">${queue}</div>
+        ${upcoming(app,data)}
       </div>
-      <div class="dashboard-analysis"><section class="dashboard-section">${sectionHead('Encomendas por estado')}${statusChart(app, data)}</section>${activity(data)}</div>
-      ${workload(data)}`;
+      <section class="operations-overview" aria-labelledby="operations-overview-heading">
+        <h2 id="operations-overview-heading">
+          <button type="button" data-act="dashboard-overview" aria-expanded="${expanded}" aria-controls="operations-overview" data-testid="dashboard-overview">
+            ${icon('ChartNoAxesCombined',21)}<span><strong>Indicadores e atividade</strong><small>Valores, estados, equipa e histórico recente</small></span>${icon('ChevronDown',19)}
+          </button>
+        </h2>
+        <div id="operations-overview" ${expanded?'':'hidden'}>
+          <div class="operations-financial">${balances(data)}<section class="dashboard-section operations-open-value">
+            ${sectionHead('Valor em aberto')}<strong data-testid="dashboard-value">${money(data.open_value)}</strong>
+            <p>Total das encomendas em aberto, não o saldo por receber.</p>
+          </section></div>
+          <div class="dashboard-analysis"><section class="dashboard-section">${sectionHead('Encomendas por estado')}${statusChart(app,data)}</section>${activity(data)}</div>
+          ${workload(data)}
+        </div>
+      </section>`;
   },
   actions: {
+    'dashboard-overview':app=>{app.ui.dashboardOverview=!app.ui.dashboardOverview; app.render();},
     'agenda-date': (app,el) => selectDay(app,el.dataset.value),
     'dashboard-export': () => download('/export/orders.csv?period=open', 'encomendas-em-aberto.csv'),
     'dashboard-filter'(app, el) {

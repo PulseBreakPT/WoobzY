@@ -1,0 +1,46 @@
+/* Trabalho primeiro; métricas de gestão ficam a um toque. */
+.workspace .operations-heading .page-title h1 {margin-block:0 4px}
+.workspace .operations-heading time {font-weight:600; color:var(--second)}
+.workspace .operations-heading .heading-actions {flex-wrap:wrap}
+.operations-strip {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-block:0 var(--gap)}
+.operations-indicator {
+  display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:4px;
+  min-width:0; min-height:96px; padding:14px; border:1px solid var(--edge);
+  border-left:3px solid var(--operation-ink,var(--field)); border-radius:12px;
+  background:var(--paper); color:var(--ink);
+}
+.operations-indicator[data-operation-tone=danger] {--operation-ink:var(--signal-danger-ink)}
+.operations-indicator[data-operation-tone=warning] {--operation-ink:var(--signal-warning-ink)}
+.operations-indicator:hover {background:var(--wash); border-color:var(--operation-ink,var(--field))}
+.operations-indicator:focus-visible {outline:2px solid var(--focus); outline-offset:2px}
+.operations-indicator-label {display:flex; align-items:center; gap:6px; color:var(--operation-ink,var(--second)); font-weight:750}
+.operations-indicator-label .icon {flex:none}
+.operations-indicator strong {font:700 clamp(1.7rem,2.7vw,2.55rem)/1 var(--display)}
+.operations-indicator small,.operations-caption,.operations-quiet p,.operations-open-value p {font-size:.875rem; color:var(--muted)}
+.operations-today {display:grid; grid-template-columns:minmax(230px,1fr) minmax(0,2fr); gap:var(--gap); align-items:start}
+.operations-today > * {min-width:0}
+.workspace .operations-caption {margin:-5px 0 12px}
+.workspace .operations-agenda .deadline-chart {margin-bottom:14px}
+.operations-overview {margin-top:var(--gap)}
+.operations-overview > h2 {margin:0}
+.operations-overview > h2 > button {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px;
+  text-align:left; padding:14px; width:100%; min-height:58px;
+  border:1px solid var(--edge); border-radius:12px; background:var(--paper); color:var(--ink)
+}
+.operations-overview > h2 > button small {display:block; font-size:.8125rem; font-weight:400; color:var(--muted)}
+.operations-overview > h2 > button strong {display:block; font-size:1rem}
+.operations-overview > h2 > button[aria-expanded=true] > svg:last-child {transform:rotate(180deg)}
+.operations-overview > div:not([hidden]) {display:grid; gap:var(--gap); margin-top:var(--gap)}
+.operations-financial {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap)}
+.operations-open-value strong {font:700 1.65rem var(--display)}
+@media(max-width:900px) {
+  .operations-today {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px) {
+  .operations-strip {grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+  .operations-financial {grid-template-columns:minmax(0,1fr)}
+  .operations-indicator {padding:10px; min-height:76px}
+  .operations-indicator small {font-size:.75rem}
+  .operations-indicator-label {font-size:.875rem}
+}
