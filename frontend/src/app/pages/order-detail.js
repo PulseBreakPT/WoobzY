@@ -4,6 +4,7 @@ import {form, recordList, textarea} from './shared.js';
 import {orderSections,statusControl} from './order-workflow.js';
 import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
+import {orderDecision} from './order-decision.js';
 
 function quantityMeter(label, value, total) {
   const count = quantity(value || 0) + ' / ' + quantity(total);
@@ -12,6 +13,9 @@ function quantityMeter(label, value, total) {
 
 function itemDetails(app, item, i, stats) {
   const {order} = app.orderDetail, supplier = stats[item.supplier_id];
+  const received = Number(item.received_qty || 0), done = Number(item.delivered_qty || 0);
+  const counts = [['Disponível',received-done],['Por receber',Number(item.qty)-received],
+    [order.delivery_required===false?'Por levantar':'Por entregar',Number(item.qty)-done]];
   const codes = [item.ean13 ? 'EAN13 ' + item.ean13 : '',item.sku ? 'SKU ' + item.sku : ''].filter(Boolean).join(' · ');
   const info = [
     codes,
@@ -31,6 +35,8 @@ function itemDetails(app, item, i, stats) {
         ${quantityMeter('Recebidas',item.received_qty,item.qty)}
         ${quantityMeter('Entregues',item.delivered_qty,item.qty)}
       </div>
+      ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count])=>
+        `<div><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
       ${lineControls(app,item,i)}
       <details class="supplier-info"><summary>Referências e fornecedor ${icon('ChevronDown',16)}</summary>
         ${info.map(label=>`<small>${html(label)}</small>`).join('')}
@@ -65,8 +71,9 @@ export function orderDetail(app) {
   const canAct = order.can_edit && !order.is_closed;
   const shortcut = !canAct ? '' : order.blocked ? button('order-block','Resolver bloqueio','','text-btn') :
     overdue || !order.due_date ? button('order-schedule',overdue?'Rever prazo':'Definir prazo','','text-btn') : '';
-  const next = op?.level && op.level !== 'none' ? `<aside class="order-notice ${op.level==='high'?'red':'amber'}">
-    ${icon(order.blocked?'Lock':'TriangleAlert',20)}<div><strong>${html(op.reason)}</strong><p>${html(op.action)}</p></div>${shortcut}</aside>` : '';
+  const decision = orderDecision(order,shortcut);
+  const next = decision || (op?.level && op.level !== 'none' ? `<aside class="order-notice ${op.level==='high'?'red':'amber'}">
+    ${icon(order.blocked?'Lock':'TriangleAlert',20)}<div><strong>${html(op.reason)}</strong><p>${html(op.action)}</p></div>${shortcut}</aside>` : '');
   const info = [
     ['Fornecedores',order.supplier_names?.join(', ') || order.supplier_name],
     ['Referência',order.reference], ['Estabelecimento', order.location_name],

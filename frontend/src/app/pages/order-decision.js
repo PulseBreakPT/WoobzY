@@ -1,0 +1,68 @@
+import {badge, html, icon} from '../ui.js';
+
+const dimensions = [
+  ['operational','Operacional'],['logistics','Logística'],['finance','Financeiro'],
+  ['risk','Risco'],['block','Bloqueio']
+];
+const valueLabels = {
+  logistics:{delivered:'Entregue ou levantada',not_tracked:'Sem artigos controlados',partial_delivery:'Entrega ou levantamento parcial',
+    available:'Disponível',partial_receipt:'Receção parcial',awaiting_receipt:'A aguardar receção'},
+  finance:{not_due:'Sem valor a cobrar',paid:'Pago',partial:'Pagamento parcial',unpaid:'Por pagar',refunded:'Reembolsado'},
+  risk:{none:'Normal',normal:'Normal',low:'Baixo',attention:'Atenção',medium:'Moderado',high:'Elevado',critical:'Crítico',urgent:'Elevado',watch:'A acompanhar'},
+  block:{blocked:'Bloqueada',third_party:'Depende de terceiros',clear:'Livre'}
+};
+const factorLabels = {overdue:'Prazo ultrapassado',near_due:'Prazo próximo',blocked:'Bloqueio',
+  supplier_risk:'Risco do fornecedor',inactivity:'Sem atividade',commercial_commitment:'Compromisso comercial',
+  missing_items:'Artigos em falta',manual_priority:'Prioridade manual'};
+const scoreLabels = [[80,'Crítica','red'],[60,'Muito urgente','amber'],[40,'Atenção','amber'],
+  [20,'A acompanhar','blue'],[0,'Normal','neutral']];
+
+export function decisionPriority(decision) {
+  const score = decision?.priority_score;
+  if (!Number.isFinite(score) || score < 0 || score > 100) return null;
+  const [_, label, tone] = scoreLabels.find(([min]) => score >= min);
+  return {score, label, tone};
+}
+
+export function decisionSummary(order) {
+  const decision = order?.decision;
+  if (!decision || typeof decision.next_action !== 'string' || !decision.next_action.trim()) return null;
+  return {action:decision.next_action, reason:decision.reason, priority:decisionPriority(decision)};
+}
+
+export function orderDecision(order, shortcut = '') {
+  const summary = decisionSummary(order);
+  if (!summary) return '';
+  const d = order.decision, {priority} = summary;
+  const labels = dimensions.map(([key,label])=>{
+    const value = d.dimensions?.[key];
+    return [label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined];
+  })
+    .filter(([_,value])=>typeof value === 'string' && value.trim());
+  const blockers = (Array.isArray(d.blockers) ? d.blockers : []).map(value => {
+    if (typeof value === 'string') return value;
+    if (value?.kind==='explicit') return value.reason || 'Bloqueio registado';
+    if (value?.kind==='supplier_late') return 'Fornecedor atrasado: ' + (value.item || 'artigo sem designação');
+    if (value?.kind==='item_pending') return 'Por receber: ' + (value.item || 'artigo sem designação');
+    return '';
+  }).filter(value=>typeof value === 'string' && value.trim());
+  const factors = Object.entries(factorLabels).filter(([key])=>Number.isFinite(d.factors?.[key]) && d.factors[key]>0);
+
+  return `<section class="decision-panel" aria-labelledby="order-decision-title" data-testid="order-decision">
+    <div class="decision-action">
+      <div><h2 id="order-decision-title">${icon('ListChecks',18)}Próxima ação</h2>
+        <p><strong>${html(summary.action)}</strong></p>
+        ${summary.reason && summary.reason !== summary.action ? `<p class="decision-reason">${html(summary.reason)}</p>` : ''}
+      </div>
+      ${priority && !order.is_closed ? `<div class="decision-priority"><small>Prioridade automática</small>${badge(priority.label+' · '+priority.score+'/100',priority.tone)}</div>` : ''}
+      ${shortcut}
+    </div>
+    ${labels.length ? `<dl class="decision-dimensions" aria-label="Estados independentes">${labels.map(([label,value])=>`<div><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
+    ${(blockers.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
+      ${blockers.length ? `<ul>${blockers.map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
+      ${d.if_ignored ? `<p><strong>Se ninguém agir:</strong> ${html(d.if_ignored)}</p>` : ''}
+      ${factors.length ? `<dl class="decision-dimensions" aria-label="Fatores de prioridade">${factors.map(([key,label])=>
+        `<div><dt>${label}</dt><dd>+${html(d.factors[key])} pontos</dd></div>`).join('')}</dl>` : ''}
+    </details>` : ''}
+  </section>`;
+}

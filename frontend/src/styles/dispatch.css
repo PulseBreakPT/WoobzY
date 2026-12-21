@@ -683,3 +683,28 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 @container workspace (width > 970px) {
   .workspace .dashboard-analysis {grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr);gap:var(--gap)}
 }
+
+/* Contexto operacional sem uma página de inteligência separada. */
+.decision-panel {border-top:1px solid var(--rule);padding:14px var(--inset);overflow-wrap:anywhere}
+.decision-action {display:flex;align-items:flex-start;justify-content:space-between;gap:7px 16px;flex-wrap:wrap}
+.decision-action h2 {display:flex;align-items:center;gap:7px;font-size:.8125rem;color:var(--second)}
+.decision-action p {margin-top:5px}
+.decision-reason,.decision-context,.decision-priority small {font-size:.8125rem;color:var(--second)}
+.decision-priority {display:grid;justify-items:start;gap:4px}
+.decision-dimensions,.item-balances {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 0}
+.decision-dimensions div,.item-balances div {padding:6px 9px;border-radius:8px;background:var(--wash);min-width:0}
+.decision-dimensions dt,.item-balances dt {color:var(--second);font-size:.75rem}
+.decision-dimensions dd,.item-balances dd {margin:2px 0 0;font-size:.8125rem;font-weight:700}
+.item-balances dd {font-variant-numeric:tabular-nums}
+.decision-context {margin-top:8px}
+.decision-context summary {display:flex;align-items:center;gap:7px;min-height:44px;width:fit-content;font-weight:700;cursor:pointer}
+.decision-context ul {padding-inline-start:20px;margin-block:0 6px}
+.order-next-action {grid-column:1/-1;display:flex;align-items:flex-start;gap:7px;
+  min-width:0;color:var(--second);font-size:.8125rem;border-top:1px solid var(--rule);padding-top:6px;margin-top:3px}
+.order-next-action .icon {flex:none;margin-top:2px}
+.order-next-action > .badge {flex:none;margin-left:auto}
+.order-next-action small {font-weight:700;font-size:inherit}
+.is-compact .order-next-action {margin-top:0;padding-top:3px;font-size:.75rem}
+@container workspace (max-width:540px) {
+  .decision-action > div:first-child {flex-basis:100%}
+}

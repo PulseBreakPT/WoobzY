@@ -1,7 +1,7 @@
 import {api, ApiError, query} from '../api.js';
 import {loading} from '../ui.js';
 import {money, shift} from '../model.js';
-import {capture, initialDraft, titleSuggestion, totals} from './order-wizard-model.js';
+import {capture, completionFromDraft, completionRequired, initialDraft, titleSuggestion, totals} from './order-wizard-model.js';
 import {customerCard, deliveryAdvice, suggestTitle, wizardView} from './order-wizard-views.js';
 import {summary} from './order-wizard-review.js';
 
@@ -53,6 +53,7 @@ function validateStep(app, form) {
   if (w.step === 0 && w.newCustomerOpen) throw new ApiError(422,'Guarde o novo cliente ou cancele a sua criação antes de continuar.');
   if (w.step === 1 && !totals(w.draft).valid) throw new ApiError(422,'Reveja os valores. O total não pode ser negativo nem ultrapassar 10 mil milhões de euros.');
   if (w.step === 1 && w.draft.items.some(item => !item.name.trim())) throw new ApiError(422,'Indique uma descrição para cada artigo.');
+  if (!w.quote && w.step >= 2 && completionRequired(app.status(w.draft.status_id)) && !completionFromDraft(w.draft)) throw new ApiError(422,'Escolha um estado que não confirme a entrega. Registe primeiro as quantidades na ficha da encomenda.');
   return true;
 }
 export async function openOrderEditor(app, old = {}, quote = false, step = 0) {
@@ -149,8 +150,8 @@ export async function saveOrder(app, element) {
   w.saving=true;
   const d=w.draft, amount=totals(d);
   const body={request_id:w.requestId,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
-    items:d.items.map(item=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
-    status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:!!d.delivery_completed,delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom};
+    items:d.items.map(({delivered_qty, ...item})=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
+    status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{}:{commercial_commitment:!!d.commercial_commitment})};
   try {
     const saved=await api((w.quote?'/quotes':'/orders')+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});
     app.dismiss(); await app.go((w.quote?'encomendas/orcamentos/':'encomendas/')+saved.id); app.toast(w.quote?'Orçamento guardado.':d.id?'Encomenda atualizada.':'Encomenda criada com sucesso.');
