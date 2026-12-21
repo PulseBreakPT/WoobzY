@@ -94,6 +94,7 @@ def public_tenant(tenant: dict) -> dict:
         "operational_rules": rules(tenant),
         "locations": tenant.get("locations", []),
         "module_flags": tenant.get("module_flags", {}),
+        "shared_inventory": MODE == "demo",
         "plan": tenant.get("plan") or {"plan":"unlimited","monthly_limit":0},
         "usage": tenant.get("usage") or {},
         "brand": {"primary": brand.get("primary"), "accent": brand.get("accent"),

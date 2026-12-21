@@ -77,6 +77,9 @@ def register(kind: str):
 
     @router.delete(f"/{kind}/{{item_id}}", name=f"delete_{kind}")
     async def delete_item(item_id: str, p: Principal = Depends(require("catalog:delete"))):
+        from runtime_mode import MODE
+        if MODE == "demo" and kind == "products" and await p.repo("inventory").find_one({"product_id": item_id}):
+            raise HTTPException(409, "Este produto tem histórico de stock. Conserve o registo.")
         if not await p.repo(kind).find_one({"id": item_id}):
             not_found(spec["label"])
         if await p.repo("quotes").count({"$or": [{"customer_id": item_id}, {"supplier_id": item_id}, {"items.supplier_id": item_id}, {"items.product_id": item_id}]}):

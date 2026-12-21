@@ -9,6 +9,7 @@ import overlays from './overlays.js';
 import home from './pages/home.js';
 import orders from './pages/orders.js';
 import catalog from './pages/catalog.js';
+import inventory from './pages/inventory-stock.js';
 import team from './pages/team.js';
 import settings from './pages/settings.js';
 import onboarding from './pages/onboarding.js';
@@ -27,7 +28,7 @@ export function mountApp(host, bridge) {
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
     produtos:catalog.produtos, equipa:team, definicoes:settings};
-  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays])];
+  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
   let routeHash;
   let timer, focusBefore, dirty = false, pending = null, sequence = 0, alive = true, logoRev = -1;

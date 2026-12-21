@@ -29,6 +29,7 @@ async function editor(app, page, id = '') {
 }
 function rowActions(app,page,row) {
   const links = [];
+  if (page==='produtos' && app.session.tenant.shared_inventory===true) links.push(button('stock-product','Stock','Package','catalog-orders','',row.id));
   if (app.can('order:read') && page!=='produtos') {
     const title = html('Ver encomendas de '+row.name);
     links.push(`<button type="button" class="catalog-orders" data-act="catalog-orders" data-value="${page}"

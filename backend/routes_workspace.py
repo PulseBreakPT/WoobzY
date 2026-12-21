@@ -355,6 +355,9 @@ async def delete_logo(p: Principal = Depends(require("settings:manage"))):
 
 @router.delete("/workspace/demo")
 async def delete_demo(p: Principal = Depends(require("settings:manage"))):
+    from runtime_mode import MODE
+    if MODE == "demo":
+        raise HTTPException(409, "Para refazer os exemplos nesta demonstração, use Repor exemplos.")
     ids = [o["id"] for o in await p.repo("orders").find({"demo": True}, projection={"id": 1}, limit=5000)]
     for name in ("order_events", "notifications", "documents"):
         await p.repo(name).remove({"order_id": {"$in": ids}}, p.user_id)

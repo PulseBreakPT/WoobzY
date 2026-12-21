@@ -708,3 +708,17 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 @container workspace (max-width:540px) {
   .decision-action > div:first-child {flex-basis:100%}
 }
+
+.item-move-actions:empty {display:none}
+.item-move-actions {display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.stock-balances {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:7px;margin:12px 0}
+.stock-balances div {padding:8px 10px;background:var(--wash);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.stock-balances dt,.stock-recent small {color:var(--second);font-size:.8125rem}
+.stock-balances dd {margin:3px 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+.stock-dialog .field-help {margin:8px 0}
+.stock-dialog #stock-feedback:not(:empty) {margin-top:8px;font-weight:700}
+.stock-recent {margin-top:10px}
+.stock-recent summary {cursor:pointer;font-weight:700;min-height:44px;align-content:center}
+.stock-recent ol {padding-inline-start:20px;margin-block:0;overflow-wrap:anywhere}
+.stock-recent li {margin-bottom:5px}
+.stock-recent small {display:block}

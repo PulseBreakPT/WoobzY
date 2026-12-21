@@ -10,6 +10,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from commercial import payment_summary, cents, location_name
 from decision import decide, line_amounts, require_recorded_delivery
+from inventory_orders import order_holds, release_cancelled_stock, validate_stock_links
 from advanced import attention, estimate, anomaly
 from starlette.concurrency import run_in_threadpool
 
@@ -514,6 +515,7 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
 
 
 async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str = "", *, origin="order_edit"):
+    release_stock = await validate_stock_links(p, old, fields, _by_id(p.tenant["statuses"], fields["status_id"]))
     changes = await _changes(p, old, fields, names)
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
     if old.get("status_id") != fields["status_id"]:
@@ -523,7 +525,10 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     result = await p.repo("orders").update_one({"id": old["id"], "updated_at": old.get("updated_at"), **p.edit_scope()}, {"$set": update})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página antes de guardar.")
+    await release_cancelled_stock(p, old["id"], release_stock)
     text = " · ".join(changes) or "Ficha atualizada"
+    if release_stock:
+        text += " · Reservas de stock partilhado libertadas"
     tracked = ("status_id", "priority_id", "assignee_id", "due_date", "location_id",
                "supplier_id", "customer_id", "delivery_completed", "commercial_commitment")
     delta = {key: {"before": old.get(key), "after": fields[key]}
@@ -597,6 +602,7 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
     for line in items:
         line["line_id"] = line.get("line_id") or new_id()
     completed = all(line["delivered_qty"] == line["qty"] for line in items)
+    await validate_stock_links(p, order, {**order, "items": items, "delivery_completed": completed})
     if completed and order.get("blocked"):
         raise HTTPException(422, "Resolva o bloqueio antes de concluir a entrega.")
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
@@ -613,6 +619,8 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
 @router.delete("/orders/{order_id}")
 async def delete_order(order_id: str, p: Principal = Depends(require("order:delete"))):
     order = await load_order(p, order_id)
+    if await order_holds(p, order_id):
+        raise HTTPException(409, "Liberte as reservas de stock antes de eliminar a encomenda.")
     if order.get("payment_movements") or order.get("quote_id") or order.get("return_movements"):
         raise HTTPException(409, "Esta encomenda tem histórico comercial. Conserve o registo e utilize um estado final.")
     deleted = await p.repo("orders").update_one({"id": order["id"], "updated_at": order.get("updated_at"), "payment_movements.0": {"$exists": False}, "quote_id": {"$exists": False}}, {"$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": p.user_id}})
