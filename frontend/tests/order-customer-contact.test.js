@@ -32,3 +32,12 @@ test('directory payload retains the contact order and rejects incomplete rows',a
   assert.deepEqual(catalogueContactPayload(form,data,'customers').contacts,[{name:'Marta',email:'',phone:'931234987'}]);
   assert.throws(()=>catalogueContactPayload(form,{...data,extra_3_phone:''},'customers'),/nome e um contacto/);
 });
+
+test('contact details open the dialler or email composer without injecting parameters',async()=>{
+  const {contactFactValue}=await import('../src/app/pages/order-customer-contact.js');
+  assert.match(contactFactValue('Telemóvel','+351 912-345-678'),/href="tel:\+351912345678"/);
+  assert.match(contactFactValue('Email','ana+pedidos@example.com'),/href="mailto:ana%2Bpedidos@example.com"/);
+  assert.doesNotMatch(contactFactValue('Telemóvel','911222333;ext=4'),/href=/);
+  assert.doesNotMatch(contactFactValue('Email','ana@example.com\nbcc:outra@example.com'),/href=/);
+  assert.doesNotMatch(contactFactValue('Morada','javascript:evitar'),/href=/);
+});

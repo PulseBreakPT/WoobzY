@@ -32,6 +32,8 @@ form[aria-busy=true]{cursor:progress}
 .detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:0;padding:24px 0}
 .detail-grid dt{font-size:.85rem;color:var(--muted)}
 .detail-grid dd{margin:6px 0 0;font-weight:700;overflow-wrap:anywhere}
+.workspace .order-contact-link{display:inline-flex;align-items:center;min-height:44px;max-width:100%;color:inherit;text-decoration:underline;text-underline-offset:.2em;overflow-wrap:anywhere}
+
 .preserve-lines{white-space:pre-wrap}
 .order-item-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;padding:16px 0;border-bottom:1px solid var(--edge)}
 .order-item-row:last-child{margin-bottom:16px}

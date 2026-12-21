@@ -1,4 +1,4 @@
-import {contactDisplayRows} from './order-customer-contact.js';
+import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {canCompleteOrder} from './order-completion.js';
 import {contactAttemptButton} from './order-contact-attempt.js';
 import {canCancelOrder} from './order-cancellation.js';
@@ -25,7 +25,6 @@ function itemDetails(app, item, i, stats) {
     [order.delivery_required===false?'Por levantar':'Por entregar',Number(item.qty)-done,'amber']];
   const codes = [item.ean13 ? 'EAN13 ' + item.ean13 : '',item.sku ? 'SKU ' + item.sku : ''].filter(Boolean).join(' · ');
   const info = [
-    ...contactDisplayRows(order.customer_contact,order.customer_name),
     codes,
     item.supplier_name || 'Fornecedor por definir',
     item.supplier_due ? 'Receção prevista a ' + localDate(item.supplier_due) : '',
@@ -151,6 +150,7 @@ export function orderDetail(app) {
   const focus = orderFocus(order,app.clock.date);
   const canAct = order.can_edit && !order.is_closed;
   const info = [
+    ...contactDisplayRows(order.customer_contact,order.customer_name).map(row=>[...row,true]),
     ['Fornecedores',order.supplier_names?.join(', ') || order.supplier_name],
     ['Referência',order.reference], ['Estabelecimento', order.location_name],
     ...(!order.decision?.dimensions?.logistics && !order.delivery_completed ? [['Entregue ou levantada','Não']] : []),
@@ -213,7 +213,7 @@ export function orderDetail(app) {
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
       <div class="section-heading"><h2>Dados da encomenda</h2></div>
-      <dl class="detail-grid">${info.map(([name,value])=>`<div><dt>${html(name)}</dt><dd>${html(value ?? '—') || '—'}</dd></div>`).join('')}</dl>
+      <dl class="detail-grid">${info.map(([name,value,contact])=>`<div><dt>${html(name)}</dt><dd>${contact ? contactFactValue(name,value) : html(value ?? '—') || '—'}</dd></div>`).join('')}</dl>
     </section>`
   };
   const sections = detailSections(order,Object.keys(stages).filter(key=>stages[key]),focus);

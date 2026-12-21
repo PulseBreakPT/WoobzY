@@ -1,4 +1,4 @@
-import {contactDisplayRows} from './order-customer-contact.js';
+import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {api,download,query} from '../api.js';
 import {badge,button,field,html,icon,pageHeading,select,createButton,searchBox,moreActions,glyph} from '../ui.js';
 import {dateTime,localDate,money,quantity} from '../model.js';
@@ -36,7 +36,7 @@ export function quoteDetail(app) {
     q.order_id ? button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id) : '';
   return `<div class="record-actions">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
     pageHeading(q.title || q.number,q.number,'',{section:'Orçamentos',variant:'quote-detail-heading'}) +
-    `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
+    `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
 }
 export function paymentOptions(order,rawKind) {
   const values = order.payment;
