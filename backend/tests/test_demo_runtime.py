@@ -125,6 +125,11 @@ def run(root):
     assert set(order["decision"]["dimensions"]) == {"operational", "logistics", "finance", "risk", "block"}
     first = order["items"][0]
     assert first["quantity_state"]["to_receive"] == first["qty"]
+    position_route = route + "/storage-position"
+    position = {"index": 0, "position": "  A2   /   prateleira 3  ", "expected_updated_at": order["updated_at"]}
+    b.send(position_route, "POST", position, error=404)
+    a.send(position_route, "POST", position, error=422)
+
     edit = {key: order.get(key) for key in ("title", "customer_id", "supplier_id", "status_id", "priority_id", "location_id")}
     edit.update(items=order["items"], delivery_completed=True)
     a.send(route, "PUT", edit, error=422)
@@ -138,7 +143,17 @@ def run(root):
     assert event["origin"] == "order_progress"
     assert event["changes"]["quantities"]["before"]["received_qty"] == 0
     assert event["changes"]["quantities"]["after"]["received_qty"] == first["qty"]
-    order = detail["order"]
+    a.send(position_route, "POST", position, error=409)
+    position["expected_updated_at"] = detail["order"]["updated_at"]
+    a.send(position_route, "POST", position)
+    stored = a.send(route)
+    assert stored["order"]["items"][0]["storage_position"] == "A2 / prateleira 3"
+    assert stored["order"]["items"][0]["received_qty"] == first["qty"]
+    assert any(e["origin"] == "order_storage_position" for e in stored["events"])
+    a.send(position_route, "POST", {**position, "expected_updated_at": stored["order"]["updated_at"], "position": ""})
+    cleared = a.send(route)
+    assert not cleared["order"]["items"][0].get("storage_position")
+    order = cleared["order"]
     a.send("/workspace", "PATCH", {"operational_rules": {"priority_weights": {"overdue": -1}}}, error=422)
     a.send("/workspace", "PATCH", {"operational_rules": {"priority_weights": {"overdue": 12}}})
     a.send("/workspace", "PATCH", {"operational_rules": {"risk_days": 4}})

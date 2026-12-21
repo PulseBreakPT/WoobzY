@@ -295,6 +295,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         item["reserved_qty"] = (prior or {}).get("reserved_qty", 0)
         item["returned_qty"] = (prior or {}).get("returned_qty", 0)
         item["supplier_confirmation"] = (prior or {}).get("supplier_confirmation")
+        if (prior or {}).get("storage_position") and location_id == (old or {}).get("location_id"):
+            item["storage_position"] = prior["storage_position"]
         item["delivered_qty"] = (prior or {}).get("delivered_qty", 0)
         try:
             validate_progress(item["qty"], item["received_qty"], item["delivered_qty"])
@@ -732,6 +734,46 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
                     changes={"line_id": item["line_id"], "quantities": {"before": before,
                              "after": {"received_qty": body.received_qty, "delivered_qty": body.delivered_qty}}},
                     origin="order_progress")
+    return {"ok": True}
+
+
+class StoragePositionIn(BaseModel):
+    index: int = Field(ge=0, le=99)
+    position: str = Field(max_length=100)
+    expected_updated_at: str
+
+
+@router.post("/orders/{order_id}/storage-position")
+async def update_storage_position(order_id: str, body: StoragePositionIn, p: Principal = Depends(require("order:update"))):
+    order = await editable_order(p, order_id)
+    if order.get("is_closed") or order.get("cancellation") or body.expected_updated_at != order.get("updated_at"):
+        raise HTTPException(409, "Encomenda fechada ou alterada entretanto. Atualize a ficha.")
+    items = list(order.get("items", []))
+    if body.index >= len(items):
+        not_found("Artigo")
+    item = {**items[body.index]}
+    position = " ".join(body.position.split())
+    before = item.get("storage_position") or ""
+    if before == position:
+        return {"ok": True}
+    lifecycle = progress([item], order.get("delivery_completed", False))[0]
+    if position and lifecycle["received_qty"] <= lifecycle["delivered_qty"]:
+        raise HTTPException(422, "Só pode localizar artigos recebidos que ainda estejam disponíveis.")
+    if position:
+        item["storage_position"] = position
+    else:
+        item.pop("storage_position", None)
+    items[body.index] = item
+    result = await p.repo("orders").update_one(
+        {"id": order_id, "updated_at": body.expected_updated_at, "is_closed": False, **p.edit_scope()},
+        {"$set": {"items": items, "updated_at": now_iso()}},
+    )
+    if not result.matched_count:
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
+    await add_event(p, order_id, "storage_position",
+                    f"{item['name']}: localização interna " + ("atualizada" if position else "removida"),
+                    changes={"storage_position": {"before": before, "after": position}, "line_id": item.get("line_id")},
+                    origin="order_storage_position")
     return {"ok": True}
 
 

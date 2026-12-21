@@ -18,7 +18,7 @@ export function preparationLines(order) {
       inconsistent.push(row);
       continue;
     }
-    if (received>done) available.push({...row,amount:(received-done)/1000});
+    if (received>done) available.push({...row,amount:(received-done)/1000,...(line.storage_position?{position:line.storage_position}:{})});
     if (ordered>received) waiting.push({...row,amount:(ordered-received)/1000,
       supplier:line.supplier_name || '', due:validDate(line.supplier_due)?line.supplier_due:''});
   }
@@ -57,7 +57,7 @@ export function preparationDialog(order, lines=preparationLines(order), today=''
     ${order.blocked?'<p data-testid="prep-blocked"><strong>Encomenda bloqueada.</strong> Confirma o motivo com o responsável antes de avançar.</p>':''}
     <h3>Disponível para preparar</h3>
     ${available.length ? `<p role="status" data-preparation-count data-testid="preparation-count">0 / ${available.length} linhas conferidas</p>
-    <ul class="quantity-preview">${available.map(row=>`<li><label><input type="checkbox" autocomplete="off" data-change="preparation-check" data-testid="prep-check-${row.index}"> ${itemName(row)} <b>· ${quantity(row.amount)}</b></label></li>`).join('')}</ul>` :
+    <ul class="quantity-preview">${available.map(row=>`<li><label><input type="checkbox" autocomplete="off" data-change="preparation-check" data-testid="prep-check-${row.index}"> ${itemName(row)} <b>· ${quantity(row.amount)}</b>${row.position? ` <small>· Localização: ${html(row.position)}</small>` : ''}</label></li>`).join('')}</ul>` :
     '<p class="muted">Não há unidades recebidas por entregar ou levantar.</p>'}
     ${receipts.length ? `<h3>Ainda por receber</h3>
       <p class="muted">Os prazos abaixo são os registados na encomenda. Não são estimativas de entrega.</p>
