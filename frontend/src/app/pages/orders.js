@@ -1,5 +1,5 @@
 import {api, download, query} from '../api.js';
-import {orderList,removeFilter} from './order-list.js';
+import {orderList,removeFilter,submittedPeriod} from './order-list.js';
 import {editorActions, editorChanges, editorInputs, saveOrder} from './order-editor.js';
 import {saveStatus, statusChooser} from './order-workflow.js';
 import {previewItems} from './fulfilment.js';
@@ -92,9 +92,10 @@ export default {
       if (data.due_from && data.due_to && data.due_from > data.due_to) {
         el.querySelector('#order-fields').hidden = false;
         el.querySelector('.filter-options').setAttribute('aria-expanded','true');
-        throw new Error('A data inicial não pode ser posterior à data final. Reveja «Prazo desde» e «Prazo até».');
+        throw new Error('A data inicial não pode ser posterior à data final. Reveja «Data prevista desde» e «Data prevista até».');
       }
-      Object.assign(state(app), data, {offset: 0}); return app.reload();
+      const selection=state(app);
+      Object.assign(selection, data, {period:submittedPeriod(selection.period, data.period),offset:0}); return app.reload();
     },
     'status-save': saveStatus,
     'order-save': saveOrder,

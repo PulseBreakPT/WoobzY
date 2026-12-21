@@ -15,7 +15,6 @@ function metrics(data) {
   const items = [
     ['late','Em atraso','Clock3','danger','Prazos por cumprir'],
     ['blocked','Bloqueadas','Lock','warning','A aguardar resolução'],
-    ['today','Para hoje','CalendarDays','','Entregas e levantamentos'],
     ['open','Em aberto','Package','','Encomendas ativas']
   ];
   return `<section class="operations-strip" aria-label="Resumo de encomendas">
@@ -42,7 +41,7 @@ function upcoming(app, data) {
   const action = selected ? button('dashboard-filter','Ver dia','ArrowUpRight','text-btn',selected,'day','data-filter="date"')
     : button('dashboard-filter', 'Ver esta semana', 'ArrowUpRight', 'text-btn', 'week', '', 'data-filter="period"');
   const filter = selected ? `<div class="agenda-filter">
-    <strong>${label(selected,{weekday:'long',day:'numeric',month:'short'})}${busy || error ? '' : ' · '+total}</strong>
+    <strong>${label(selected,{weekday:'long',day:'numeric',month:'short'})}</strong>
     ${button('agenda-date','Limpar','X','text-btn')}
   </div>` : '';
   const rows = (selected ? items : data.upcoming).map(order => {

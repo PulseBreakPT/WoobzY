@@ -1,9 +1,9 @@
 import {button, html, icon} from '../ui.js';
 import {decisionSummary} from './order-decision.js';
 
-const task = (count, label, filter, value, test, symbol) => count ?
+const task = (count, label, filter, value, test, symbol, note = '') => count ?
   `<button type="button" class="attention-link" data-act="dashboard-filter" data-filter="${filter}" data-value="${value}" data-testid="guidance-${test}">
-    ${icon(symbol,18)}<span>${label}</span><b data-testid="guidance-${test}-count">${count}</b>${icon('ChevronRight',16)}</button>` : '';
+    ${icon(symbol,18)}<span>${label}${note ? ` <small>· ${html(note)}</small>` : ''}</span><b data-testid="guidance-${test}-count">${count}</b>${icon('ChevronRight',16)}</button>` : '';
 
 export function guidance(app, data) {
   const {counts} = data;
@@ -13,7 +13,7 @@ export function guidance(app, data) {
   </section>`;
   const tasks = [
     task(counts.stale,'Sem atividade','period','stale','stale','Clock3'),
-    task(counts.unassigned,'Sem responsável','unassigned','none','unassigned','UserRound'),
+    task(counts.unassigned,'Sem responsável','unassigned','none','unassigned','UserRound', counts.unassigned && data.by_assignee?.find(p=>!p.assignee_id)?.late ? data.by_assignee.find(p=>!p.assignee_id).late+' em atraso' : ''),
     task(counts.no_due,'Sem prazo','period','no_due','no-due','CalendarDays')
   ].join('');
   const risks = (data.risk_orders || []).filter(r => r.reason !== 'Prazo ultrapassado');

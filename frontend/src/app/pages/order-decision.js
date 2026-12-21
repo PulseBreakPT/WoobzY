@@ -37,16 +37,19 @@ export function decisionSummary(order) {
   return {action:decision.next_action, reason:decision.reason, priority:decisionPriority(decision)};
 }
 
-export function orderDecision(order, shortcut = '', context = false) {
+const renderStates = (labels, options) => `<dl class="decision-dimensions decision-states" aria-label="Estados independentes" data-testid="order-states">${labels.map(([key,label,value,stateTone])=>`<div data-state-dimension="${key}" data-ink="${stateTone}"><dt>${label}</dt><dd>${key==='operational' && options.operationalControl ? options.operationalControl : html(value)}</dd></div>`).join('')}</dl>`;
+
+export function orderDecision(order, shortcut = '', context = false, options = {}) {
   const summary = decisionSummary(order);
   if (!summary && !context) return '';
   const d = order.decision || {}, priority = summary?.priority;
   const tone = order.blocked ? 'red' : priority?.tone || 'neutral';
-  const labels = dimensions.filter(([key])=>!(context && order.is_closed && ['risk','block'].includes(key))).map(([key,label])=>{
+  const labels = dimensions.filter(([key])=>!options.skipStates && !(context && order.is_closed && ['risk','block'].includes(key))).map(([key,label])=>{
     const value = d.dimensions?.[key];
     return [key,label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
   })
     .filter(([,,value])=>typeof value === 'string' && value.trim());
+  if (options.statesOnly) return labels.length ? renderStates(labels, options) : '';
   const blockers = (Array.isArray(d.blockers) ? d.blockers : []).map(value => {
     if (typeof value === 'string') return value;
     if (value?.kind==='explicit') return value.reason || 'Bloqueio registado';
@@ -56,12 +59,17 @@ export function orderDecision(order, shortcut = '', context = false) {
   }).filter(value=>typeof value === 'string' && value.trim());
   const factors = Object.entries(factorLabels).filter(([key])=>Number.isFinite(d.factors?.[key]) && d.factors[key]>0);
 
-  const mentioned = new Set([d.focus?.title,d.focus?.reason,summary?.reason].map(fold).filter(Boolean));
-  const evidence = Array.isArray(d.justification) ? [...new Set(d.justification.filter(reason=>
-    typeof reason==='string' && reason.trim() && !mentioned.has(fold(reason))))] : [];
-  if (context && !labels.length && !blockers.length && !evidence.length && !factors.length && !d.if_ignored) return '';
+  const shown = options.displayedFocus || (context ? d.focus : {title:summary?.action,reason:summary?.reason});
+  const mentioned = new Set([shown?.title,shown?.reason].map(value=>fold(value).trim()).filter(Boolean));
+  const unique = values => values.filter(reason=>{
+    const key=fold(reason).trim();
+    if (!key || mentioned.has(key)) return false;
+    mentioned.add(key); return true;
+  });
+  const reasons = unique([...blockers,...(Array.isArray(d.justification)?d.justification.filter(reason=>typeof reason==='string'):[])]);
+  if (context && !labels.length && !reasons.length && !factors.length && !d.if_ignored) return '';
   return `<section class="decision-panel${context?' decision-context-panel':''}" data-ink="${tone}" aria-labelledby="order-decision-title"${context?'':' data-testid="order-decision"'}>
-    ${context ? '<h2 id="order-decision-title">Estado e fundamentação</h2>' : `<div class="decision-action">
+    ${context ? '<h2 id="order-decision-title">Fundamentação</h2>' : `<div class="decision-action">
       <div><h2 id="order-decision-title">${icon('ListChecks',18)}Próxima ação</h2>
         <p><strong>${html(summary.action)}</strong></p>
         ${summary.reason && summary.reason !== summary.action ? `<p class="decision-reason">${html(summary.reason)}</p>` : ''}
@@ -69,9 +77,9 @@ export function orderDecision(order, shortcut = '', context = false) {
       ${priority && !order.is_closed ? `<div class="decision-priority"><small>Prioridade automática</small>${badge(priority.label+' · '+priority.score+'/100',priority.tone)}</div>` : ''}
       ${shortcut}
     </div>`}
-    ${labels.length ? `<dl class="decision-dimensions decision-states" aria-label="Estados independentes" data-testid="order-states">${labels.map(([key,label,value,stateTone])=>`<div data-state-dimension="${key}" data-ink="${stateTone}"><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
-    ${(blockers.length || evidence.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
-      ${blockers.length || evidence.length ? `<ul>${[...blockers,...evidence].map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
+    ${labels.length ? renderStates(labels,options) : ''}
+    ${(reasons.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
+      ${reasons.length ? `<ul>${reasons.map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
       ${d.if_ignored ? `<p><strong>Se ninguém agir:</strong> ${html(d.if_ignored)}</p>` : ''}
       ${factors.length ? `<dl class="decision-dimensions" aria-label="Fatores de prioridade">${factors.map(([key,label])=>
         `<div><dt>${label}</dt><dd>+${html(d.factors[key])} pontos</dd></div>`).join('')}</dl>` : ''}

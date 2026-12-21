@@ -46,15 +46,27 @@ export function capture(app, form) {
   w.changed = true;
   app.markDirty();
 }
+// Keep order previews in sync with the assignment rules applied when saving.
+export function wizardOwner(app) {
+  const {draft:d,assistance} = app.orderWizard;
+  const {tenant,user} = app.session;
+  if (d.assignee_id) return app.member(d.assignee_id)?.name ||
+    assistance.members?.find(m=>m.id===d.assignee_id || m.user_id===d.assignee_id)?.name ||
+    d.assignee_name || (d.assignee_id===user.id || d.assignee_id===user.user_id ? user.name : 'Colaborador selecionado');
+  if (d.id && !assistance.can_assign) return 'Por atribuir';
+  if (!d.id && assistance.can_assign && tenant.operational_rules?.auto_assign) return 'A atribuir automaticamente ao guardar';
+  return user.name;
+}
+
 export function warnings(app) {
   const w = app.orderWizard, d = w.draft, result = [];
   if (!d.customer_id) result.push(['blue','Cliente não definido','Pode associar um cliente mais tarde.']);
   const complete = completionFromDraft(d);
   if (!complete && !d.due_date) result.push(['amber','Sem prazo de entrega ou levantamento','A encomenda não aparecerá no calendário de entregas.']);
   else if (!complete && d.due_date < app.clock.date) result.push(['red','A data prevista já passou','A encomenda ficará assinalada como atrasada se estiver em aberto.']);
-  if (w.assistance.can_assign && !d.assignee_id) result.push(['amber','Sem responsável','Ninguém fica diretamente responsável por acompanhar este pedido.']);
+  if (!w.assistance.can_assign && d.id && !d.assignee_id) result.push(['amber','Sem responsável','Ninguém fica diretamente responsável por acompanhar este pedido.']);
   if (!w.quote && completionRequired(app.status(d.status_id)) && !complete) result.push(['red','Confirmação de entrega em falta','Registe a entrega ou levantamento antes de escolher este estado.']);
-  if (app.status(d.status_id)?.closed) result.push(['blue','Está selecionado um estado final','A encomenda ficará fechada e não contará nos pedidos em aberto.']);
+  if (!w.quote && app.status(d.status_id)?.closed) result.push(['blue','Está selecionado um estado final','A encomenda ficará fechada e não contará nos pedidos em aberto.']);
   return result;
 }
 export function titleSuggestion(draft) {

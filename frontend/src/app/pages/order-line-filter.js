@@ -21,8 +21,8 @@ export function lineFilterBar(order, summary) {
   const shown=summary.rows.length;
   return `<div class="period-switch" role="group" aria-label="Filtrar artigos por quantidades">${Object.entries(lineFilters).map(([key,title])=>
     `<button type="button" data-act="order-line-filter" data-value="${key}" data-id="${html(order.id)}"
-      aria-controls="order-item-list" aria-pressed="${summary.active===key}" data-testid="order-line-filter-${key}">${title}<span>${summary.counts[key]}</span></button>`).join('')}</div>
-    <p class="muted" role="status">${shown} de ${summary.counts.all} linhas</p>`;
+      aria-controls="order-item-list" aria-pressed="${summary.active===key}" data-testid="order-line-filter-${key}">${title}${key==='all' ? '' : `<span>${summary.counts[key]}</span>`}</button>`).join('')}</div>
+    ${summary.active==='all' ? '' : `<p class="muted" role="status">${shown} de ${summary.counts.all} linhas</p>`}`;
 }
 
 export function changeLineFilter(app, el) {

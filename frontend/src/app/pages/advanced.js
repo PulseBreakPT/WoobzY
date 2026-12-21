@@ -24,7 +24,7 @@ function attentionRow(flag) {
   return `<article class="order-flag amber">
     <strong>${html(title)}</strong>
     <p>${html(flag.action)}</p>
-    ${flag.items?.length ? `<ul>${flag.items.map(item => `<li><span>${html(item.name)}</span><b>${quantity(item.missing)} por receber</b></li>`).join('')}</ul>` : ''}
+    ${!missing && flag.items?.length ? `<ul>${flag.items.map(item => `<li><span>${html(item.name)}</span><b>${quantity(item.missing)} por receber</b></li>`).join('')}</ul>` : ''}
   </article>`;
 }
 export function advancedDetail(app) {
