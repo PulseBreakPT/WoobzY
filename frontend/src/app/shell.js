@@ -89,7 +89,7 @@ export function shell(app, body) {
 }
 export function dialogFrame(title, body) {
   return `<div class="modal-head"><h2 id="modal-heading" data-testid="modal-title">${html(title)}</h2>${glyph('close','Fechar','X')}</div>
-    <div class="discard" hidden>Sair sem guardar as alterações?<div class="actions">${button('stay','Continuar a editar','','secondary')+button('discard','Sair','','primary')}</div></div>
+    <div class="discard" hidden><span id="discard-question">Sair sem guardar as alterações?</span><div class="actions">${button('stay','Continuar a editar','','secondary','','','aria-describedby="discard-question"')+button('discard','Sair','','primary','','','aria-describedby="discard-question"')}</div></div>
     <div class="modal-body">${body}</div>`;
 }
 export function accountBody(app) {

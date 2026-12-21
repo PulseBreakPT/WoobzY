@@ -1,3 +1,4 @@
+import {discardGuard} from './discard-guard.js';
 // Controlador: sessão, rotas, diálogo partilhado, avisos e encaminhamento de eventos para as páginas.
 import {installSiteSelects} from './ui-select.js';
 import {installSiteDateTime} from './ui-date-time.js';
@@ -24,6 +25,7 @@ export function mountApp(host, bridge) {
   setBridge(bridge);
   if (!controlsInstalled) { installSiteSelects(); installSiteDateTime(); controlsInstalled = true; }
   const modal = document.getElementById('modal'), toastBox = document.getElementById('toast');
+  const unsaved = discardGuard(modal);
   const abort = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
@@ -141,6 +143,7 @@ export function mountApp(host, bridge) {
   }
   function dismiss() {
     dirty = false; pending = null;
+    unsaved.reset();
     if (modal.open) modal.close();
     modal.innerHTML = ''; modal.className = '';
     if (focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
@@ -148,6 +151,7 @@ export function mountApp(host, bridge) {
   function pop(title, body, style = '') {
     if (!modal.open) focusBefore = document.activeElement;
     dirty = false;
+    unsaved.reset();
     modal.className = style;
     modal.innerHTML = dialogFrame(title, body);
     if (!modal.open) modal.showModal();
@@ -156,10 +160,7 @@ export function mountApp(host, bridge) {
   }
   function close() {
     if (!dirty) return dismiss();
-    const panel = modal.querySelector('.discard');
-    panel.hidden = false;
-    modal.scrollTop = 0;
-    panel.querySelector('button').focus();
+    unsaved.show();
   }
   function confirm({title, text, label, run}) {
     pop(title, `<p class="paragraph">${html(text)}</p><div class="actions">${button('close','Cancelar','','secondary')}${button('confirm-run',label,'','primary')}</div>`);
@@ -236,7 +237,7 @@ export function mountApp(host, bridge) {
         origin.row='order-row-'+origin.id;
         return go('encomendas/'+origin.id,'replace');
       },
-      close, stay: () => { modal.querySelector('.discard').hidden = true; }, discard: dismiss,
+      close, stay: () => unsaved.resume(), discard: dismiss,
       retry: () => route(),
       'confirm-run': async () => { const run = pending; pending = null; if (run) { await run(); } if (modal.open && !pending) dismiss(); },
       'show-tools': (_, el) => pop(el.getAttribute('aria-label'), `<div class="tool-choices">${el.nextElementSibling.innerHTML}</div>`, 'tools-dialog'),
@@ -295,7 +296,7 @@ export function mountApp(host, bridge) {
       if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) close();
     }
   });
-  on(modal, 'cancel', event => { event.preventDefault(); close(); });
+  on(modal, 'cancel', event => { event.preventDefault(); if (!unsaved.resume()) close(); });
   on(document, 'submit', async event => {
     const form = event.target;
     if (!inside(form)) return;
@@ -321,6 +322,11 @@ export function mountApp(host, bridge) {
     if (el.dataset?.input) inputs[el.dataset.input]?.(app, el);
   });
   on(document, 'keydown', event => {
+    if (event.key==='Escape' && modal.open && dirty && !event.isComposing && !event.defaultPrevented) {
+      event.preventDefault();
+      if (!event.repeat && !unsaved.resume()) close();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='k' && app.session?.tenant) {
       event.preventDefault();
       if (!modal.open) actions.search(app);
