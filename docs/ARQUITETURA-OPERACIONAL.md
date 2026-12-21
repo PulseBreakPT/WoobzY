@@ -60,3 +60,15 @@ Validar autenticação e isolamento cruzado em staging, fluxos concorrentes em
 MongoDB, restauro (incluindo binários), testes de carga e monitorização. Ligar
 cada fornecedor externo apenas com conta, regras e destino aprovados. Nunca
 testar integrações com transações de clientes reais.
+
+### Ficha orientada à próxima ação
+
+A atenção principal depende de dados observados, não apenas da pontuação.
+Bloqueios reais e quantidades incoerentes vêm antes de ações de rotina.
+Se a entrega estiver registada, um saldo pendente vem antes da atribuição
+de responsável e do fecho. Atrasos de fornecedor e do prazo ao cliente
+têm tratamentos distintos. Entrega parcial só é sugerida quando existe
+pelo menos uma linha com unidades fisicamente recebidas e por entregar.
+Encomendas fechadas mostram contexto e histórico sem ação operacional.
+A API devolve a ação, a evidência legível e a ordem recomendada das
+secções; o frontend mantém o mesmo percurso visual e por teclado.
