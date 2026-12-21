@@ -1,3 +1,4 @@
+import {contactFactValue} from './order-customer-contact.js';
 import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
 import {customerContactHistory} from './customer-contact-history.js';
@@ -79,6 +80,24 @@ async function editor(app, page, id = '') {
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`);
 }
+function additionalContacts(row) {
+  return Array.isArray(row?.contacts) ? row.contacts.filter(c=>c?.name && (c.email||c.phone)).slice(0,20) : [];
+}
+
+export function contactDirectory(row, page) {
+  const principal=page==='fornecedores' ? 'Contacto geral' : 'Contacto principal';
+  const person=page==='fornecedores' ? row.contact_person : [row.first_name,row.last_name].filter(Boolean).join(' ');
+  const card=(entry,title='')=>`<div class="record-row"><div class="record-main">
+    ${title?`<small>${title}</small>`:''}<strong>${html(entry.name || principal)}</strong>
+    <div class="heading-actions">${entry.phone?contactFactValue('Telemóvel',entry.phone):''}
+    ${entry.email?contactFactValue('Email',entry.email):''}</div></div></div>`;
+  const contacts=additionalContacts(row);
+  return `<div data-testid="catalog-directory-contacts"><p class="state-caption"><b>${html(row.name)}</b></p>
+    ${row.email||row.phone?card({name:person,phone:row.phone,email:row.email},person?principal:''):''}
+    <h3>Contactos adicionais</h3>${recordList(contacts,entry=>card(entry),'contactos adicionais')}
+    <p class="field-help">O telefone e o email abrem a aplicação do dispositivo. Não é feita nenhuma chamada nem enviado um email automaticamente.</p></div>`;
+}
+
 function rowActions(app,page,row) {
   const links = [];
   if (page==='produtos' && app.session.tenant.shared_inventory===true) links.push(button('stock-product','Stock','Package','catalog-orders','',row.id));
@@ -98,6 +117,11 @@ function rowActions(app,page,row) {
     links.push(`<button type="button" class="catalog-orders" data-act="supplier-performance"
       data-value="${html(row.id)}" data-testid="supplier-performance-${html(row.id)}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
       ${icon('ChartNoAxesCombined',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
+  }
+  if (page!=='produtos' && app.can('catalog:read') && additionalContacts(row).length) {
+    const label='Contactos de '+row.name;
+    links.push(button('catalog-directory-contacts','','Contact','icon-btn',page,row.id,
+      `aria-label="${html(label)}" title="${html(label)}" aria-haspopup="dialog"`));
   }
   if (app.can('catalog:delete')) links.push(glyph('catalog-delete','Eliminar registo','Trash2','catalog-remove',row.id,page));
   return links.length ? `<div class="catalog-links">${links.join('')}</div>` : '';
@@ -169,6 +193,13 @@ export default {
       },
       'privacy-export':(app,el)=>download('/customers/'+el.dataset.value+'/privacy-export','dados-cliente.json'),
       async 'consent-open'(app,el){const id=el.dataset.value;app.consentCustomer=id;const d=await api('/customers/'+id+'/consent');app.pop('Consentimentos',form('consent-save',select('status','Decisão',[['granted','Concedido'],['withdrawn','Retirado'],['unknown','Desconhecido']],'unknown')+textField('purpose','Finalidade','','120',true)+textField('source','Origem / prova','','240',true)+'<p class="field-help">Registe a decisão real do cliente e a respetiva prova. O registo não substitui a avaliação de conformidade.</p>')+recordList(d.items.slice().reverse(),e=>`<div class="record-row"><span><strong>${html(e.purpose)} · ${html({granted:'Concedido',withdrawn:'Retirado',unknown:'Desconhecido'}[e.status])}</strong><small>${html(e.source)} · ${dateTime(e.at)}</small></span></div>`,'consentimentos'));},
+      'catalog-directory-contacts'(app,el) {
+        const {value:page,id}=el.dataset;
+        if (!['clientes','fornecedores'].includes(page) || app.ui.page!==page || !app.can('catalog:read')) return;
+        const row=state(app,page).items.find(entry=>entry.id===id);
+        if (!row || !additionalContacts(row).length) return;
+        app.pop('Contactos',contactDirectory(row,page),'state-dialog');
+      },
       'catalog-contact-add'(app,el) {
         const form=el.closest('#catalog-save'), group=el.closest('[data-company-contacts]'), list=group?.querySelector('[data-contact-list]');
         if (!form || !list || group.disabled || list.children.length>=MAX_CONTACTS) return;
