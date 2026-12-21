@@ -60,9 +60,9 @@ export async function saveStatus(app, form, data) {
   }
 }
 
-export function orderSections(app) {
+export function orderSections(app, sequence = null) {
   const {order, events, documents} = app.orderDetail;
-  const links = [];
+  let links = [];
   if (order.items?.length) {
     const complete = order.items.every(item=>item.qty>0 && item.delivered_qty>=item.qty);
     const started = order.items.some(item=>item.delivered_qty>0);
@@ -76,6 +76,12 @@ export function orderSections(app) {
   }
   if (!app.demo) links.push(['attachments','Documentos','Paperclip',documents.length===1?'1 ficheiro':documents.length+' ficheiros']);
   links.push(['history','Histórico','History',events.length===1?'1 registo':events.length+' registos']);
+  if (sequence) {
+    const all = new Map(links.map(link=>[link[0],link]));
+    all.set('context',['context','Contexto','ListChecks','Risco e tarefas']);
+    all.set('data',['data','Dados','Tag','Referências e morada']);
+    links = sequence.map(key=>all.get(key)).filter(Boolean);
+  }
   if (links.length < 2) return '';
   return `<nav class="order-jumps" aria-label="Ir para a secção">${links.map(([id,text,symbol,caption])=>
     `<button type="button" data-act="section-jump" data-value="${id}" data-testid="section-jump-${id}">
