@@ -13,7 +13,7 @@ não permite validar dependências reais e não serve para guardar dados de clie
 | 4 | Prioridade | Cálculo explicável de 0–100; pesos por empresa, configuráveis em Definições e pela API. A prioridade manual e a ordenação habitual não são substituídas. |
 | 5 | Próxima ação | Calculada no servidor e associada à encomenda, com causa, consequência e dependências. Não envia mensagens nem faz transições por conta própria. |
 | 6 | Clientes | Catálogo, contactos e encomendas associadas. Histórico comercial e de contactos ainda não cobre todos os canais, reclamações e preferências. |
-| 7 | Fornecedores | Média, mediana, pontualidade e dimensão da amostra; amostras limitadas às encomendas visíveis. Indicadores de danos, comunicações e receções parciais históricas ainda não são completos. |
+| 7 | Fornecedores | Média, mediana, pontualidade, dimensão da amostra e cobertura dos prazos por linha totalmente recebida; amostras limitadas às encomendas visíveis. Indicadores de danos, comunicações e receções parciais históricas ainda não são completos. |
 | 8 | Previsão | Mediana e alertas de histórico disponíveis; não são probabilidades calibradas. Não inferir ruturas ou prever operacionalmente sem dados de stock e qualidade suficientes. |
 | 9 | Finanças | Pagamentos/reembolsos manuais e idempotentes, saldos em cêntimos. Motor de impostos, margens, aprovações, reconciliação externa e faturação fiscal por integrar. |
 | 10 | Stock | Reservas por encomenda existentes. [Piloto de stock partilhado](STOCK-PARTILHADO.md) com reserva atómica e libertação no cancelamento em demonstração; sem operação real ou integração externa. |

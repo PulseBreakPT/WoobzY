@@ -108,6 +108,9 @@ def supplier_statistics(orders, supplier_ids, *, include_distribution=False, tim
         tz = ZoneInfo("Europe/Lisbon")
     result = {sid: {"sample": 0, "late": 0, "lead_days_total": 0, "lead_sample": 0} for sid in supplier_ids}
     lead_samples = {sid: [] for sid in supplier_ids}
+    if include_distribution:
+        for stats in result.values():
+            stats["complete_dated_lines"] = 0
     for order in orders:
         created = _business_date(order.get("created_at"), tz)
         for i in order.get("items", []):
@@ -117,6 +120,8 @@ def supplier_statistics(orders, supplier_ids, *, include_distribution=False, tim
             received = _business_date(i.get("received_on"), tz) or _business_date(i.get("received_at"), tz)
             if received is None or (created is not None and received < created):
                 continue
+            if include_distribution:
+                result[sid]["complete_dated_lines"] += 1
             due = _business_date(i.get("supplier_due"), tz)
             if due is not None:
                 result[sid]["sample"] += 1

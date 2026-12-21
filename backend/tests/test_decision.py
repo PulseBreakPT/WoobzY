@@ -145,3 +145,17 @@ def test_overdue_but_ready_prioritizes_handover_instead_of_waiting_for_new_date(
     assert result["focus"]["code"] == "confirm_handover"
     assert result["focus"]["tone"] == "red"
     assert result["section_order"][0] == "items"
+
+
+def test_supplier_due_coverage_counts_completed_dated_lines_only():
+    from operational import supplier_statistics
+    line = {"supplier_id": "s", "qty": 2, "received_qty": 2, "received_on": "2026-12-20"}
+    order = {"created_at": "2026-12-10", "items": [
+        {**line, "supplier_due": "2026-12-19"}, line,
+        {**line, "received_qty": 1}, {**line, "received_on": ""}, {**line, "received_on": "2026-12-09"},
+        {**line, "supplier_id": "other"},
+    ]}
+    stats = supplier_statistics([order], {"s"}, include_distribution=True)["s"]
+    assert stats["complete_dated_lines"] == 2
+    assert (stats["sample"], stats["late"], stats["lead_sample"]) == (1, 1, 2)
+    assert "complete_dated_lines" not in supplier_statistics([order], {"s"})["s"]
