@@ -148,16 +148,25 @@ def register(kind: str):
 
     @router.put(f"/{kind}/{{item_id}}", name=f"update_{kind}")
     async def update_item(item_id: str, body: dict = Body(...), p: Principal = Depends(require("catalog:write"))):
+        repo = p.repo(kind)
+        match = {"id": item_id}
+        previous = None
         if kind in ("customers", "suppliers"):
-            previous = await p.repo(kind).find_one({"id": item_id})
+            previous = await repo.find_one(match)
             if not previous:
                 not_found(spec["label"])
+            version = previous.get("updated_at")
+            if "expected_updated_at" in body and body["expected_updated_at"] != version:
+                raise HTTPException(409, "Outra alteração foi guardada. Fecha e reabre a ficha para rever a versão mais recente.")
+            match["updated_at"] = version
             body = {**previous, **body}
         changes = {**await _clean(p, kind, body), "updated_at": now_iso()}
-        result = await p.repo(kind).update_one({"id": item_id}, {"$set": changes})
-        if result.matched_count == 0:
+        result = await repo.update_one(match, {"$set": changes})
+        if not result.matched_count:
+            if previous is not None:
+                raise HTTPException(409, "O registo mudou entretanto. Fecha e reabre a ficha antes de voltar a guardar.")
             not_found(spec["label"])
-        return _view(await p.repo(kind).find_one({"id": item_id}))
+        return _view({**previous, **changes} if previous is not None else await repo.find_one({"id": item_id}))
 
     @router.delete(f"/{kind}/{{item_id}}", name=f"delete_{kind}")
     async def delete_item(item_id: str, p: Principal = Depends(require("catalog:delete"))):
