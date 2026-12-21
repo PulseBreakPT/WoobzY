@@ -1,3 +1,4 @@
+import {orderDamageActions,orderDamageForms} from './order-damage.js';
 import {html} from '../ui.js';
 import {form,textField} from './shared.js';
 import {orderCompletionActions,orderCompletionForms} from './order-completion.js';
@@ -46,6 +47,7 @@ export default {
     ...orderCancellationActions,
     ...orderCompletionActions,
     ...orderContactActions,
+    ...orderDamageActions,
     ...orderSummaryActions,
     'status-choose': statusChooser,
     'order-line-filter': changeLineFilter,
@@ -112,6 +114,7 @@ export default {
     ...orderCancellationForms,
     ...orderCompletionForms,
     ...orderContactForms,
+    ...orderDamageForms,
     'order-filter': (app, el, data) => {
       if (data.due_from && data.due_to && data.due_from > data.due_to) {
         el.querySelector('#order-fields').hidden = false;
