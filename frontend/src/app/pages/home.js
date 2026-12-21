@@ -101,7 +101,18 @@ async function selectDay(app,date,refresh=false) {
 }
 
 function activity(data) {
-  return `<section class="dashboard-section activity-section">${sectionHead('Últimos movimentos')}<div class="activity-feed">${data.recent.slice(0,5).map(event => `<button class="activity-entry" data-act="go" data-value="encomendas/${html(event.order_id)}" data-testid="activity-${html(event.id)}"><span class="activity-avatar">${html(initials(event.user_name))}</span><span><strong>${html(event.user_name)}</strong><span class="activity-text">${html(event.text)}</span><small><b>${html(event.number)}</b> · ${ago(event.at)}</small></span></button>`).join('') || `<div class="compact-empty" data-testid="dashboard-activity-empty">${icon('History',28)}<strong>A história começa aqui</strong><p>As alterações da equipa ficam registadas neste espaço.</p></div>`}</div></section>`;
+  const rows=data.recent.slice(0,5).map(event => `<button type="button" class="activity-entry" data-act="go"
+      data-value="encomendas/${html(event.order_id)}" data-testid="activity-${html(event.id)}">
+      <span class="activity-avatar">${html(initials(event.user_name))}</span>
+      <span class="activity-copy"><strong>${html(event.user_name)}</strong>
+        <small><b>${html(event.number)}</b> · ${ago(event.at)}</small>
+        <span class="activity-text">${html(event.text)}</span>
+      </span>
+    </button>`).join('');
+  return `<section class="dashboard-section activity-section">${sectionHead('Últimos movimentos')}
+    <div class="activity-feed">${rows || `<div class="compact-empty" data-testid="dashboard-activity-empty">
+      ${icon('History',28)}<strong>A história começa aqui</strong><p>As alterações da equipa ficam registadas neste espaço.</p>
+    </div>`}</div></section>`;
 }
 export default {
   async load(app, current) {
@@ -135,7 +146,7 @@ export default {
           ${balances(data)}
         </div>
       </div>
-      <div class="dashboard-analysis"><section class="dashboard-section">${sectionHead('Encomendas por estado',`<span class="section-tag">${data.counts.total} no total</span>`)}${statusChart(app, data)}</section>${activity(data)}</div>
+      <div class="dashboard-analysis"><section class="dashboard-section">${sectionHead('Encomendas por estado')}${statusChart(app, data)}</section>${activity(data)}</div>
       ${workload(data)}`;
   },
   actions: {

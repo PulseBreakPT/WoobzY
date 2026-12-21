@@ -1,6 +1,7 @@
 import {badge, button, createButton, empty, field, html, icon, moreActions, pageHeading, searchBox, select, submit} from '../ui.js';
 import {duePeriod, dueText, initials, localDate, money} from '../model.js';
 import {choices, errorBox, pager, recordList} from './shared.js';
+import {fulfilment} from './fulfilment.js';
 
 const periods = [['','Todas'],['open','Em aberto'],['pending','Por entregar / levantar'],['today','Hoje'],
   ['late','Em atraso'],['week','Próximos 7 dias'],['no_due','Em aberto sem prazo'],['closed','Fechadas'],
@@ -88,7 +89,7 @@ function row(app, order) {
   const fullDeadline = dueText(order,app.clock.date);
   const [deadline,date] = fullDeadline.split(' · ');
   const risk = order.blocked ? 'Bloqueada' : order.operational?.level === 'high' && due !== 'late' ? 'Risco elevado' : '';
-  return `<button type="button" class="order-line ${due}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="order-row-${html(order.id)}">
+  return `<div class="order-entry"><button type="button" class="order-line ${due}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="order-row-${html(order.id)}">
     <span class="order-id"><b>${html(order.number)}</b>${priority ? badge(priority.name,priority.tone) : ''}</span>
     <strong class="order-name" title="${html(order.title)}">${html(order.title)}</strong>
     <span class="order-client" title="${html(customer)}">${html(customer)}</span>
@@ -98,7 +99,7 @@ function row(app, order) {
       <span class="order-due" title="${html(fullDeadline)}">${icon('Clock3',14)}<span>${html(deadline)}${date ? `<span class="due-date"> · ${html(date)}</span>` : ''}</span></span>
     </span>
     <strong class="order-price">${money(order.total)}</strong>${icon('ChevronRight',17)}
-  </button>`;
+  </button>${fulfilment(order)}</div>`;
 }
 
 export function orderList(app, selection) {

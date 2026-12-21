@@ -1,5 +1,5 @@
 import {api,download,query} from '../api.js';
-import {badge,button,field,html,pageHeading,select,createButton,searchBox,moreActions,glyph} from '../ui.js';
+import {badge,button,field,html,icon,pageHeading,select,createButton,searchBox,moreActions,glyph} from '../ui.js';
 import {dateTime,localDate,money,quantity} from '../model.js';
 import {checkbox,form,pager,recordList,textarea,textField} from './shared.js';
 import {openOrderEditor} from './order-editor.js';
@@ -11,7 +11,12 @@ export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
   return pageHeading('Orçamentos','',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
     `<form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>` +
-    recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}"><span class="record-main"><strong>${html(q.number)} · ${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>${badge(states[q.state],tones[q.state])}<strong>${money(q.total)}</strong></button>`,'orçamentos')+
+    recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
+      <span class="quote-key">${icon('FileText',16)}${html(q.number)}</span>
+      <span class="record-main"><strong>${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>
+      <span class="quote-date">${icon('CalendarDays',15)}${q.due_date?'Prazo '+html(localDate(q.due_date)):'Sem prazo'}</span>
+      ${badge(states[q.state],tones[q.state])}<strong>${money(q.total)}</strong>${icon('ChevronRight',16)}
+    </button>`,'orçamentos')+
     pager('quote-page',f.offset||0,d.total);
 }
 export function quoteDetail(app) {

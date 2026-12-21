@@ -22,7 +22,10 @@ export const pageHeading = (title,note='',actions='') =>
 export const segments = (label,act,current,items) =>
   `<div class="segments" role="group" aria-label="${label}">${items.map(([value,title,ic])=>
     button(act,title,ic,'segment'+(value===current?' active':''),value,'',`aria-pressed="${value===current}"`)).join('')}</div>`;
-export const loading = () => `<section class="card panel loading-card" role="status" data-testid="loading"><span class="spinner"></span>A carregar…</section>`;
+export const loading = () => `<section class="loading-card" role="status" data-testid="loading">
+  <span>A carregar…</span>
+  <div aria-hidden="true">${'<i></i>'.repeat(3)}</div>
+</section>`;
 export const submit = (title,ic='Check',testid='form-submit') =>
   `<button class="btn primary" type="submit" data-testid="${testid}">${ic?icon(ic):''}${html(title)}</button>`;
 export function empty(ic,title,text,cta='') {

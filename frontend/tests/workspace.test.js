@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import home from '../src/app/pages/home.js';
 import settings from '../src/app/pages/settings.js';
+import {fulfilment,previewItems} from '../src/app/pages/fulfilment.js';
+import {statusChart} from '../src/app/pages/dashboard-charts.js';
 import {transitionHint,statusControl} from '../src/app/pages/order-workflow.js';
 import {searchResults} from '../src/app/overlays.js';
 import {orderList,removeFilter} from '../src/app/pages/order-list.js';
@@ -187,4 +189,43 @@ test('pesquisa identifica páginas, distingue registos e mostra prazos em segura
   assert.match(searchResults(app,'orcamentos',data),/data-value="encomendas\/orcamentos"/);
   assert.match(searchResults(app,''),/find-blocked/);
   assert.doesNotMatch(searchResults(workspace(),''),/find-blocked/);
+});
+
+test('pré-visualização distingue a receção de cada artigo do levantamento e omite pedidos já concluídos',()=>{
+  const order={id:'a',number:'1',title:'Filme e fita',delivery_required:false,items:[
+    {name:'<Rolo>',qty:4,received_qty:3,delivered_qty:1},
+    {name:'Caixa',qty:5,received_qty:5,delivered_qty:5}
+  ]};
+  assert.match(fulfilment(order),/Levantamento parcial/);
+  assert.match(fulfilment(order),/1 artigo por levantar/);
+  const items=previewItems(order);
+  assert.match(items,/Falta levantar 3/);
+  assert.match(items,/Por receber 1/);
+  assert.match(items,/&lt;Rolo&gt;/);
+  assert.doesNotMatch(items,/<Rolo>|NaN|undefined/);
+  assert.equal(fulfilment({...order,delivery_completed:true}),'');
+  assert.equal(fulfilment({...order,is_closed:true}),'');
+  assert.equal(fulfilment({items:[]}),'');
+  order.items=[{name:'Peça',qty:10,received_qty:10,delivered_qty:0}];
+  assert.match(fulfilment(order),/Receção completa/);
+});
+
+test('o menu de criação respeita as permissões de encomendas, orçamentos e catálogo',()=>{
+  const orders=quickBody(workspace(['order:create']));
+  assert.match(orders,/quote-new-quick/);
+  assert.match(orders,/order-new-quick/);
+  assert.doesNotMatch(orders,/catalog-new/);
+  const contacts=quickBody(workspace(['customer:create']));
+  assert.match(contacts,/catalog-new-clientes-quick/);
+  assert.doesNotMatch(contacts,/quote-new|order-new|fornecedores|produtos/);
+});
+
+test('o gráfico usa o total visível e trata um espaço sem encomendas',()=>{
+  const app=workspace();
+  app.session.tenant.statuses=[{id:'one',name:'Nova',tone:'blue'},{id:'two',name:'Entregue',tone:'green'}];
+  const chart=statusChart(app,{counts:{open:3,total:4},by_status:{one:3,two:1}});
+  assert.match(chart,/Fechadas<\/span><b>1<\/b>/);
+  assert.match(chart,/75%/);
+  assert.match(chart,/stroke-dashoffset="-75"/);
+  assert.doesNotMatch(statusChart(app,{counts:{open:0,total:0},by_status:{}}),/NaN|undefined|Infinity|stroke-dasharray/);
 });

@@ -252,7 +252,7 @@ export function mountApp(host, bridge) {
         target.scrollIntoView({block:'start'});
       },
       menu: () => pop('Menu', menuBody(app), 'drawer'),
-      quick: () => pop('Criar registo', quickBody(app)),
+      quick: () => pop('Criar registo', quickBody(app), 'create-dialog'),
       account: () => pop('A minha conta', accountBody(app)),
       help: () => pop('Ajuda rápida', helpBody),
       'text-size': () => {

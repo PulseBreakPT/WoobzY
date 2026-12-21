@@ -626,3 +626,60 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
   dialog.search-dialog .results {height:calc(94dvh - 158px)}
   .find-keys {display:none}
 }
+
+/* Indicadores calculados a partir da mesma lista que os filtros abrem. */
+.dashboard-analysis .dashboard-section:has(.status-analysis) {container:distribution / inline-size}
+.status-overview {display:grid;grid-template-columns: minmax(0,39%) minmax(0,1fr);align-items:center;gap:14px;padding-block:6px 16px}
+.status-ring {
+  position:relative;display:grid;align-content:center;justify-items:center;gap:1px;
+  width:100%;max-width:158px;aspect-ratio:1;justify-self:center;line-height:1.2;
+  border-radius:50%;font-variant-numeric:tabular-nums
+}
+.status-ring svg {position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none}
+.status-ring circle {stroke:var(--mark,var(--hover));stroke-width:11}
+.status-ring strong {font:700 clamp(1.1rem,7cqi,1.9rem)/1.1 var(--big);letter-spacing:-.04em;max-width:74%;overflow-wrap:anywhere}
+.status-ring small {font-size:.75rem;color:var(--muted)}
+.status-ring:hover strong, .status-pair button:hover {color:var(--red-ink)}
+.status-pair button {
+  display:flex;align-items:center;text-align:left;width:100%;gap:8px;
+  padding:10px 0;font-size:.875rem;min-height:48px;color:var(--second)
+}
+.status-pair button + button {border-top:1px solid var(--rule)}
+.status-pair b {margin-left:auto;font:700 1.15rem var(--big);font-variant-numeric:tabular-nums}
+.status-pair .icon {color:var(--muted)}
+.status-legend {border-top:1px solid var(--edge);padding-top:8px}
+.workspace .status-legend-row {padding:8px;border-radius:10px;overflow-wrap:anywhere;font-size:.875rem}
+.status-legend-row strong {font-variant-numeric:tabular-nums}
+.status-legend-row .status-dot {width:9px;height:9px}
+.status-legend-row:hover {background:var(--wash);color:var(--mark)}
+@container distribution (min-width:530px) {
+  .status-analysis {display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);align-items:center;gap:6%}
+  .status-overview {grid-template-columns:1fr;padding-block:0}
+  .status-legend {border-top:none;padding:0}
+}
+@container distribution (max-width:295px) {
+  .status-overview {gap:10px}
+  .status-pair button {gap:4px;font-size:.8125rem}
+  .status-pair .icon {display:none}
+}
+.workspace .workload-grid {grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px}
+.workload-grid .workload-person {background:var(--wash);border-radius:12px;padding:13px;border:1px solid transparent}
+.workload-person .activity-avatar {background:var(--paper)}
+.workload-person .workload-track {height:6px;margin-block:9px}
+.workload-track > span {background:linear-gradient(to right, var(--red-ink) var(--late),var(--second) var(--late));border-radius:8px}
+.workload-person.has-delay small {color:var(--red-ink);font-weight:700}
+.workload-person:hover {border-color:var(--edge)}
+.workload-grid .workload-person > b {font:700 1.4rem var(--big)}
+.workspace .activity-entry {padding:10px 0}
+.activity-copy {display:flex;flex-wrap:wrap;flex:1;align-items:baseline;gap:3px 8px;overflow-wrap:anywhere}
+.activity-copy small {margin-left:auto}
+.activity-copy .activity-text {flex-basis:100%;margin:0}
+.activity-feed .activity-entry {min-height:66px}
+.activity-feed .activity-entry:not(:last-child):before {bottom:-8px}
+.workspace .activity-entry strong {font-size:.875rem}
+.workspace .activity-entry small b {font-weight:700}
+.workspace .activity-entry:hover .activity-avatar {background:var(--warm);color:var(--red-ink)}
+.workspace .activity-entry .activity-text {line-height:1.42}
+@container workspace (width > 970px) {
+  .workspace .dashboard-analysis {grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr);gap:var(--gap)}
+}

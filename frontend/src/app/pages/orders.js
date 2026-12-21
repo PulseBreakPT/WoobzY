@@ -4,6 +4,7 @@ import {orderList,removeFilter} from './order-list.js';
 import {form} from './shared.js';
 import {editorActions, editorChanges, editorInputs, saveOrder} from './order-editor.js';
 import {saveStatus, statusChooser} from './order-workflow.js';
+import {previewItems} from './fulfilment.js';
 import {orderDetail} from './order-detail.js';
 import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
@@ -31,6 +32,15 @@ export default {
     ...commercialActions,
     ...advancedActions,
     'status-choose': statusChooser,
+    'order-inspect'(app,el) {
+      const order=app.orderList?.items.find(order=>order.id===el.dataset.value);
+      if (order) app.pop('Progresso dos artigos',previewItems(order),'state-dialog');
+    },
+    'order-inspect-open'(app,el) {
+      const row=app.host.querySelector(`[data-testid="order-row-${CSS.escape(el.dataset.value)}"]`);
+      app.dismiss();
+      row?.click();
+    },
     'toggle-filters'(app,el) {
       const fields = el.form.querySelector('#order-fields');
       fields.hidden = !fields.hidden;

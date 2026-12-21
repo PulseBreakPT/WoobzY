@@ -104,16 +104,23 @@ export function accountBody(app) {
     </div>`;
 }
 export function quickBody(app) {
-  const items = [];
-  if (app.can('order:create')) items.push(button('order-new','Nova encomenda','Package','quick-btn red','','quick'));
-  if (app.can('customer:create')) items.push(button('catalog-new','Novo cliente','Contact','quick-btn neutral','clientes','quick'));
-  if (app.can('catalog:write')) items.push(button('catalog-new','Novo fornecedor','Truck','quick-btn neutral','fornecedores','quick'),
-    button('catalog-new','Novo produto','Tag','quick-btn amber','produtos','quick'));
-  return `<div class="quick menu-quick">${items.join('')}</div>`;
+  const operation = app.can('order:create') ? `<div class="make-docs">
+    <button type="button" class="make-order" data-act="order-new" data-testid="order-new-quick">
+      ${icon('Package',24)}<strong>Nova encomenda</strong>${icon('ArrowUpRight',17)}
+    </button>
+    <button type="button" data-act="quote-new" data-testid="quote-new-quick">
+      ${icon('FileText',24)}<strong>Novo orçamento</strong>${icon('ArrowUpRight',17)}
+    </button>
+  </div>` : '';
+  const row = (key,title,ic) => `<button type="button" data-act="catalog-new" data-value="${key}" data-testid="catalog-new-${key}-quick">
+    ${icon(ic,19)}<strong>${title}</strong>${icon('ChevronRight',16)}</button>`;
+  const records = (app.can('customer:create') ? row('clientes','Novo cliente','Contact') : '') +
+    (app.can('catalog:write') ? row('fornecedores','Novo fornecedor','Truck') + row('produtos','Novo produto','Tag') : '');
+  return operation + (records ? `<div class="make-records">${records}</div>` : '');
 }
 export const helpBody = `<div class="help">
-  <h3>1. Saiba o que tratar primeiro</h3><p>No Painel, a área «Atenção» destaca atrasos, entregas de hoje, pedidos sem responsável e pedidos sem prazo. Selecione uma sugestão para abrir a lista correspondente. Não são feitas alterações automáticas.</p>
-  <h3>2. Registe e acompanhe um pedido</h3><p>Escolha «Nova encomenda», preencha o título, o estado e a prioridade e guarde. Para alterar os dados, abra a encomenda e escolha «Editar». Pode acrescentar notas no histórico. O botão de edição aparece apenas quando tem permissão.</p>
+  <h3>1. Saiba o que tratar primeiro</h3><p>No painel, toque num dia da agenda para ver as entregas e os levantamentos. Em «A tratar» encontra encomendas sem atividade, sem responsável ou sem prazo.</p>
+  <h3>2. Registe e acompanhe um pedido</h3><p>Escolha «Nova encomenda», preencha o título, o estado e a prioridade e guarde. Toque no estado da encomenda para o alterar ou em «Editar» para rever os restantes dados. Pode acrescentar notas no histórico. O botão de edição aparece apenas quando tem permissão.</p>
   <h3>3. Encontre o que procura</h3><p>Use «Pesquisar» no topo para encontrar um número, título, cliente ou referência. Em Encomendas, os botões «Abertas», «Hoje» e «Atraso» mostram grupos de pedidos. «Filtros» permite combinar datas, estado e responsável.</p>
   <h3>4. Trabalhe com a equipa</h3><p>O administrador cria convites na página Equipa. Cada pessoa entra com o email indicado e aceita o convite no Cais. Os avisos ficam na aplicação.</p>
   <h3>Leia com mais conforto</h3><p>O botão «A+» no topo aumenta o texto. Se preferir, pode mudar entre modo claro e escuro no menu. No telemóvel, use a barra inferior para navegar e «Menu» para encontrar as restantes páginas.</p>
