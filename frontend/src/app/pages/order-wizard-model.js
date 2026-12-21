@@ -1,4 +1,4 @@
-import {money, shift} from '../model.js';
+import {fold, money, shift} from '../model.js';
 
 export const STEP_LABELS = ['Pedido', 'Artigos e valor', 'Entrega', 'Revisão'];
 export const STEP_ICONS = ['Contact', 'Package', 'CalendarDays', 'CircleCheck'];
@@ -9,7 +9,7 @@ export function initialDraft(app, old) {
   return {location_id:'',title:'',customer_id:'',supplier_id:'',reference:'',items:[],total:0,
     status_id:tenant.statuses.find(s => !s.closed)?.id || tenant.statuses[0].id,
     priority_id:tenant.priorities.find(p => p.name.toLowerCase() === 'normal')?.id || tenant.priorities[0].id,
-    assignee_id:'',due_date:'',delivery_required:false,delivery_completed:false,delivery_address:'',notes:'',custom:{}, ...structuredClone(old),
+    assignee_id:'',due_date:'',delivery_required:false,delivery_completed:false,commercial_commitment:false,delivery_address:'',notes:'',custom:{}, ...structuredClone(old),
     items:(old.items || []).map(item => ({sku:'',ean13:'',supplier_id:'',...structuredClone(item)}))};
 }
 export function totals(draft) {
@@ -17,6 +17,13 @@ export function totals(draft) {
   const raw = lines.length ? lines.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.unit_price || 0), 0) : Number(draft.total || 0);
   return {lines:lines.length, quantity:lines.reduce((sum, item) => sum + Number(item.qty || 0),0),
     value:Math.round((raw + Number.EPSILON) * 100) / 100, valid:Number.isFinite(raw) && raw >= 0 && raw <= 10000000000};
+}
+export function completionFromDraft(draft) {
+  if (!draft.items.length) return !!draft.delivery_completed;
+  return !!draft.id && draft.items.every(item=>Number(item.qty)>0 && Number(item.delivered_qty || 0)>=Number(item.qty));
+}
+export function completionRequired(status) {
+  return !!status?.closed && (status.requires_delivery === true || ['entregue','levantada','levantado'].includes(fold(status.name).trim()));
 }
 export function capture(app, form) {
   const w = app.orderWizard, values = Object.fromEntries(new FormData(form));
@@ -26,12 +33,13 @@ export function capture(app, form) {
   if (w.step === 1 && app.session.tenant.fields.items) {
     w.draft.items = [...form.querySelectorAll('[data-item]')].map(row => {
       const value = key => values[`item_${row.dataset.item}_${key}`];
-      return {line_id:w.draft.items[Number(row.dataset.item)]?.line_id || null,product_id:value('product_id') || null,name:value('name') || '',sku:value('sku') || '',ean13:value('ean13') || '',supplier_id:value('supplier_id') || null,supplier_due:value('supplier_due') || null,qty:value('qty'),unit_price:value('unit_price')};
+      return {line_id:w.draft.items[Number(row.dataset.item)]?.line_id || null,delivered_qty:w.draft.items[Number(row.dataset.item)]?.delivered_qty || 0,product_id:value('product_id') || null,name:value('name') || '',sku:value('sku') || '',ean13:value('ean13') || '',supplier_id:value('supplier_id') || null,supplier_due:value('supplier_due') || null,qty:value('qty'),unit_price:value('unit_price')};
     });
   }
   if (w.step === 2) {
     if ('delivery_mode' in values) w.draft.delivery_required = values.delivery_mode === 'delivery';
-    w.draft.delivery_completed = values.delivery_completed === 'on';
+    if (!w.quote) w.draft.commercial_commitment = values.commercial_commitment === 'on';
+    if (!w.draft.items.length) w.draft.delivery_completed = values.delivery_completed === 'on';
   }
   for (const f of app.session.tenant.custom_fields || []) if ('custom_' + f.id in values) w.draft.custom[f.id] = values['custom_' + f.id];
   if (w.step === 3) w.duplicateConfirmed = values.confirm_duplicate === 'on';
@@ -41,10 +49,11 @@ export function capture(app, form) {
 export function warnings(app) {
   const w = app.orderWizard, d = w.draft, result = [];
   if (!d.customer_id) result.push(['blue','Cliente não definido','Pode associar um cliente mais tarde.']);
-  if (!d.delivery_completed && !d.due_date) result.push(['amber','Sem prazo de entrega ou levantamento','A encomenda não aparecerá no calendário de entregas.']);
-  else if (!d.delivery_completed && d.due_date < app.clock.date) result.push(['red','A data prevista já passou','A encomenda ficará assinalada como atrasada se estiver em aberto.']);
+  const complete = completionFromDraft(d);
+  if (!complete && !d.due_date) result.push(['amber','Sem prazo de entrega ou levantamento','A encomenda não aparecerá no calendário de entregas.']);
+  else if (!complete && d.due_date < app.clock.date) result.push(['red','A data prevista já passou','A encomenda ficará assinalada como atrasada se estiver em aberto.']);
   if (w.assistance.can_assign && !d.assignee_id) result.push(['amber','Sem responsável','Ninguém fica diretamente responsável por acompanhar este pedido.']);
-  if (app.status(d.status_id)?.closed && ['entregue','levantada','levantado'].includes(app.status(d.status_id)?.name?.toLowerCase()) && !d.delivery_completed) result.push(['red','Confirmação de entrega em falta','Confirme a entrega ou levantamento antes de guardar.']);
+  if (!w.quote && completionRequired(app.status(d.status_id)) && !complete) result.push(['red','Confirmação de entrega em falta','Registe a entrega ou levantamento antes de escolher este estado.']);
   if (app.status(d.status_id)?.closed) result.push(['blue','Está selecionado um estado final','A encomenda ficará fechada e não contará nos pedidos em aberto.']);
   return result;
 }
@@ -55,7 +64,7 @@ export function titleSuggestion(draft) {
 }
 export function suggestedPriority(app) {
   const d = app.orderWizard.draft, priorities = app.session.tenant.priorities;
-  if (d.delivery_completed || !d.due_date || d.due_date > shift(app.clock.date,1) || app.status(d.status_id)?.closed) return null;
+  if (completionFromDraft(d) || !d.due_date || d.due_date > shift(app.clock.date,1) || app.status(d.status_id)?.closed) return null;
   const candidate = priorities.at(-1);
   return candidate.id !== d.priority_id ? candidate : null;
 }
