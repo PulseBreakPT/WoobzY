@@ -2,7 +2,7 @@ import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
 import {api, ApiError, query} from '../api.js';
 import {loading} from '../ui.js';
 import {money, shift} from '../model.js';
-import {capture, completionFromDraft, completionRequired, initialDraft, titleSuggestion, totals} from './order-wizard-model.js';
+import {canCreateAnother, capture, completionFromDraft, completionRequired, initialDraft, titleSuggestion, totals} from './order-wizard-model.js';
 import {customerCard, deliveryAdvice, suggestTitle, wizardView} from './order-wizard-views.js';
 import {summary} from './order-wizard-review.js';
 
@@ -156,7 +156,7 @@ export const editorChanges = {
     sync(app);
   }
 };
-export async function saveOrder(app, element) {
+export async function saveOrder(app, element, _values, submitter) {
   const w=app.orderWizard;
   if (w.saving) return;
   capture(app,element);
@@ -167,6 +167,7 @@ export async function saveOrder(app, element) {
     w.step++; draw(app); return;
   }
   if (w.assistance.duplicates.length && !w.duplicateConfirmed) throw new ApiError(422,'Confirme que se trata de outra encomenda ou volte atrás para rever o título e a referência.');
+  const another=canCreateAnother(w,app.can('order:create')) && submitter?.form===element && submitter.dataset.afterSave==='another';
   w.saving=true;
   const d=w.draft, amount=totals(d);
   const body={request_id:w.requestId,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
@@ -174,6 +175,20 @@ export async function saveOrder(app, element) {
     status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{}:{commercial_commitment:!!d.commercial_commitment})};
   try {
     const saved=await api((w.quote?'/quotes':'/orders')+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});
-    app.dismiss(); await app.go((w.quote?'encomendas/orcamentos/':'encomendas/')+saved.id); app.toast(w.quote?'Orçamento guardado.':d.id?'Encomenda atualizada.':'Encomenda criada com sucesso.');
+    const success=w.quote ? 'Orçamento guardado.' : d.id ? 'Encomenda atualizada.' :
+      saved.number ? `Encomenda ${saved.number} criada.` : 'Encomenda criada com sucesso.';
+    if (!element.isConnected || app.orderWizard!==w) { app.toast(success); return; }
+    app.dismiss();
+    await app.go((w.quote?'encomendas/orcamentos/':'encomendas/')+saved.id);
+    if (another && app.ui.page==='encomendas' && app.ui.params[0]===saved.id && app.orderWizard===w && app.can('order:create')) {
+      try {
+        await openOrderEditor(app);
+        currentForm()?.elements.title?.focus();
+      } catch {
+        app.toast(success+' Não foi possível abrir o formulário seguinte.');
+        return;
+      }
+    }
+    app.toast(success);
   } finally { w.saving=false; }
 }

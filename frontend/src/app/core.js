@@ -307,7 +307,7 @@ export function mountApp(host, bridge) {
     const error = form.querySelector('.form-error');
     if (error) error.textContent = '';
     form.setAttribute('aria-busy', 'true');
-    try { await run(app, form, Object.fromEntries(new FormData(form))); }
+    try { await run(app, form, Object.fromEntries(new FormData(form)), event.submitter); }
     catch (failure) { report(failure, form); }
     finally { form.removeAttribute('aria-busy'); }
   });

@@ -1,5 +1,9 @@
 import {fold, money, shift} from '../model.js';
 
+export function canCreateAnother(wizard, canCreate) {
+  return !!(wizard && wizard.step===3 && !wizard.quote && !wizard.draft?.id && canCreate);
+}
+
 export const STEP_LABELS = ['Pedido', 'Artigos e valor', 'Entrega', 'Revisão'];
 export const STEP_ICONS = ['Contact', 'Package', 'CalendarDays', 'CircleCheck'];
 export const STEP_TONES = ['blue', 'amber', 'teal', 'green'];
