@@ -13,7 +13,7 @@ arquivo; eliminar é uma ação distinta, protegida pelo servidor.
 | Pagamentos | **Registar pagamento** deixa indicar sinal e preencher o saldo por receber. Referência/comprovativo pode ser anotada; reembolso é um registo separado. **Exportar movimentos CSV** guarda o histórico da ficha para perfis autorizados. | Ligação entre ficheiro comprovativo e movimento. Não são efetuadas transações monetárias. |
 | Comunicação | **Preparar mensagem** em **Mais**; **Registar tentativa sem resposta** no Histórico; consulta das tentativas no diretório de Clientes; telefone e email no diretório; acesso externo quando a instalação oferece esse módulo. | Envio integrado de SMS, WhatsApp e email; notificações externas dependem de serviços autorizados. |
 | Acompanhamento | Próxima ação no topo; risco, fundamentação e indicadores na ficha; **Gerar resumo** em **Mais** para uso interno. Regras nas Definições. | Escalamento manual e validação operacional dedicada; as regras atuais não são uma IA validada. |
-| Botões gerais | Guardar, voltar, fechar, cancelar formulários, limpar filtros e eliminar com confirmação quando permitido. | Guardar e criar outra, recuperação explícita de eliminação e desfazer transversal. |
+| Botões gerais | Guardar, voltar, fechar, cancelar formulários, limpar filtros e eliminar com confirmação quando permitido. **Guardar e criar outra** abre um formulário em branco só depois de a encomenda ser criada. | Recuperação explícita de eliminação e desfazer transversal. |
 
 Sem compras, permissões novas ou alterações ao WoobzY privado. Ver também
 [os 20 módulos](MODULOS-CAIS.md).

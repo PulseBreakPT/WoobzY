@@ -120,3 +120,10 @@
 .ean-read-status:empty {margin:0;padding:0}
 .ean-read-results:empty {display:none}
 .ean-read-status {overflow-wrap:anywhere}
+
+.wizard-submit-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0}
+.wizard-submit-actions > .btn {min-height:44px;white-space:normal}
+.order-wizard form[aria-busy=true] .wizard-submit-actions > button {pointer-events:none;opacity:.6}
+@media (max-width:480px) {
+  .wizard-submit-actions {flex-direction:column;align-items:stretch}
+}
