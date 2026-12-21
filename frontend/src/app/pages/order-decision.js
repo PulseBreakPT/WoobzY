@@ -11,6 +11,12 @@ const valueLabels = {
   risk:{none:'Normal',normal:'Normal',low:'Baixo',attention:'Atenção',medium:'Moderado',high:'Elevado',critical:'Crítico',urgent:'Elevado',watch:'A acompanhar'},
   block:{blocked:'Bloqueada',third_party:'Depende de terceiros',clear:'Livre'}
 };
+const valueTones = {
+  logistics:{delivered:'green',available:'green',partial_delivery:'amber',partial_receipt:'amber',awaiting_receipt:'amber'},
+  finance:{not_due:'green',paid:'green',partial:'amber',unpaid:'amber',refunded:'blue'},
+  risk:{low:'green',attention:'amber',medium:'amber',high:'red',critical:'red',urgent:'red',watch:'blue'},
+  block:{clear:'green',third_party:'amber',blocked:'red'}
+};
 const factorLabels = {overdue:'Prazo ultrapassado',near_due:'Prazo próximo',blocked:'Bloqueio',
   supplier_risk:'Risco do fornecedor',inactivity:'Sem atividade',commercial_commitment:'Compromisso comercial',
   missing_items:'Artigos em falta',manual_priority:'Prioridade manual'};
@@ -34,9 +40,10 @@ export function orderDecision(order, shortcut = '') {
   const summary = decisionSummary(order);
   if (!summary) return '';
   const d = order.decision, {priority} = summary;
+  const tone = order.blocked ? 'red' : priority?.tone || 'neutral';
   const labels = dimensions.map(([key,label])=>{
     const value = d.dimensions?.[key];
-    return [label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined];
+    return [label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
   })
     .filter(([_,value])=>typeof value === 'string' && value.trim());
   const blockers = (Array.isArray(d.blockers) ? d.blockers : []).map(value => {
@@ -48,7 +55,7 @@ export function orderDecision(order, shortcut = '') {
   }).filter(value=>typeof value === 'string' && value.trim());
   const factors = Object.entries(factorLabels).filter(([key])=>Number.isFinite(d.factors?.[key]) && d.factors[key]>0);
 
-  return `<section class="decision-panel" aria-labelledby="order-decision-title" data-testid="order-decision">
+  return `<section class="decision-panel" data-ink="${tone}" aria-labelledby="order-decision-title" data-testid="order-decision">
     <div class="decision-action">
       <div><h2 id="order-decision-title">${icon('ListChecks',18)}Próxima ação</h2>
         <p><strong>${html(summary.action)}</strong></p>
@@ -57,7 +64,7 @@ export function orderDecision(order, shortcut = '') {
       ${priority && !order.is_closed ? `<div class="decision-priority"><small>Prioridade automática</small>${badge(priority.label+' · '+priority.score+'/100',priority.tone)}</div>` : ''}
       ${shortcut}
     </div>
-    ${labels.length ? `<dl class="decision-dimensions" aria-label="Estados independentes">${labels.map(([label,value])=>`<div><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
+    ${labels.length ? `<dl class="decision-dimensions" aria-label="Estados independentes">${labels.map(([label,value,stateTone])=>`<div data-ink="${stateTone}"><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
     ${(blockers.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
       ${blockers.length ? `<ul>${blockers.map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
       ${d.if_ignored ? `<p><strong>Se ninguém agir:</strong> ${html(d.if_ignored)}</p>` : ''}

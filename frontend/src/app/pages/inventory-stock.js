@@ -32,7 +32,7 @@ export function inventoryView(current, line = false) {
   const rows = Array.isArray(recent) ? recent.slice(0,10) : [];
   return `<dl class="stock-balances" aria-label="Quantidades de stock">
       ${[...labels,...(line?[['line_reserved','Reservado para este artigo']]:[])].map(([key,title])=>
-        `<div><dt>${title}</dt><dd>${count(current[key])}</dd></div>`).join('')}
+        `<div data-ink="${Number(current[key])>0 ? (key==='available'?'green':key==='on_hand'?'blue':'amber') : 'neutral'}"><dt>${title}</dt><dd>${count(current[key])}</dd></div>`).join('')}
     </dl>
     ${kinds.length ? form('stock-save',`<div class="form-grid">
       ${select('kind','Movimento',kinds.map(key=>[key,movementNames[key]]),kinds[0])}

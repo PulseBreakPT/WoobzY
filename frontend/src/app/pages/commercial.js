@@ -42,8 +42,8 @@ export function paymentSection(app) {
     </div></div>
     <div class="payment-balance"><dl class="detail-grid">
       <div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div>
-      <div><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div>
-      <div><dt>Por receber</dt><dd>${money(p.outstanding_cents/100)}</dd></div>
+      <div data-ink="${p.paid_cents>0 ? 'green' : 'neutral'}"><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div>
+      <div data-ink="${p.outstanding_cents>0 ? 'amber' : p.outstanding_cents===0 ? 'green' : 'blue'}"><dt>${p.outstanding_cents<0?'Crédito':'Por receber'}</dt><dd>${money(Math.abs(p.outstanding_cents)/100)}</dd></div>
     </dl>${progress}</div>
     <p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>
     ${app.can('payment:manage') && movements.length ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}
