@@ -44,9 +44,9 @@ export function orderDecision(order, shortcut = '', context = false) {
   const tone = order.blocked ? 'red' : priority?.tone || 'neutral';
   const labels = dimensions.filter(([key])=>!(context && order.is_closed && ['risk','block'].includes(key))).map(([key,label])=>{
     const value = d.dimensions?.[key];
-    return [label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
+    return [key,label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
   })
-    .filter(([_,value])=>typeof value === 'string' && value.trim());
+    .filter(([,,value])=>typeof value === 'string' && value.trim());
   const blockers = (Array.isArray(d.blockers) ? d.blockers : []).map(value => {
     if (typeof value === 'string') return value;
     if (value?.kind==='explicit') return value.reason || 'Bloqueio registado';
@@ -69,7 +69,7 @@ export function orderDecision(order, shortcut = '', context = false) {
       ${priority && !order.is_closed ? `<div class="decision-priority"><small>Prioridade automática</small>${badge(priority.label+' · '+priority.score+'/100',priority.tone)}</div>` : ''}
       ${shortcut}
     </div>`}
-    ${labels.length ? `<dl class="decision-dimensions" aria-label="Estados independentes">${labels.map(([label,value,stateTone])=>`<div data-ink="${stateTone}"><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
+    ${labels.length ? `<dl class="decision-dimensions decision-states" aria-label="Estados independentes" data-testid="order-states">${labels.map(([key,label,value,stateTone])=>`<div data-state-dimension="${key}" data-ink="${stateTone}"><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
     ${(blockers.length || evidence.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
       ${blockers.length || evidence.length ? `<ul>${[...blockers,...evidence].map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
       ${d.if_ignored ? `<p><strong>Se ninguém agir:</strong> ${html(d.if_ignored)}</p>` : ''}
