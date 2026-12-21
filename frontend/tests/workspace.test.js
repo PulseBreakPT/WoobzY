@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import home from '../src/app/pages/home.js';
 import settings from '../src/app/pages/settings.js';
-import {orderList} from '../src/app/pages/order-list.js';
+import {transitionHint,statusControl} from '../src/app/pages/order-workflow.js';
+import {searchResults} from '../src/app/overlays.js';
+import {orderList,removeFilter} from '../src/app/pages/order-list.js';
 import {orderDetail} from '../src/app/pages/order-detail.js';
 import {mobileBar, quickBody, shell} from '../src/app/shell.js';
 
@@ -37,6 +39,17 @@ test('agenda mantém a data em português, a urgência e o acesso ao registo',()
   assert.match(page,/&lt;teste&gt;/);
   assert.match(page,/>Ter<\/span>/);
   assert.doesNotMatch(page,/undefined|NaN|data-act="order-new"/);
+  app.agenda={date:'2026-12-22',items:[{id:'two',number:'E02',title:'Móvel',due_date:'2026-12-22',delivery_required:false}],total:9};
+  const day=home.view(app);
+  assert.match(day,/data-testid="deadline-day-2026-12-22"[^>]+aria-pressed="true"/);
+  assert.match(day,/Ver as 9 encomendas/);
+  assert.match(day,/Limpar/);
+  assert.match(day,/Levantamento/);
+  assert.doesNotMatch(day,/encomendas\/one/);
+  app.agenda.items=[];
+  app.agenda.total=0;
+  assert.match(home.view(app),/Sem entregas ou levantamentos pendentes/);
+
 });
 
 test('ações das encomendas respeitam as permissões e os módulos, inclusive no menu',()=>{
@@ -123,4 +136,55 @@ test('progresso distingue unidades recebidas, entregues e pagamentos em cêntimo
   order.items[0].qty=0;
   order.payment={total_cents:0,paid_cents:0,outstanding_cents:0};
   assert.doesNotMatch(orderDetail(app),/<progress|NaN|undefined/);
+});
+
+test('retirar um filtro conserva o cliente e a pesquisa e repõe a paginação',()=>{
+  const app = workspace();
+  app.orderParty = {key:'customer',id:'17',name:'Loja & Filhos'};
+  const selection = Object.freeze({period:'pending',q:'mola',customer:'17',due_from:'2026-12-22',due_to:'2026-12-22',sort:'number',offset:30});
+  const page = orderList(app,selection);
+  assert.match(page,/data-testid="remove-date"/);
+  assert.match(page,/Cliente · Loja &amp; Filhos/);
+  assert.doesNotMatch(page,/data-testid="remove-due_from"/);
+  const next=removeFilter(selection,'date');
+  assert.deepEqual(next,{...selection,due_from:'',due_to:'',offset:0});
+  assert.equal(removeFilter(next,'sort').sort,'due');
+  assert.equal(removeFilter(next,'customer').customer,'');
+  assert.equal(selection.offset,30);
+});
+
+test('apenas um utilizador com permissão e uma ficha editável podem mudar o estado',()=>{
+  const app=workspace(['order:update']), reader=workspace();
+  const open={id:'aberta',name:'Em preparação',closed:false};
+  const done={id:'final',name:'Entregue',closed:true};
+  app.session.tenant.statuses=reader.session.tenant.statuses=[open,done];
+  const order={status_id:'aberta',can_edit:true,blocked:true,delivery_completed:false};
+  assert.doesNotMatch(statusControl(reader,order,open),/status-choose/);
+  assert.doesNotMatch(statusControl(app,{...order,can_edit:false},open),/status-choose/);
+  assert.match(statusControl(app,order,open),/status-choose/);
+  assert.ok(transitionHint(order,open).disabled);
+  assert.match(transitionHint(order,done).text,/bloqueio/);
+  order.blocked=false;
+  assert.ok(transitionHint(order,done).disabled);
+  assert.ok(transitionHint(order,{...done,name:'Final',requires_delivery:true}).disabled);
+  assert.ok(!transitionHint(order,{...done,name:'Cancelada'}).disabled);
+  order.delivery_completed=true;
+  assert.ok(!transitionHint(order,done).disabled);
+  assert.match(transitionHint({status_id:'final',is_closed:true},open).text,/Reabre/);
+});
+
+test('pesquisa identifica páginas, distingue registos e mostra prazos em segurança',()=>{
+  const app=workspace(['order:read']);
+  const data={customers:[{id:'a',name:'<Loja>'},{id:'b',name:'<Loja>'}],products:[],suppliers:[],
+    orders:[{id:'ord',number:'E1',title:'<Peça>',due_date:'2026-12-19',blocked:true}]};
+  const page=searchResults(app,'loja',data);
+  assert.match(page,/search-customers-a/);
+  assert.match(page,/search-customers-b/);
+  assert.match(page,/&lt;Peça&gt;/);
+  assert.match(page,/Bloqueada/);
+  assert.match(page,/2 dias em atraso/);
+  assert.doesNotMatch(page,/<Loja>|<Peça>/);
+  assert.match(searchResults(app,'orcamentos',data),/data-value="encomendas\/orcamentos"/);
+  assert.match(searchResults(app,''),/find-blocked/);
+  assert.doesNotMatch(searchResults(workspace(),''),/find-blocked/);
 });

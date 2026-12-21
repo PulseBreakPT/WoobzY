@@ -55,11 +55,11 @@ function validateStep(app, form) {
   if (w.step === 1 && w.draft.items.some(item => !item.name.trim())) throw new ApiError(422,'Indique uma descrição para cada artigo.');
   return true;
 }
-export async function openOrderEditor(app, old = {}, quote = false) {
+export async function openOrderEditor(app, old = {}, quote = false, step = 0) {
   app.pop(old.id ? 'Editar encomenda' : 'Nova encomenda',loading(),'order-editor');
   try {
     const [customers,suppliers,products] = await Promise.all([app.lookup('customers'),app.lookup('suppliers'),app.lookup('products')]);
-    app.orderWizard = {quote,requestId:crypto.randomUUID(),draft:initialDraft(app,old),step:0,customers,suppliers,products,changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
+    app.orderWizard = {quote,requestId:crypto.randomUUID(),draft:initialDraft(app,old),step,customers,suppliers,products,changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
       assistance:{can_assign:app.can('order:assign') || app.session.tenant.member_access === 'edit_all',members:[],duplicates:[]}};
     await assistance(app); draw(app);
   } catch(error) { app.dismiss(); throw error; }
@@ -72,6 +72,10 @@ export const editorActions = {
   },
   'order-new': app => openOrderEditor(app),
   'order-edit': app => openOrderEditor(app,app.orderDetail.order),
+  'order-schedule'(app) {
+    const {order} = app.orderDetail;
+    if (order.can_edit && !order.is_closed) return openOrderEditor(app,order,false,2);
+  },
   'order-back'(app) { const w = app.orderWizard; if (w.saving) return; capture(app,currentForm()); w.step = Math.max(0,w.step-1); draw(app); },
   'order-step'(app,el) { const w = app.orderWizard, target = Number(el.dataset.value); if (w.saving || target >= w.step) return; capture(app,currentForm()); w.step=target; draw(app); },
   'order-item-add'(app) { capture(app,currentForm()); const w=app.orderWizard; if (w.draft.items.length>=100) throw new ApiError(422,'Pode adicionar até 100 artigos.'); w.draft.items.push({product_id:null,name:'',sku:'',ean13:'',supplier_id:'',qty:1,unit_price:0}); draw(app,w.draft.items.length-1); },

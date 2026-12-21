@@ -1,33 +1,47 @@
 import {api, download, query} from '../api.js';
 import {field, html} from '../ui.js';
-import {orderList} from './order-list.js';
+import {orderList,removeFilter} from './order-list.js';
 import {form} from './shared.js';
 import {editorActions, editorChanges, editorInputs, saveOrder} from './order-editor.js';
+import {saveStatus, statusChooser} from './order-workflow.js';
 import {orderDetail} from './order-detail.js';
 import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
 
 const state = app => app.orderFilters ??= {q: '', period: '', status: '', priority: '', assignee: '', due_from: '', due_to: '', sort: 'due', offset: 0};
 export default {
-  async load(app) {
-    if (app.ui.params[0]==='orcamentos') {
-      if (app.ui.params[1]) app.quoteDetail=await api('/quotes/'+encodeURIComponent(app.ui.params[1]));
-      else app.quoteList=await api('/quotes'+query(app.quoteFilters || {}));
-    } else if (app.ui.params[0]) app.orderDetail = await api('/orders/' + encodeURIComponent(app.ui.params[0]));
-    else { app.orderList = await api('/orders' + query({...state(app), limit: 30})); app.openCount = app.orderList.counts.open; }
+  async load(app, current) {
+    const [id,quote] = app.ui.params;
+    if (id==='orcamentos') {
+      const result = await api(quote ? '/quotes/'+encodeURIComponent(quote) : '/quotes'+query(app.quoteFilters || {}));
+      if (current()) app[quote ? 'quoteDetail' : 'quoteList'] = result;
+    } else if (id) {
+      const result = await api('/orders/'+encodeURIComponent(id));
+      if (current()) app.orderDetail = result;
+    } else {
+      const result = await api('/orders'+query({...state(app),limit:30}));
+      if (!current()) return;
+      app.orderList = result;
+      app.openCount = result.counts.open;
+    }
   },
   view: app => app.ui.params[0]==='orcamentos' ? (app.ui.params[1]?quoteDetail(app):quoteList(app)) : app.ui.params[0] ? orderDetail(app) : orderList(app, state(app)),
   actions: {
     ...editorActions,
     ...commercialActions,
     ...advancedActions,
+    'status-choose': statusChooser,
     'toggle-filters'(app,el) {
       const fields = el.form.querySelector('#order-fields');
       fields.hidden = !fields.hidden;
       el.setAttribute('aria-expanded',String(!fields.hidden));
     },
     'order-period': (app, el) => { Object.assign(state(app), {period:el.dataset.value, offset:0}); return app.reload(); },
-    'order-reset': app => { delete app.orderFilters; return app.reload(); },
+    'order-unfilter': (app,el) => {
+      app.orderFilters=removeFilter(state(app),el.dataset.value);
+      return app.reload();
+    },
+    'order-reset': app => { delete app.orderFilters; delete app.orderParty; return app.reload(); },
     'order-page': (app, el) => { state(app).offset = Number(el.dataset.value); return app.reload(); },
     'order-export': app => download('/export/orders.csv' + query(state(app)), 'encomendas.csv'),
     'order-progress'(app,el) { const i=Number(el.dataset.value), order=app.orderDetail.order, item=order.items[i]; app.progressEdit={index:i,version:order.updated_at,id:order.id}; app.pop('Receção e entrega',form('progress-save',`<p>${html(item.name)} · ${item.qty} encomendadas</p>${field('received_qty','Quantidade recebida',item.received_qty || 0,`type="number" min="0" max="${item.qty}" step="any" required`)}${field('delivered_qty','Quantidade entregue',item.delivered_qty || 0,`type="number" min="0" max="${item.qty}" step="any" required`)}`)); },
@@ -35,7 +49,10 @@ export default {
     'document-download': (app, el) => download('/documents/' + el.dataset.id + '/download', el.dataset.value),
     'order-delete'(app, el) { app.confirm({title: 'Eliminar encomenda', text: 'A encomenda deixará de aparecer nas listas. Confirmar?', label: 'Eliminar', run: async () => { await api('/orders/' + el.dataset.id, {method: 'DELETE'}); await app.go('encomendas'); }}); }
   },
-  changes: editorChanges,
+  changes: {
+    ...editorChanges,
+    'status-select': (_,input) => { input.form.querySelector('[type=submit]').disabled=false; }
+  },
   inputs: editorInputs,
   forms: {
     ...commercialForms,
@@ -48,6 +65,7 @@ export default {
       }
       Object.assign(state(app), data, {offset: 0}); return app.reload();
     },
+    'status-save': saveStatus,
     'order-save': saveOrder,
     async 'progress-save'(app,el,data) { const p=app.progressEdit; await api(`/orders/${p.id}/progress`,{method:'POST',body:{index:p.index,received_qty:Number(data.received_qty),delivered_qty:Number(data.delivered_qty),expected_updated_at:p.version}}); app.dismiss(); await app.reload(); app.toast('Quantidades atualizadas.'); },
     async 'document-upload'(app,el) { const data=new FormData(el); await api(`/orders/${app.orderDetail.order.id}/documents`,{method:'POST',form:data}); await app.reload(); app.toast('Documento carregado.'); },

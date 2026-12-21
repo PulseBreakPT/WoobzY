@@ -27,10 +27,26 @@ async function editor(app, page, id = '') {
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`);
 }
+function rowActions(app,page,row) {
+  const links = [];
+  if (app.can('order:read') && page!=='produtos') {
+    const title = html('Ver encomendas de '+row.name);
+    links.push(`<button type="button" class="catalog-orders" data-act="catalog-orders" data-value="${page}"
+      data-id="${html(row.id)}" data-testid="catalog-orders-${html(row.id)}" title="${title}" aria-label="${title}">
+      ${icon('Package',18)}<span>Encomendas</span>${icon('ArrowUpRight',15)}</button>`);
+  }
+  if (app.can('catalog:delete')) links.push(glyph('catalog-delete','Eliminar registo','Trash2','catalog-remove',row.id,page));
+  return links.length ? `<div class="catalog-links">${links.join('')}</div>` : '';
+}
+
 function makePage(page) {
   const spec = specs[page];
   return {
-    async load(app) { const current = state(app, page); Object.assign(current, await api(`/${spec.kind}` + query({q: current.q, offset: current.offset, limit: 30}))); },
+    async load(app, current) {
+      const list = state(app, page);
+      const result = await api(`/${spec.kind}` + query({q:list.q, offset:list.offset, limit:30}));
+      if (current()) Object.assign(list, result);
+    },
     view(app) {
       const current = state(app, page);
       const add = app.can(spec.create) ? createButton('catalog-new', spec.singular, page) : '';
@@ -40,7 +56,7 @@ function makePage(page) {
           ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,page==='produtos'?'Nome ou referência':'Nome ou contacto','catalog-search-submit')}
           <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
         </form>` +
-        recordList(current.items, row => `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${page === 'produtos' ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${page === 'produtos' ? icon('Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong><small>${html(page === 'produtos' ? row.sku || 'Sem referência' : row.address || (row.tax_id ? 'NIF ' + row.tax_id : 'Sem morada definida'))}</small></button>${page === 'produtos' ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${app.can('catalog:delete') ? glyph('catalog-delete', 'Eliminar registo', 'Trash2', 'catalog-remove', row.id, page) : ''}</div>`, spec.title.toLowerCase()) + pager('catalog-page', current.offset, current.total);
+        recordList(current.items, row => `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${page === 'produtos' ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${page === 'produtos' ? icon('Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong><small>${html(page === 'produtos' ? row.sku || 'Sem referência' : row.address || (row.tax_id ? 'NIF ' + row.tax_id : 'Sem morada definida'))}</small></button>${page === 'produtos' ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`, spec.title.toLowerCase()) + pager('catalog-page', current.offset, current.total);
     }
   };
 }
@@ -53,6 +69,16 @@ export default {
       async 'consent-open'(app,el){const id=el.dataset.value;app.consentCustomer=id;const d=await api('/customers/'+id+'/consent');app.pop('Consentimentos',form('consent-save',select('status','Decisão',[['granted','Concedido'],['withdrawn','Retirado'],['unknown','Desconhecido']],'unknown')+textField('purpose','Finalidade','','120',true)+textField('source','Origem / prova','','240',true)+'<p class="field-help">Registe a decisão real do cliente e a respetiva prova. O registo não substitui a avaliação de conformidade.</p>')+recordList(d.items.slice().reverse(),e=>`<div class="record-row"><span><strong>${html(e.purpose)} · ${html({granted:'Concedido',withdrawn:'Retirado',unknown:'Desconhecido'}[e.status])}</strong><small>${html(e.source)} · ${dateTime(e.at)}</small></span></div>`,'consentimentos'));},
       'catalog-new': (app, el) => editor(app, el.dataset.value),
       'catalog-edit': (app, el) => editor(app, el.dataset.value, el.dataset.id),
+      'catalog-orders'(app,el) {
+        const page=el.dataset.value;
+        const key=page==='clientes'?'customer':page==='fornecedores'?'supplier':'';
+        if (!key || !app.can('order:read')) return;
+        const item=state(app,page).items.find(row=>row.id===el.dataset.id);
+        if (!item) return;
+        app.orderParty = {key, id:item.id, name:item.name};
+        app.orderFilters = {[key]:item.id,q:'',period:'',sort:'due',offset:0};
+        return app.go('encomendas');
+      },
       'catalog-page': (app, el) => { state(app, app.ui.page).offset = Number(el.dataset.value); return app.reload(); },
       'catalog-export': (app, el) => download(`/export/${specs[el.dataset.value].kind}.csv` + query({q: state(app, el.dataset.value).q}), `${el.dataset.value}.csv`),
       'catalog-delete'(app, el) {

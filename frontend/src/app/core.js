@@ -29,6 +29,7 @@ export function mountApp(host, bridge) {
     produtos:catalog.produtos, equipa:team, definicoes:settings};
   const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
+  let routeHash;
   let timer, focusBefore, dirty = false, pending = null, sequence = 0, alive = true, logoRev = -1;
 
   const app = {
@@ -80,9 +81,12 @@ export function mountApp(host, bridge) {
   }
   async function load() {
     const ticket = ++sequence;
-    try { await pages[app.ui.page].load?.(app); app.ui.error = ''; }
-    catch (error) { app.ui.error = error.message || 'Tente novamente dentro de momentos.'; }
-    if (ticket !== sequence || !alive) return;
+    const current = () => alive && ticket === sequence;
+    let message = '';
+    try { await pages[app.ui.page].load?.(app, current); }
+    catch (error) { message = error.message || 'Tente novamente dentro de momentos.'; }
+    if (!current()) return;
+    app.ui.error = message;
     app.ui.loading = false;
     render();
   }
@@ -93,14 +97,36 @@ export function mountApp(host, bridge) {
     let page = Object.hasOwn(pages, key) ? key : 'inicio';
     if (pages[page].perm && !app.can(pages[page].perm)) page = 'inicio';
     if (page !== key && key) history.replaceState(null, '', '#' + page);
+    routeHash = location.hash;
+    const origin = app.orderOrigin;
+    const returning = origin && app.ui.page==='encomendas' && app.ui.params[0]===origin.id && page===origin.page && !params.length;
+    if (page==='inicio' && !returning) app.agenda=null;
+    if (page!=='encomendas' || params[0]!==origin?.id) app.orderOrigin=null;
     Object.assign(app.ui, {page, params: page===key ? params : [], loading: true, error: ''});
     if (modal.open) dismiss();
     render();
     window.scrollTo(0, 0);
-    return load();
+    const done = load();
+    if (returning) {
+      const current = sequence;
+      done.then(()=>{
+        if (!alive || current !== sequence || app.ui.error) return;
+        const row = host.querySelector(`[data-testid="${CSS.escape(origin.row)}"]`);
+        if (!row) {
+          window.scrollTo(0,origin.scroll);
+          return;
+        }
+        row.focus({preventScroll:true});
+        window.scrollBy(0,row.getBoundingClientRect().top-origin.top);
+      });
+    }
+    return done;
   }
-  function go(target) {
-    if (location.hash !== '#' + target) history.pushState(null, '', '#' + target);
+  function go(target, mode='push') {
+    if (location.hash !== '#' + target) {
+      const method = mode==='replace' ? 'replaceState' : 'pushState';
+      history[method](null, '', '#' + target);
+    }
     const done = route();
     document.getElementById('main')?.focus({preventScroll:true});
     return done;
@@ -192,7 +218,23 @@ export function mountApp(host, bridge) {
 
   function globalActions() {
     return {
-      go: (_, el) => go(el.dataset.value),
+      go: (_, el) => {
+        if (el.matches('.order-line,.schedule-row,.activity-entry')) {
+          const id = el.dataset.value.slice('encomendas/'.length);
+          app.orderOrigin = {page:app.ui.page, id, row:el.dataset.testid,
+            ids:el.matches('.order-line') ? app.orderList.items.map(order=>order.id) : [],
+            top:el.getBoundingClientRect().top, scroll:window.scrollY};
+        } else if (el.dataset.value.startsWith('encomendas/')) app.orderOrigin=null;
+        return go(el.dataset.value);
+      },
+      'order-return': () => app.orderOrigin ? history.back() : go('encomendas'),
+      'order-move': (_,el) => {
+        const origin = app.orderOrigin;
+        if (!origin || !origin.ids.includes(el.dataset.value)) return;
+        origin.id=el.dataset.value;
+        origin.row='order-row-'+origin.id;
+        return go('encomendas/'+origin.id,'replace');
+      },
       close, stay: () => { modal.querySelector('.discard').hidden = true; }, discard: dismiss,
       retry: () => route(),
       'confirm-run': async () => { const run = pending; pending = null; if (run) { await run(); } if (modal.open && !pending) dismiss(); },
@@ -284,8 +326,10 @@ export function mountApp(host, bridge) {
     }
     overlays.keydown?.(app, event);
   });
-  on(window, 'popstate', () => route());
-  on(window, 'hashchange', () => route());
+  // A mesma navegação do navegador pode emitir popstate e hashchange.
+  const followHistory = () => { if (location.hash !== routeHash) route(); };
+  on(window, 'popstate', followHistory);
+  on(window, 'hashchange', followHistory);
   on(document, 'visibilitychange', () => { if (!document.hidden) tick(); });
   function tick() {
     const latest = now();

@@ -1,4 +1,4 @@
-import {badge, button, createButton, field, html, icon, moreActions, pageHeading, searchBox, select, submit} from '../ui.js';
+import {badge, button, createButton, empty, field, html, icon, moreActions, pageHeading, searchBox, select, submit} from '../ui.js';
 import {duePeriod, dueText, initials, localDate, money} from '../model.js';
 import {choices, errorBox, pager, recordList} from './shared.js';
 
@@ -21,6 +21,21 @@ function tools(app) {
   return (app.can('order:create') ? createButton('order-new','encomenda') : '') + moreActions(actions.join(''),'Ações de encomendas');
 }
 
+export function removeFilter(selection,key) {
+  const next = {...selection,offset:0};
+  if (key==='date') {
+    next.due_from=''; next.due_to='';
+  } else if (['sort','period','location','status','priority','assignee','due_from','due_to','customer','supplier','q'].includes(key)) {
+    next[key]=key==='sort'?'due':'';
+  }
+  return next;
+}
+
+function filterChip([key,label]) {
+  return `<button type="button" class="remove-choice" data-act="order-unfilter" data-value="${key}" data-testid="remove-${key}" aria-label="Retirar filtro. ${html(label)}">
+    <span class="active-choice">${html(label)}</span>${icon('X',15)}</button>`;
+}
+
 function filters(app, selection, total) {
   const tenant = app.session.tenant;
   const fields = [
@@ -35,10 +50,15 @@ function filters(app, selection, total) {
     const value = selection[key];
     if (!value || (key === 'sort' && value === 'due') || (key === 'period' && tabs.some(([v]) => v === value))) return [];
     const name = options.find(([id]) => id === value)?.[1];
-    return name ? [key==='sort' ? 'Por ' + name.toLowerCase() : name] : [];
+    return name ? [[key, key==='sort' ? 'Por ' + name.toLowerCase() : name]] : [];
   });
-  if (selection.due_from) selected.push('Desde ' + localDate(selection.due_from));
-  if (selection.due_to) selected.push('Até ' + localDate(selection.due_to));
+  const party = app.orderParty;
+  if (party && selection[party.key]===party.id) selected.unshift([party.key, (party.key==='customer'?'Cliente · ':'Fornecedor · ')+party.name]);
+  if (selection.due_from && selection.due_from===selection.due_to) selected.push(['date',localDate(selection.due_from)]);
+  else {
+    if (selection.due_from) selected.push(['due_from','Desde ' + localDate(selection.due_from)]);
+    if (selection.due_to) selected.push(['due_to','Até ' + localDate(selection.due_to)]);
+  }
   const active = selected.length || selection.q;
   return `<form id="order-filter" class="list-controls" data-testid="order-filter">
     ${searchBox('Pesquisar encomendas',selection.q,'Pesquisar…','order-filter-submit')}
@@ -50,9 +70,12 @@ function filters(app, selection, total) {
         ${field('due_to','Prazo até',selection.due_to,'type="date"')}
       </div><div class="actions">${button('order-reset','Limpar filtros','X')}${submit('Aplicar filtros','Check','advanced-filter-submit')}</div></div>
     ${errorBox('order-filter')}
+    ${active ? `<div class="active-filters" role="group" aria-label="Filtros aplicados">
+      ${selected.map(filterChip).join('')}
+      ${selection.q ? filterChip(['q','Pesquisa · '+selection.q]) : ''}
+      ${selected.length + Number(!!selection.q)>1 ? button('order-reset','Limpar tudo','','text-btn','all') : ''}
+    </div>` : ''}
     <div class="results-line"><span role="status" data-testid="order-result-count">${total} ${total===1?'encomenda':'encomendas'}</span>
-      ${selected.map(label => `<span class="active-choice">${html(label)}</span>`).join('')}
-      ${active ? button('order-reset','Limpar','X','text-btn','all') : ''}
       ${button('order-density','Compacta','ListChecks','density-toggle','','',`aria-label="Vista compacta" title="Vista compacta" aria-pressed="${!!app.ui.compactOrders}"`)}
     </div>
   </form>`;
@@ -80,13 +103,15 @@ function row(app, order) {
 
 export function orderList(app, selection) {
   const {items,counts,total} = app.orderList;
+  const scoped = ['due_from','due_to','q','priority','status','assignee','location','customer','supplier'].some(key=>selection[key]);
+  const filtered = scoped || selection.period;
   return pageHeading('Encomendas','',tools(app)) +
     `<div class="period-switch" role="group" aria-label="Filtrar por situação">
-      ${tabs.map(([value,title]) => `<button type="button" data-act="order-period" data-value="${value}" aria-pressed="${selection.period === value}" data-testid="order-period-${value || 'all'}">${title}<span>${counts[value || 'all']}</span></button>`).join('')}
+      ${tabs.map(([value,title]) => `<button type="button" data-act="order-period" data-value="${value}" aria-pressed="${selection.period === value}" data-testid="order-period-${value || 'all'}">${title}${scoped?'':`<span>${counts[value || 'all']}</span>`}</button>`).join('')}
     </div>` + filters(app,selection,total) +
     `<div class="order-book${app.ui.compactOrders?' is-compact':''}">
       ${items.length ? '<div class="book-head" aria-hidden="true"><span>Referência</span><span>Encomenda e cliente</span><span>Responsável</span><span>Estado e prazo</span><span>Total</span></div>' : ''}
-      ${recordList(items, order=>row(app,order), 'encomendas')}
+      ${!items.length && filtered ? empty('SearchX','Sem correspondências','Retire um dos filtros ou volte à lista completa.',button('order-reset','Ver todas as encomendas','RotateCcw','secondary','empty')) : recordList(items, order=>row(app,order), 'encomendas')}
     </div>` +
     pager('order-page', selection.offset, total);
 }

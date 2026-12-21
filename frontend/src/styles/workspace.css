@@ -143,7 +143,19 @@
 .workspace .catalog-contacts {margin:0;width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:0}
 .workspace .catalog-contacts a {max-width:100%;min-height:36px}
 .workspace .catalog-data-row .product-price {text-align:right}
-.workspace .catalog-data-row .catalog-remove {grid-column:4}
+.workspace .catalog-data-row .catalog-links {grid-column:4;display:flex;align-items:center;gap:4px}
+.catalog-orders {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;
+  padding-inline:10px;font-size:.8125rem;font-weight:700;color:var(--red-ink);border-radius:11px
+}
+.catalog-orders:hover {background:var(--warm)}
+@container workspace (max-width:1070px) {
+  .catalog-orders span, .catalog-orders .icon:last-child {display:none}
+  .catalog-orders {background:var(--warm)}
+}
+@container workspace (min-width:1071px) {
+  .workspace .catalog-data-row {grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr) auto}
+}
 .period-switch {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:14px;padding:4px;gap:4px;background:var(--hover)}
 .period-switch button {
   display:flex;gap:9px;align-items:center;justify-content:center;min-height:44px;
@@ -180,7 +192,23 @@ summary::-webkit-details-marker {display:none}
 .density-toggle:hover:before {background:var(--hover)}
 .workspace .density-toggle[aria-pressed=true] {color:var(--red-ink)}
 .density-toggle[aria-pressed=true]:before {background:var(--warm);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
-.active-choice {font-weight:700;border-radius:5px;padding:5px 9px;background:var(--hover);color:var(--second);overflow-wrap:anywhere}
+.active-filters {display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;grid-column:1/-1;margin-block:-5px}
+.remove-choice {
+  display:flex;align-items:center;gap:8px;position:relative;isolation:isolate;max-width:100%;
+  min-height:44px;text-align:left;padding:8px 10px;font-size:.8125rem;color:var(--second)
+}
+.remove-choice:before {content:"";position:absolute;inset:5px 0;border-radius:9px;background:var(--paper);border:1px solid var(--edge);z-index:-1}
+.active-choice {font-weight:700;overflow-wrap:anywhere}
+.remove-choice .icon {color:var(--muted)}
+.remove-choice:hover:before {background:var(--warm);border-color:var(--red)}
+.workspace .active-filters .text-btn {margin-left:auto;font-size:.8125rem;padding-inline:6px}
+.order-book .empty {padding:40px 18px;background:var(--paper);border:1px solid var(--edge);border-radius:var(--panel-radius)}
+.order-book .empty .btn {margin:16px auto 0}
+@container workspace (max-width:374px) {
+  .workspace .catalog-data-row:has(.catalog-orders) {grid-template-columns:minmax(0,1fr) auto}
+  .workspace .catalog-data-row:has(.catalog-orders) .record-symbol {display:none}
+  .workspace .catalog-data-row:has(.catalog-orders) .catalog-links {grid-column:2}
+}
 
 /* As duas densidades partilham a mesma linha e a mesma ordem de leitura. */
 .order-book {
@@ -252,7 +280,7 @@ summary::-webkit-details-marker {display:none}
   .is-compact .order-timing {margin-top:3px;column-gap:6px}
   .workspace .catalog-data-row {grid-template-columns:36px minmax(0,1fr) auto;gap:6px 10px}
   .workspace .catalog-data-row .record-symbol {width:36px;height:36px;grid-row:1}
-  .workspace .catalog-data-row .catalog-remove {grid-column:3;grid-row:1}
+  .workspace .catalog-data-row .catalog-links {grid-column:3;grid-row:1;gap:0}
   .workspace .catalog-contacts, .workspace .catalog-data-row .product-price {grid-column:2/-1;align-items:start;text-align:left}
   .workspace .catalog-data-row .catalog-contacts {
     grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;

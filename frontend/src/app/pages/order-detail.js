@@ -1,6 +1,7 @@
-import {badge, button, html, icon, moreActions, pageHeading} from '../ui.js';
+import {badge, button, html, icon, moreActions} from '../ui.js';
 import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity} from '../model.js';
 import {form, recordList, textarea} from './shared.js';
+import {orderSections,statusControl} from './order-workflow.js';
 import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
 
@@ -39,13 +40,33 @@ function itemDetails(app, item, i, stats) {
   </div>`;
 }
 
+function neighbours(app,order) {
+  const ids = app.orderOrigin?.ids || [];
+  const cursor = ids.indexOf(order.id);
+  if (cursor<0 || ids.length<2) return '';
+  const move = (offset, title, symbol) => {
+    const id = ids[cursor+offset];
+    return button('order-move','',symbol,'icon-btn',id || '',offset<0?'prev':'next',
+      `aria-label="${title}" title="${title}" ${id?'':'disabled'}`);
+  };
+  return `<nav class="order-neighbours" aria-label="Encomendas desta página">
+    ${move(-1,'Encomenda anterior','ChevronLeft')}
+    <span>${cursor+1} / ${ids.length}</span>
+    ${move(1,'Encomenda seguinte','ChevronRight')}
+  </nav>`;
+}
+
 export function orderDetail(app) {
   const {order, events, documents} = app.orderDetail;
   const status = app.status(order.status_id), priority = app.priority(order.priority_id);
   const op = order.operational;
   const stats = order.supplier_performance || {};
+  const overdue = duePeriod(order, app.clock.date)==='late';
+  const canAct = order.can_edit && !order.is_closed;
+  const shortcut = !canAct ? '' : order.blocked ? button('order-block','Resolver bloqueio','','text-btn') :
+    overdue || !order.due_date ? button('order-schedule',overdue?'Rever prazo':'Definir prazo','','text-btn') : '';
   const next = op?.level && op.level !== 'none' ? `<aside class="order-notice ${op.level==='high'?'red':'amber'}">
-    ${icon('TriangleAlert',20)}<div><strong>${html(op.reason)}</strong><p>${html(op.action)}</p></div></aside>` : '';
+    ${icon(order.blocked?'Lock':'TriangleAlert',20)}<div><strong>${html(op.reason)}</strong><p>${html(op.action)}</p></div>${shortcut}</aside>` : '';
   const info = [
     ['Fornecedores',order.supplier_names?.join(', ') || order.supplier_name],
     ['Referência',order.reference], ['Estabelecimento', order.location_name],
@@ -56,38 +77,43 @@ export function orderDetail(app) {
     ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
   ];
   const tools = [
-    order.can_edit && !order.is_closed ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
+    canAct && !(order.blocked && next) ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
     order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : '',
     app.can('order:create') ? button('order-template','Reutilizar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
     app.can('order:assign') && order.can_edit && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : '',
     app.can('order:delete') ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
   ].join('');
-  const jumps = [
-    ...(order.items?.length ? [['items','Artigos']] : []),
-    ...(order.payment ? [['payments','Pagamentos']] : []),
-    ...(!app.demo ? [['attachments','Documentos']] : []),
-    ['history','Histórico']
-  ];
-  return `<div class="record-actions">
-      ${button('go','Voltar','ArrowLeft','text-btn','encomendas')}
-      ${button('order-pdf','PDF','Download','secondary',order.id)}
-      ${order.can_edit ? button('order-edit','Editar','Pencil','primary') : ''}${moreActions(tools,'Ações da encomenda')}
-    </div><div class="order-identity">` + pageHeading(html(order.number),html(order.title)) +
-    `<div class="tags order-tags" data-testid="order-status">${badge(status?.name,status?.tone)}${badge(priority?.name,priority?.tone)}${order.blocked ? badge('Bloqueada','red') : ''}</div>
+  const back = app.orderOrigin?.page==='inicio'?'Painel':'Voltar';
+  return `<div class="record-actions order-toolbar">
+      ${button('order-return',back,'ArrowLeft','text-btn','','',`aria-label="Voltar a ${back==='Painel'?'Painel':'Encomendas'}"`)}
+      ${neighbours(app,order)}
+      ${button('order-pdf','PDF','Download','secondary',order.id,'','aria-label="Descarregar PDF" title="Descarregar PDF"')}
+      ${order.can_edit ? button('order-edit','Editar','Pencil','primary','','','aria-label="Editar encomenda"') : ''}${moreActions(tools,'Ações da encomenda')}
     </div>
     <div class="order-summary">
+      <header class="order-identity">
+        <div class="order-caption">
+          <span class="order-reference">${icon('Package',18)}${html(order.number)}</span>
+          <div class="tags order-tags" data-testid="order-status">
+            ${priority ? badge(priority.name,priority.tone) : ''}
+            ${order.blocked ? badge('Bloqueada','red') : ''}
+            ${statusControl(app,order,status)}
+          </div>
+        </div>
+        <h1 data-testid="page-title">${html(order.title)}</h1>
+      </header>
       <dl class="detail-grid" data-testid="order-details">
-        <div><dt>Cliente</dt><dd>${html(order.customer_name || 'Sem cliente')}</dd></div>
-        <div><dt>Responsável</dt><dd>${html(order.assignee_name || 'Por atribuir')}</dd></div>
-        <div><dt>${order.delivery_required?'Entrega':order.delivery_required===false?'Levantamento':'Prazo'}</dt><dd class="${duePeriod(order,app.clock.date)==='late'?'due-late':''}">${html(dueText(order,app.clock.date))}</dd></div>
-        <div class="order-amount-due"><dt>Total</dt><dd>${money(order.total)}</dd></div>
+        <div><dt>${icon('Contact',15)}Cliente</dt><dd>${html(order.customer_name || 'Sem cliente')}</dd></div>
+        <div><dt>${icon('UserRound',15)}Responsável</dt><dd>${html(order.assignee_name || 'Por atribuir')}</dd></div>
+        <div><dt>${icon('CalendarDays',15)}${order.delivery_required?'Entrega':order.delivery_required===false?'Levantamento':'Prazo'}</dt><dd class="${overdue?'due-late':''}">${html(dueText(order,app.clock.date))}</dd></div>
+        <div class="order-amount-due"><dt>${icon('FileText',15)}Total</dt><dd>${money(order.total)}</dd></div>
       </dl>
       ${next}
       <details class="other-details"><summary>Dados da encomenda ${icon('ChevronDown',17)}</summary>
         <dl class="detail-grid">${info.map(([name,value])=>`<div><dt>${html(name)}</dt><dd>${html(value ?? '—') || '—'}</dd></div>`).join('')}</dl>
       </details>
     </div>
-    ${jumps.length>1 ? `<nav class="order-jumps" aria-label="Ir para a secção">${jumps.map(([id,text])=>button('section-jump',text,'','text-btn',id)).join('')}</nav>` : ''}
+    ${orderSections(app)}
     ${advancedDetail(app)}
     ${order.notes ? `<section class="page-section"><h2>Observações</h2><p class="preserve-lines" data-testid="order-notes">${html(order.notes)}</p></section>` : ''}
     ${order.items?.length ? `<section class="page-section" tabindex="-1" id="items"><h2>Artigos (${order.items.length})</h2><div class="record-list">${order.items.map((item,i)=>itemDetails(app,item,i,stats)).join('')}</div></section>` : ''}

@@ -1,4 +1,4 @@
-import {api, download} from '../api.js';
+import {api, download, query} from '../api.js';
 import {badge, button, createButton, html, icon, moreActions} from '../ui.js';
 import {ago, duePeriod, dueText, initials, label, money} from '../model.js';
 import {deadlineChart, statusChart, workload} from './dashboard-charts.js';
@@ -38,27 +38,79 @@ function balances(data) {
 }
 
 function upcoming(app, data) {
-  const action = button('dashboard-filter', 'Ver todas', 'ArrowUpRight', 'text-btn', '', 'all', 'data-filter="period"');
-  const rows = data.upcoming.map(order => {
+  const {date:selected,items,total,busy,error} = app.agenda || {};
+  const action = selected ? button('dashboard-filter','Ver dia','ArrowUpRight','text-btn',selected,'day','data-filter="date"')
+    : button('dashboard-filter', 'Ver todas', 'ArrowUpRight', 'text-btn', '', 'all', 'data-filter="period"');
+  const filter = selected ? `<div class="agenda-filter">
+    <strong>${label(selected,{weekday:'long',day:'numeric',month:'short'})}${busy || error ? '' : ' · '+total}</strong>
+    ${button('agenda-date','Limpar','X','text-btn')}
+  </div>` : '';
+  const rows = (selected ? items : data.upcoming).map(order => {
     const period = duePeriod(order, data.today);
     const date = calendarDate(order.due_date);
     const status = app.status(order.status_id);
-    const due = dueText(order, data.today).split(' · ')[0];
+    const due = selected ? (order.delivery_required?'Entrega':order.delivery_required===false?'Levantamento':'Por definir') :
+      dueText(order, data.today).split(' · ')[0];
     return `<button class="schedule-row ${period}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="upcoming-${html(order.id)}">
-      <time datetime="${html(order.due_date)}"><b>${date[0]}</b>${date[1]}</time>
+      ${selected ? `<span class="agenda-method">${icon(order.delivery_required?'Truck':'Package',19)}</span>` :
+        `<time datetime="${html(order.due_date)}"><b>${date[0]}</b>${date[1]}</time>`}
       <span class="schedule-order"><small><b>${html(order.number)}</b> ${html(order.customer_name || 'Sem cliente')}</small>
         <strong>${html(order.title)}</strong></span>
       <span class="schedule-state">${order.blocked ? badge('Bloqueada','red') : badge(status?.name || '',status?.tone)}<small>${period === 'late' ? icon('Clock3',13) : ''}${html(due)}</small></span>
       <span class="schedule-price">${money(order.total)}</span>${icon('ChevronRight',16)}
     </button>`;
   }).join('');
-  return `<section class="dashboard-section deadline-section">${sectionHead('Agenda de entregas', action)}<div class="deadline-table">${rows || `<div class="compact-empty" data-testid="dashboard-deadlines-empty">${icon('CalendarDays',28)}<strong>Nenhum prazo pendente</strong><p>Os pedidos com data de entrega ou levantamento aparecem aqui.</p></div>`}</div></section>`;
+  let contents = rows;
+  if (busy) contents = '<div class="compact-empty"><span class="spinner"></span>A carregar o dia…</div>';
+  else if (error) contents = `<div class="compact-empty"><p>${html(error)}</p>${button('agenda-date','Tentar novamente','RotateCcw','secondary',selected)}</div>`;
+  else if (!rows) contents = `<div class="compact-empty" data-testid="dashboard-deadlines-empty">${icon('CalendarDays',28)}
+    <strong>${selected?'Sem entregas ou levantamentos pendentes neste dia':'Nenhum prazo pendente'}</strong>
+    ${selected?'':'<p>Os pedidos com data de entrega ou levantamento aparecem aqui.</p>'}
+  </div>`;
+  else if (selected && total>items.length) contents += button('dashboard-filter','Ver as '+total+' encomendas','ArrowUpRight','text-btn',selected,'more','data-filter="date"');
+  return `<section class="dashboard-section deadline-section">
+    ${sectionHead('Agenda de entregas', action)}
+    <div class="deadline-table" id="agenda-table" aria-live="polite" aria-busy="${!!busy}">${filter}${contents}</div>
+  </section>`;
 }
+
+async function selectDay(app,date,refresh=false) {
+  const data=app.dashboard;
+  if (!refresh && date===app.agenda?.date && !app.agenda.error) date='';
+  if (!date || !data.next_days.some(d=>d.date===date)) {
+    app.agenda=null;
+    if (!refresh) app.render();
+    return;
+  }
+  const state={date,items:[],busy:true};
+  app.agenda=state;
+  if (!refresh) app.render();
+  try {
+    const page=await api('/orders'+query({period:'pending',due_from:date,due_to:date,limit:6,sort:'due'}));
+    if (state!==app.agenda || data!==app.dashboard) return;
+    state.items=page.items;
+    state.total=page.total;
+    data.next_days.find(day=>day.date===date).count=page.total;
+    if (date===data.today) data.counts.today=page.total;
+    data.counts.week=data.next_days.reduce((sum,day)=>sum+day.count,0);
+  } catch (error) {
+    state.error=error.message || 'Não foi possível abrir o dia.';
+  }
+  state.busy=false;
+  if (!refresh && state===app.agenda && data===app.dashboard && app.ui.page==='inicio') app.render();
+}
+
 function activity(data) {
   return `<section class="dashboard-section activity-section">${sectionHead('Últimos movimentos')}<div class="activity-feed">${data.recent.slice(0,5).map(event => `<button class="activity-entry" data-act="go" data-value="encomendas/${html(event.order_id)}" data-testid="activity-${html(event.id)}"><span class="activity-avatar">${html(initials(event.user_name))}</span><span><strong>${html(event.user_name)}</strong><span class="activity-text">${html(event.text)}</span><small><b>${html(event.number)}</b> · ${ago(event.at)}</small></span></button>`).join('') || `<div class="compact-empty" data-testid="dashboard-activity-empty">${icon('History',28)}<strong>A história começa aqui</strong><p>As alterações da equipa ficam registadas neste espaço.</p></div>`}</div></section>`;
 }
 export default {
-  async load(app) { app.dashboard = await api('/dashboard'); app.openCount = app.dashboard.counts.open; },
+  async load(app, current) {
+    const data = await api('/dashboard');
+    if (!current()) return;
+    app.dashboard = data;
+    app.openCount = data.counts.open;
+    if (app.agenda?.date) await selectDay(app,app.agenda.date,true);
+  },
   view(app) {
     const data = app.dashboard;
     const actions = (app.can('order:create') ? createButton('order-new','encomenda') : '') +
@@ -73,10 +125,12 @@ export default {
       </div>
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
       ${metrics(data)}
-      <div class="dispatch-layout">
-        <div class="dispatch-schedule">${upcoming(app,data)}</div>
+      <div class="dispatch-layout${(app.agenda?.items || data.upcoming).length<5 ? ' short-agenda' : ''}">
+        <div class="dispatch-schedule">
+          <section class="dashboard-section week-plan">${sectionHead('Próximos 7 dias',`<button class="week-count" data-testid="dashboard-week" data-act="dashboard-filter" data-filter="period" data-value="week">${data.counts.week} ${data.counts.week===1?'entrega':'entregas'} ${icon('ArrowUpRight',16)}</button>`)}${deadlineChart(data,app.agenda?.date)}</section>
+          ${upcoming(app,data)}
+        </div>
         <div class="dispatch-insights">
-          <section class="dashboard-section">${sectionHead('Próximos 7 dias',`<button class="week-count" data-testid="dashboard-week" data-act="dashboard-filter" data-filter="period" data-value="week">${data.counts.week} ${data.counts.week===1?'entrega':'entregas'} ${icon('ArrowUpRight',16)}</button>`)}${deadlineChart(data)}</section>
           ${guidance(app,data)}
           ${balances(data)}
         </div>
@@ -85,6 +139,7 @@ export default {
       ${workload(data)}`;
   },
   actions: {
+    'agenda-date': (app,el) => selectDay(app,el.dataset.value),
     'dashboard-export': () => download('/export/orders.csv?period=open', 'encomendas-em-aberto.csv'),
     'dashboard-filter'(app, el) {
       const {filter, value} = el.dataset;
