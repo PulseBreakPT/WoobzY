@@ -46,6 +46,14 @@ function showImport(app,result=null) {
   const valid=rows.filter(r=>r.ok).length;
   app.pop('Importar encomendas',form('order-import',`<p>CSV UTF-8 ou Excel .xlsx, até 100 linhas. Colunas: titulo, valor, referencia, prazo (AAAA-MM-DD), estabelecimento (nome exato). Um pedido por linha, sem artigos detalhados.</p><label>Ficheiro<input type="file" name="file" accept=".csv,.xlsx" required></label>`,'Pré-visualizar')+(result?`<p>${valid} válidas · ${rows.length-valid} com erros.</p>${recordList(rows,r=>`<div class="record-row"><span>Linha ${r.row} · ${html(r.title||r.reason)}</span>${badge(r.ok?'Válida':'Erro',r.ok?'green':'red')}</div>`,'linhas')}${valid?button('import-confirm','Importar linhas válidas','Check','primary'):''}`:'' ));
 }
+export function bulkCandidates(list) {
+  return (list?.items || []).filter(order=>order.can_edit && !order.cancellation && order.id && order.updated_at)
+    .map(order=>({id:order.id,version:order.updated_at,label:order.number+' · '+order.title}));
+}
+export function bulkSelection(candidates, values) {
+  return candidates.flatMap(({id,version},index)=>values['order_'+index]==='on' ? [{id,version}] : []);
+}
+
 export const advancedActions={
   'draft-backup'(app){capture(app,document.getElementById('order-save'));app.pop('Guardar rascunho neste dispositivo',form('draft-backup-save',field('password','Frase-passe (mínimo 12 caracteres)','','type="password" minlength="12" required autocomplete="new-password"')+'<p>Cópia cifrada durante 7 dias. Substitui o rascunho local anterior. Não é uma encomenda confirmada e só poderá ser retomada após autenticação.</p>','Guardar cópia')+button('draft-return','Voltar ao pedido','ArrowLeft','secondary'));},
   'draft-return':app=>resumeWizard(app),
@@ -66,7 +74,30 @@ export const advancedActions={
   async 'recurrence-stop'(app,el){await api('/recurrences/'+el.dataset.value,{method:'DELETE'});app.dismiss();app.toast('Rotina pausada.');},
   'order-import'(app){app.importBatch=null;showImport(app);},
   async 'import-confirm'(app,el){const b=app.importBatch;if(!b)return;el.disabled=true;try{const f=new FormData();f.append('file',b.file);f.append('confirm','true');f.append('digest',b.digest);f.append('batch',b.batch);const d=await api('/import/orders',{method:'POST',form:f});app.importBatch=null;await app.reload();app.pop('Resultado da importação',recordList(d.results,r=>`<div class="record-row"><span>Linha ${r.row} · ${html(r.number||r.reason)}</span>${badge(r.ok?'Criada':'Erro',r.ok?'green':'red')}</div>`,'linhas'));}finally{el.disabled=false;}},
-  'order-bulk'(app){const items=app.orderList.items.filter(o=>!o.cancellation), statuses=app.session.tenant.statuses.filter(s=>!isCancellationStatus(s));app.pop('Alterar estados em massa',form('bulk-save',select('status_id','Novo estado',statuses.map(s=>[s.id,s.name]),statuses[0]?.id || '')+items.map(o=>checkbox('order_'+o.id,o.number+' · '+o.title,false)).join(''),'Aplicar aos selecionados'));},
+  'order-bulk'(app) {
+    if (app.ui.page!=='encomendas' || !app.can('order:assign')) return;
+    const items=bulkCandidates(app.orderList), statuses=app.session.tenant.statuses.filter(s=>!isCancellationStatus(s));
+    app.bulkEdit=null;
+    if (!items.length || !statuses.length) {
+      app.pop('Alterar estados em massa','<p>Não há encomendas elegíveis ou estados disponíveis nesta página.</p>');
+      return;
+    }
+    app.bulkEdit={items,statuses:statuses.map(s=>s.id)};
+    const scope='<p class="field-help">A seleção inclui apenas encomendas editáveis desta página. Nada muda até aplicares o novo estado.</p>';
+    const controls=items.length>1 ? '<div class="heading-actions">'+button('bulk-mark','Selecionar esta página','','secondary','yes')+
+      button('bulk-mark','Desmarcar todas','','text-btn','no')+'</div>' : '';
+    app.pop('Alterar estados em massa',form('bulk-save',select('status_id','Novo estado',statuses.map(s=>[s.id,s.name]),statuses[0].id)+
+      scope+controls+items.map((o,index)=>checkbox('order_'+index,o.label,false,'data-bulk-entry')).join(''),'Aplicar aos selecionados'));
+  },
+  'bulk-mark'(app,el) {
+    const form=el.closest('#bulk-save'), value=el.dataset.value;
+    if (!form || !app.bulkEdit || app.ui.page!=='encomendas' || !app.can('order:assign') || !['yes','no'].includes(value)) return;
+    for (const input of form.querySelectorAll('input[data-bulk-entry]:not(:disabled)')) {
+      if (input.checked===(value==='yes')) continue;
+      input.checked=value==='yes';
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  },
   async 'shift-summary'(app){const data=await api('/shift-summary');app.pop('Passagem de turno',`<label>Resumo<textarea rows="14" readonly>${html(data.text)}</textarea></label>`);},
   'custom-report'(app){const fields=[['number','Número'],['title','Título'],['customer_name','Cliente'],['location_name','Estabelecimento'],['status_name','Estado'],['due_date','Prazo'],['total','Valor'],['assignee_name','Responsável'],['paid','Recebido']];app.pop('Relatório personalizado',form('report-save',fields.map(([id,label])=>checkbox('col_'+id,label,true)).join('')+select('period','Filtro',[['','Todas'],['open','Em aberto'],['late','Em atraso'],['stale','Sem atividade'],['blocked','Bloqueadas']],'')+select('location','Estabelecimento',[['','Todos'],...app.session.tenant.locations.map(l=>[l.id,l.name])],'')+'<p class="field-help">Exporta até 5 000 encomendas, segundo os filtros.</p>','Exportar CSV'));},
   'workspace-backup':()=>download('/workspace/backup','cais-export.json'),
@@ -80,6 +111,16 @@ export const advancedForms={
   async 'line-operation-save'(app,el,data){const l=app.lineEdit;await api('/orders/'+l.id+'/line-operation',{method:'POST',body:{index:l.index,kind:l.kind,version:l.version,qty:Number(data.qty),reason:data.reason||''}});app.dismiss();await app.reload();app.toast('Artigo atualizado.');},
   async 'recurrence-save'(app,el,data){await api('/orders/'+current(app).id+'/recurrence',{method:'POST',body:{next_on:data.next_on,interval_days:Number(data.interval_days),lead_days:Number(data.lead_days)}});app.dismiss();app.toast('Encomenda recorrente configurada.');},
   async 'order-import'(app,el){const file=el.elements.file.files[0],f=new FormData();f.append('file',file);const d=await api('/import/orders',{method:'POST',form:f});app.importBatch={file,digest:d.digest,batch:crypto.randomUUID()};showImport(app,d);},
-  async 'bulk-save'(app,el,data){const orders=app.orderList.items.filter(o=>data['order_'+o.id]==='on').map(o=>({id:o.id,version:o.updated_at}));if(!orders.length)throw Error('Selecione encomendas.');const d=await api('/orders/bulk-status',{method:'POST',body:{orders,status_id:data.status_id}});await app.reload();app.pop('Resultado das alterações',recordList(d.results,r=>`<div class="record-row"><span>${html(orders.find(o=>o.id===r.id)?.id||r.id)} · ${html(r.reason||'Atualizada')}</span>${badge(r.ok?'OK':'Erro',r.ok?'green':'red')}</div>`,'alterações'));},
+  async 'bulk-save'(app,el,data) {
+    const batch=app.bulkEdit;
+    if (!batch || app.ui.page!=='encomendas' || !app.can('order:assign')) return;
+    const orders=bulkSelection(batch.items,data);
+    if (!orders.length) throw Error('Seleciona pelo menos uma encomenda desta página.');
+    if (!batch.statuses.includes(data.status_id)) throw Error('Escolhe um estado disponível.');
+    const d=await api('/orders/bulk-status',{method:'POST',body:{orders,status_id:data.status_id}});
+    app.bulkEdit=null;
+    await app.reload();
+    app.pop('Resultado das alterações',recordList(d.results,r=>`<div class="record-row"><span>${html(batch.items.find(o=>o.id===r.id)?.label||'Encomenda')} · ${html(r.reason||'Atualizada')}</span>${badge(r.ok?'OK':'Erro',r.ok?'green':'red')}</div>`,'alterações'));
+  },
   async 'report-save'(app,el,data){const columns=Object.keys(data).filter(k=>k.startsWith('col_')&&data[k]==='on').map(k=>k.slice(4)).join(',');if(!columns)throw Error('Selecione colunas.');await download('/reports/orders'+query({columns,period:data.period,location:data.location}),'relatorio.csv');app.dismiss();}
 };
