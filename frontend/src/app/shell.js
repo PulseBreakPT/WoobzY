@@ -22,9 +22,9 @@ function sideMenu(app) {
   };
   const dark = theme==='dark';
   return `<nav class="links" aria-label="Navegação principal">
-      <div class="group"><div class="section-label">Operação</div>${['inicio','encomendas','orcamentos'].map(link).join('')}</div>
-      <div class="group"><div class="section-label">Registos</div>${['clientes','fornecedores','produtos'].map(link).join('')}</div>
-      <div class="group"><div class="section-label">Empresa</div>${link('equipa')}</div>
+      <div class="group"><div class="section-label">Trabalho diário</div>${['inicio','encomendas','orcamentos'].map(link).join('')}</div>
+      <div class="group"><div class="section-label">Clientes e catálogo</div>${['clientes','fornecedores','produtos'].map(link).join('')}</div>
+      <div class="group"><div class="section-label">Equipa e gestão</div>${link('equipa')}</div>
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',dark?'Modo claro':'Modo escuro',dark?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" aria-pressed="${dark}"`)}
@@ -40,7 +40,7 @@ function brand(app) {
     `<span class="brand-mark" aria-hidden="true">${html(initials(name))}</span><span class="brand-name">${html(name)}<small>Cais · Gestão de encomendas</small></span>`;
 }
 export function mobileBar(app) {
-  const items = [['inicio','Início','LayoutGrid'],['encomendas','Encomendas','Package'],['add'],['clientes','Clientes','Contact'],['menu','Menu','Menu']];
+  const items = [['inicio','Painel','LayoutGrid'],['encomendas','Encomendas','Package'],['add'],['clientes','Clientes','Contact'],['menu','Menu','Menu']];
   if (!['order:create','catalog:write','customer:create'].some(key=>app.can(key))) items.splice(2,1);
   const listed = items.map(item=>item[0]);
   return `<nav class="mobile${items.length===4?' without-create':''}" aria-label="Acessos principais">${items.map(([key,name,ic])=>{

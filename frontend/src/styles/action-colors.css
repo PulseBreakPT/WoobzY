@@ -3,15 +3,11 @@
   --signal-danger-ink:#9d2541; --signal-danger-bg:#ffedf1;
   --signal-warning-ink:#754600; --signal-warning-bg:#fff0ce;
   --signal-success-ink:#165b40; --signal-success-bg:#e4f4e9;
-  --signal-logistics-ink:#175761; --signal-logistics-bg:#e4f3f4;
-  --signal-documents-ink:#67396f; --signal-documents-bg:#f5eafa;
 }
 :root[data-theme=dark] {
   --signal-danger-ink:#ffb7c5; --signal-danger-bg:#43242d;
   --signal-warning-ink:#ffda8a; --signal-warning-bg:#402f1d;
   --signal-success-ink:#a4e5bf; --signal-success-bg:#203a2b;
-  --signal-logistics-ink:#a3e4ea; --signal-logistics-bg:#203940;
-  --signal-documents-ink:#e7c2ef; --signal-documents-bg:#392940;
 }
 :is([data-action-tone=danger], .badge.red, .state-indicator.red, [data-act=order-line-filter][data-value=inconsistent]) {
   --signal-ink:var(--signal-danger-ink); --signal-bg:var(--signal-danger-bg)
@@ -21,12 +17,6 @@
 }
 :is([data-action-tone=success], .badge.green, .badge.complete, .state-indicator.green, [data-act=order-line-filter][data-value=available]) {
   --signal-ink:var(--signal-success-ink); --signal-bg:var(--signal-success-bg)
-}
-:is([data-action-tone=logistics], .badge.blue, .state-indicator.blue) {
-  --signal-ink:var(--signal-logistics-ink); --signal-bg:var(--signal-logistics-bg)
-}
-[data-action-tone=documents] {
-  --signal-ink:var(--signal-documents-ink); --signal-bg:var(--signal-documents-bg)
 }
 :is(.workspace,dialog,.setup-page,.portal-shell) :is(.btn,.catalog-orders)[data-action-tone]:not(:disabled),
 .workspace .period-switch [data-act=order-line-filter]:not([data-value=all]) {
@@ -46,12 +36,12 @@
 .workspace .period-switch [data-act=order-line-filter]:not([data-value=all])[aria-pressed=true] span {
   color:inherit; background:transparent;
 }
-:is(.workspace,dialog,.portal-shell) .badge:is(.red,.amber,.green,.blue,.complete) {
+:is(.workspace,dialog,.portal-shell) .badge:is(.red,.amber,.green,.complete) {
   color:var(--signal-ink); background:var(--signal-bg);
   border:1px solid color-mix(in srgb,var(--signal-ink) 30%,var(--signal-bg));
 }
-:is(.workspace,dialog,.portal-shell) .badge:is(.red,.amber,.green,.blue,.complete) i,
-dialog .state-indicator:is(.red,.amber,.green,.blue) {background:var(--signal-ink)}
+:is(.workspace,dialog,.portal-shell) .badge:is(.red,.amber,.green,.complete) i,
+dialog .state-indicator:is(.red,.amber,.green) {background:var(--signal-ink)}
 :is(.workspace,dialog,.setup-page,.portal-shell) :is(.btn,.catalog-orders)[data-action-tone]:focus-visible,
 .workspace .period-switch [data-act=order-line-filter]:focus-visible {
   outline:2px solid var(--focus); outline-offset:2px;
@@ -60,3 +50,10 @@ dialog .state-indicator:is(.red,.amber,.green,.blue) {background:var(--signal-in
   :is(.workspace,dialog) [data-action-tone] {border-color:ButtonText}
   .workspace .period-switch [data-act=order-line-filter][aria-pressed=true] {outline:2px solid Highlight}
 }
+
+/* Informação ou trabalho em curso usa a superfície neutra, não mais uma cor de ação. */
+:is(.workspace,dialog,.portal-shell) .badge.blue {
+  color:var(--second); background:var(--wash); border:1px solid var(--edge);
+}
+:is(.workspace,dialog,.portal-shell) .badge.blue i,
+dialog .state-indicator.blue {background:var(--muted)}

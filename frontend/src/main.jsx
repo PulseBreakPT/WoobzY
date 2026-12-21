@@ -20,6 +20,7 @@ import "./styles/order-detail.css";
 import "./styles/expedition.css";
 import "./styles/editorial.css";
 import "./styles/action-colors.css";
+import "./styles/operations.css";
 
 document.getElementById("icons").innerHTML = sprite;
 
