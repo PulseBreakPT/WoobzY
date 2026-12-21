@@ -7,6 +7,7 @@ import {saveStatus, statusChooser} from './order-workflow.js';
 import {previewItems} from './fulfilment.js';
 import {orderDetail} from './order-detail.js';
 import {countPrepared, hasPreparation, preparationDialog, preparationLines} from './order-preparation.js';
+import {changeLineFilter} from './order-line-filter.js';
 import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
 
@@ -19,7 +20,10 @@ export default {
       if (current()) app[quote ? 'quoteDetail' : 'quoteList'] = result;
     } else if (id) {
       const result = await api('/orders/'+encodeURIComponent(id));
-      if (current()) app.orderDetail = result;
+      if (current()) {
+        if (app.orderLineFilter?.id!==id) delete app.orderLineFilter;
+        app.orderDetail = result;
+      }
     } else {
       const result = await api('/orders'+query({...state(app),limit:30}));
       if (!current()) return;
@@ -33,6 +37,7 @@ export default {
     ...commercialActions,
     ...advancedActions,
     'status-choose': statusChooser,
+    'order-line-filter': changeLineFilter,
     'order-preparation'(app,el) {
       const order=app.orderDetail?.order;
       if (!order || order.id!==el.dataset.value || order.id!==app.ui.params[0] || !order.can_edit || !app.can('order:update')) return;
