@@ -74,3 +74,36 @@ test('a API antiga põe pagamentos primeiro quando já houve entrega com saldo',
   assert.match(text,/Regularizar saldo pendente/);
   assert.match(text,/data-section="payments" data-first="true"/);
 });
+
+
+test('a conclusão aparece uma vez sem perder confirmação, estado editável ou lançamento financeiro',()=>{
+  const app=appFor({can_edit:true,is_closed:true,delivery_completed:true,delivered_at:'2026-12-20T11:00:00Z',
+    payment:{total_cents:10000,paid_cents:10000,outstanding_cents:0},
+    decision:{dimensions:{operational:'Entregue',logistics:'delivered',finance:'paid'}}},()=>true);
+  app.status=()=>({id:'closed',name:'Entregue',tone:'green'});
+  app.orderDetail.payment_movements=[{kind:'payment',amount_cents:10000,at:'2026-12-20T11:00:00Z'}];
+  const text=orderDetail(app);
+  assert.match(text,/Operacional e logística/);
+  assert.match(text,/Confirmado em/);
+  assert.match(text,/status-choose/);
+  assert.match(text,/Pagamento ·/);
+  assert.doesNotMatch(text,/Entrega concluída|Entregue ou levantada|Saldo liquidado|<dt>Recebido<\/dt>/);
+});
+
+test('encomenda por pagar apresenta um só valor sem perder a abertura do registo de pagamento',()=>{
+  const app=appFor({can_edit:true,payment:{total_cents:10000,paid_cents:0,outstanding_cents:10000},
+    decision:{dimensions:{finance:'unpaid',logistics:'awaiting_receipt'},justification:['1 linha por receber.'],
+      blockers:[{kind:'item_pending',item:'Peça'}]},items:[{name:'Peça',qty:5,unit_price:20,received_qty:0,delivered_qty:0}]},()=>true);
+  const text=orderDetail(app);
+  assert.match(text,/Total e saldo por receber/);
+  assert.match(text,/Registar pagamento/);
+  assert.match(text,/<dt>Por receber<\/dt><dd>5<\/dd>/);
+  assert.doesNotMatch(text,/Por receber: Peça|1 linha por receber\.|Entregue ou levantada/);
+});
+
+test('não esconde o estado independente quando o estado operacional ainda não confirma a saída',()=>{
+  const text=orderDetail(appFor({delivery_completed:true,delivered_at:'2026-12-20T11:00:00Z',
+    decision:{dimensions:{operational:'Confirmada',logistics:'delivered'}}}));
+  assert.match(text,/Entregue ou levantada/);
+  assert.doesNotMatch(text,/Operacional e logística/);
+});
