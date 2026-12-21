@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
-const base=(import.meta.env.REACT_APP_BACKEND_URL || '').replace(/\/$/, '')+"/api/public/portal";
+import {BACKEND_URL} from "./app/backend-url.js";
+const base=BACKEND_URL+"/api/public/portal";
 export default function Portal({token}) {
   const [data,setData]=useState(null), [error,setError]=useState(""), [busy,setBusy]=useState(false);
   async function load(){try{const r=await fetch(base,{headers:{Authorization:"Bearer "+token},cache:"no-store"});if(!r.ok)throw Error("Este acesso expirou, foi revogado ou não está disponível.");setData(await r.json());setError("");}catch(e){setError(e.message);}}

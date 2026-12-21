@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BACKEND_URL } from "../app/backend-url.js";
 import { useNavigate } from "react-router-dom";
 import { ClerkProvider } from "@clerk/react";
 import { dark } from "@clerk/ui/themes";
@@ -43,7 +44,6 @@ const localization = {
   userProfile: { navbar: { title: "Conta", description: "Gerir os dados da conta.", account: "Perfil", security: "Segurança" } },
 };
 
-const BACKEND_URL = (import.meta.env.REACT_APP_BACKEND_URL || '').replace(/\/$/, '');
 
 function useDarkTheme() {
   const read = () => document.documentElement.dataset.theme === "dark";
