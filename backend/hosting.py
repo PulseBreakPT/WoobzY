@@ -2,9 +2,13 @@
 import os
 from pathlib import Path
 
-required = ("MONGO_URL", "DB_NAME", "CLERK_SECRET_KEY", "CLERK_PUBLISHABLE_KEY")
-if all(os.getenv(name, "").strip() for name in required):
+from runtime_mode import MODE
+
+if MODE == "live":
     from server import app
+elif MODE == "demo":
+    from sandbox import create_demo_app
+    app = create_demo_app(Path(os.environ["CAIS_FRONTEND_DIR"]))
 else:
     from fastapi import FastAPI
     from fastapi.responses import JSONResponse

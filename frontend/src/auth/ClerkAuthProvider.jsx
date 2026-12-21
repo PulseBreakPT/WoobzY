@@ -1,11 +1,12 @@
 import AuthLayout from "./AuthLayout.jsx";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BACKEND_URL } from "../app/backend-url.js";
 import { useNavigate } from "react-router-dom";
 import { ClerkProvider } from "@clerk/react";
 import { dark } from "@clerk/ui/themes";
 
 // Marca do Clerk: aplica-se ao início de sessão, ao registo e à gestão da conta.
+const DemoWorkspace = lazy(() => import('../DemoWorkspace.jsx'));
 const variables = { colorPrimary: "#c7102e", fontFamily: '"DM Sans", system-ui, sans-serif', borderRadius: "10px" };
 const appearance = (isDark) =>
   isDark ? { theme: dark, variables, captcha: { theme: "dark" } } : { variables };
@@ -73,7 +74,7 @@ export default function ClerkAuthProvider({ children }) {
       try {
         const cfg = await (await fetch(`${BACKEND_URL}/api/clerk/config`)).json();
         if (cfg.maintenance && !cancelled) return setUnavailable(true);
-        if (cfg.enabled) return cancelled || setConfig(cfg);
+        if (cfg.enabled || cfg.demo === true) return cancelled || setConfig(cfg);
       } catch {}
       if (cancelled) return;
       if (attempt >= 20) {
@@ -92,6 +93,7 @@ export default function ClerkAuthProvider({ children }) {
     <button type="button" onClick={()=>window.location.reload()} style={{background:"#c7102e",color:"white",border:0,borderRadius:10,padding:"12px 18px",cursor:"pointer"}}>Tentar novamente</button>
   </section></AuthLayout>;
   if (!config) return null;
+  if (config.demo === true && !config.enabled) return <Suspense fallback={null}><DemoWorkspace /></Suspense>;
   return (
     <ClerkProvider
       publishableKey={config.publishable_key}

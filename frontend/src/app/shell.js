@@ -25,11 +25,12 @@ function sideMenu(app) {
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',dark?'Modo claro':'Modo escuro',dark?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" aria-pressed="${dark}"`)}
         ${link('definicoes')}
-        ${button('sign-out','Terminar sessão','LogOut','nav-link','','','aria-label="Terminar sessão" title="Terminar sessão"')}
+        ${button('sign-out',app.demo?'Sair da demonstração':'Terminar sessão','LogOut','nav-link')}
       </div>
     </nav>`;
 }
 function brand(app) {
+  if (app.demo) return '<img src="/assets/icone.svg" width="36" height="36" alt=""><b class="demo-wordmark">Cais</b>';
   const name = app.session.tenant.name;
   return app.logo ? `<img class="brand-logo" src="${app.logo}" alt="${html(name)}">` :
     `<span class="brand-mark" aria-hidden="true">${html(initials(name))}</span><span class="brand-name">${html(name)}</span>`;
@@ -78,6 +79,7 @@ export function shell(app, body) {
           </button>
         </div>
       </header>
+      ${app.demo ? '<div class="demo-bar" data-testid="demo-banner"><span><strong>Demonstração</strong> · Use apenas dados fictícios</span><button type="button" data-act="demo-info">Opções</button></div>' : ''}
       <main id="main" tabindex="-1">${body}</main>
     </div>${mobileBar(app)}</div>`;
 }
@@ -93,8 +95,8 @@ export function accountBody(app) {
       <small>${ROLE_LABELS[role]} · ${html(tenant.name)}</small></div></div>
     <div class="quick menu-quick">
       ${button('go','Preferências e notificações','Settings','quick-btn neutral','definicoes/conta')}
-      ${button('manage-account','Email, palavra-passe e segurança','Shield','quick-btn neutral')}
-      ${button('sign-out','Terminar sessão','LogOut','quick-btn red','','account')}
+      ${app.demo ? button('demo-info','Opções da demonstração','Layers','quick-btn neutral') : button('manage-account','Email, palavra-passe e segurança','Shield','quick-btn neutral')}
+      ${button('sign-out',app.demo?'Sair da demonstração':'Terminar sessão','LogOut','quick-btn red','','account')}
     </div>`;
 }
 export function quickBody(app) {

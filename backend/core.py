@@ -3,17 +3,18 @@ import re
 import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from dotenv import load_dotenv
+from runtime_mode import MODE
 from motor.motor_asyncio import AsyncIOMotorClient
 from operational import rules
 
-load_dotenv(Path(__file__).parent / ".env")
-
-client = AsyncIOMotorClient(os.environ["MONGO_URL"])
-db = client[os.environ["DB_NAME"]]
+if MODE == "demo":
+    from demo_store import store as db
+    client = None
+else:
+    client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+    db = client[os.environ["DB_NAME"]]
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

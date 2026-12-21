@@ -31,7 +31,7 @@ export function mountApp(host, bridge) {
   let timer, focusBefore, dirty = false, pending = null, sequence = 0, alive = true, logoRev = -1;
 
   const app = {
-    host, bridge, api, session: null, members: [], teams: [], unread: 0, openCount: 0, logo: '', cache: {},
+    host, bridge, demo: Boolean(bridge.demoRequest), api, session: null, members: [], teams: [], unread: 0, openCount: 0, logo: '', cache: {},
     clock: now(), ui: {page:'inicio', params:[], loading:true, error:'', theme:stored(THEME_KEY,'light')==='dark'?'dark':'light',
       collapsed:stored(MENU_KEY,'')==='collapsed', textSize:stored(TEXT_KEY,'normal')==='large'?'large':'normal'},
     can: action => Boolean(app.session?.permissions.includes(action)),
@@ -203,7 +203,15 @@ export function mountApp(host, bridge) {
         store(TEXT_KEY, app.ui.textSize); render();
         toast(app.ui.textSize === 'large' ? 'Texto maior ativado.' : 'Tamanho de texto normal.');
       },
-      'manage-account': () => { dismiss(); bridge.openAccount(); },
+      'manage-account': () => { dismiss(); bridge.openAccount?.(); },
+      'demo-info': () => {
+        if (!app.demo) return;
+        pop('Sobre a demonstração', '<p class="paragraph">Use apenas dados fictícios. Cada navegador tem a sua cópia. As alterações são processadas no servidor e guardadas neste navegador por até 30 dias desde a última gravação. Se limpar os dados do site, perde a cópia.</p><p class="paragraph">Pode testar encomendas, pagamentos manuais e orçamentos. Os convites, as ligações externas, os anexos e os processos agendados estão desativados.</p><div class="actions">'+button('close','Fechar','','secondary')+button('demo-reset','Repor exemplos','RotateCcw','secondary')+'</div>');
+      },
+      'demo-reset': () => {
+        if (!app.demo) return;
+        confirm({title:'Repor os exemplos?', text:'Todas as alterações da demonstração neste navegador serão substituídas por uma nova cópia.', label:'Repor exemplos',run:bridge.resetDemo});
+      },
       'sign-out': () => { dismiss(); bridge.signOut(); },
       collapse: () => { app.ui.collapsed = !app.ui.collapsed; store(MENU_KEY, app.ui.collapsed?'collapsed':''); render(); },
       theme: () => { setTheme(app.ui.theme==='dark'?'light':'dark'); if (modal.open && modal.classList.contains('drawer')) pop('Menu', menuBody(app), 'drawer'); render(); toast(app.ui.theme==='dark'?'Modo escuro ativo.':'Modo claro ativo.'); }
@@ -275,6 +283,7 @@ export function mountApp(host, bridge) {
       route();
     } catch (error) {
       host.innerHTML = `<div class="boot" role="alert" data-testid="boot-error"><span>${html(error.message || 'Não foi possível abrir o Cais.')}</span>
+        ${app.demo && error.status === 401 ? button('demo-reset','Repor exemplos','RotateCcw','primary') : ''}
         <button type="button" class="btn secondary" data-testid="boot-retry" onclick="location.reload()">Tentar novamente</button></div>`;
     }
   })();

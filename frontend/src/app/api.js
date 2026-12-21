@@ -16,6 +16,7 @@ function message(status, data) {
   return 'Não foi possível concluir a ação. Tente novamente.';
 }
 async function request(path, {method='GET', body, form}={}) {
+  if (bridge.demoRequest) return bridge.demoRequest(path, {method, body, form});
   const token = await bridge.getToken();
   const headers = {Authorization: 'Bearer ' + token};
   if (body) headers['Content-Type'] = 'application/json';
