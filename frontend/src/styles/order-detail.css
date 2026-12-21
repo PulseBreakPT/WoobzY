@@ -269,3 +269,8 @@
   .order-dossier .dossier-facts dd {text-align:start}
   .order-dossier .dossier-focus-tools {gap:6px;max-width:100%}
 }
+
+.dossier-state-band {margin:0;padding:0 var(--dossier-pad) 12px}
+.dossier-state-band > .decision-states {margin:0}
+.dossier-state-band .state-control {min-height:44px}
+.dossier-state-band .state-control .badge {white-space:normal;overflow-wrap:anywhere}

@@ -44,12 +44,13 @@ export function statusChart(app, data) {
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${segments}</svg>
         <strong>${total}</strong><small>Total</small>
       </button>
-      <div class="status-pair">${summary(open,'open','Em aberto')}${summary(Math.max(total-open,0),'closed','Fechadas')}</div>
+      <div class="status-pair">${summary(Math.max(total-open,0),'closed','Fechadas')}</div>
     </div>
     <div class="status-legend">${legend}</div>
   </div>`;
 }
 export function workload(data) {
-  const max = Math.max(1, ...data.by_assignee.map(person => person.open));
-  return `<section class="dashboard-section workload-section"><div class="section-heading"><div><h2>Carga da equipa</h2><p>Encomendas em aberto por responsável</p></div>${icon('Users',20)}</div><div class="workload-grid">${data.by_assignee.map(person => `<button class="workload-person${person.late ? ' has-delay' : ''}" data-act="dashboard-filter" data-filter="assignee" data-value="${html(person.assignee_id || 'none')}" data-testid="workload-${html(person.assignee_id || 'unassigned')}"><span class="activity-avatar">${html(initials(person.name))}</span><span class="workload-info"><strong>${html(person.name)}</strong><span class="workload-track" aria-hidden="true"><span style="width:${Math.round(person.open/max*100)}%;--late:${person.open ? Math.round(person.late/person.open*100) : 0}%"></span></span><small>${person.late ? `${person.late} em atraso` : 'Sem atrasos'}</small></span><b>${person.open}</b></button>`).join('') || '<p class="muted" data-testid="workload-empty">Sem encomendas em aberto atribuídas à equipa.</p>'}</div></section>`;
+  const assigned = data.by_assignee.filter(person => person.assignee_id);
+  const max = Math.max(1, ...assigned.map(person => person.open));
+  return `<section class="dashboard-section workload-section"><div class="section-heading"><div><h2>Carga da equipa</h2><p>Encomendas em aberto por responsável</p></div>${icon('Users',20)}</div><div class="workload-grid">${assigned.map(person => `<button class="workload-person${person.late ? ' has-delay' : ''}" data-act="dashboard-filter" data-filter="assignee" data-value="${html(person.assignee_id || 'none')}" data-testid="workload-${html(person.assignee_id || 'unassigned')}"><span class="activity-avatar">${html(initials(person.name))}</span><span class="workload-info"><strong>${html(person.name)}</strong><span class="workload-track" aria-hidden="true"><span style="width:${Math.round(person.open/max*100)}%;--late:${person.open ? Math.round(person.late/person.open*100) : 0}%"></span></span><small>${person.late ? `${person.late} em atraso` : 'Sem atrasos'}</small></span><b>${person.open}</b></button>`).join('') || '<p class="muted" data-testid="workload-empty">Sem encomendas em aberto atribuídas à equipa.</p>'}</div></section>`;
 }

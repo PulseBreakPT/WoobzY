@@ -1,12 +1,12 @@
 import {badge, button, field, html, icon, select, submit} from '../ui.js';
 import {money} from '../model.js';
 import {blankChoice, checkbox, choices, errorBox, textarea, textField} from './shared.js';
-import {STEP_ICONS, STEP_LABELS, STEP_TONES, completionFromDraft, suggestedPriority, titleSuggestion, totals} from './order-wizard-model.js';
+import {STEP_ICONS, STEP_LABELS, STEP_TONES, completionFromDraft, suggestedPriority, titleSuggestion, totals, wizardOwner} from './order-wizard-model.js';
 import {review, summary} from './order-wizard-review.js';
 
 export function customerCard(app) {
   const customer = app.orderWizard.customers.find(c => c.id === app.orderWizard.draft.customer_id);
-  return customer ? `<div class="wizard-notice blue">${icon('Contact',22)}<div><strong>${html(customer.name)}</strong><p>${html([customer.email,customer.phone].filter(Boolean).join(' · ') || 'Sem contactos registados')}</p></div></div>` : '<p class="field-help">Pode deixar o cliente por definir e associá-lo mais tarde.</p>';
+  return customer ? `<div class="wizard-notice blue">${icon('Contact',22)}<div><p>${html([customer.email,customer.phone].filter(Boolean).join(' · ') || 'Sem contactos registados')}</p></div></div>` : '<p class="field-help">Pode deixar o cliente por definir e associá-lo mais tarde.</p>';
 }
 function requestStep(app) {
   const w = app.orderWizard, d = w.draft, fields = app.session.tenant.fields;
@@ -59,7 +59,7 @@ function deliveryStep(app) {
     `<div class="delivery-completion">${checkbox('delivery_completed',d.delivery_required ? 'A encomenda já foi entregue ao cliente' : 'A encomenda já foi levantada pelo cliente',d.delivery_completed,'data-change="order-delivery"')}<p class="field-help">Pode confirmar globalmente porque não há artigos a controlar. O estado geral não é alterado por esta confirmação.</p></div>`;
   const commitment = w.quote ? '' : `<div class="delivery-completion">${checkbox('commercial_commitment','Prazo comprometido com o cliente',d.commercial_commitment,'data-change="order-delivery"')}<p class="field-help">Assinale quando já prometeu este prazo ao cliente. O Cais considera esse compromisso na prioridade automática.</p></div>`;
   const delivery = `<fieldset class="delivery-choice"><legend>Entrega ao cliente?</legend><div><label class="delivery-option ${d.delivery_required ? 'selected' : ''}"><input type="radio" name="delivery_mode" value="delivery" ${d.delivery_required ? 'checked' : ''} data-change="order-delivery-mode" data-testid="delivery-mode-yes">${icon('Truck',22)}<span><strong>Sim, entregar</strong><small>Na morada indicada</small></span></label><label class="delivery-option ${!d.delivery_required ? 'selected' : ''}"><input type="radio" name="delivery_mode" value="pickup" ${!d.delivery_required ? 'checked' : ''} data-change="order-delivery-mode" data-testid="delivery-mode-no">${icon('Store',22)}<span><strong>Não, levantamento</strong><small>O cliente recolhe</small></span></label></div></fieldset>${d.delivery_required ? field('delivery_address','Morada de entrega',d.delivery_address,'required maxlength="500" autocomplete="street-address"') + (customer?.address ? button('order-use-address','Usar morada do cliente','MapPin','text-btn') : '') : '<p class="field-help">Confirme com o cliente o local de levantamento.</p>'}${completion}`;
-  return `<div class="wizard-section-heading"><span class="wizard-step-icon teal">${icon('CalendarDays',24)}</span><div><h3>Entrega e responsável</h3></div></div>${delivery}${commitment}<div class="form-grid">${w.quote ? '' : select('status_id','Estado da encomenda',choices(tenant.statuses),d.status_id,'data-change="order-delivery"')}${select('priority_id','Prioridade',choices(tenant.priorities),d.priority_id,'data-change="order-delivery"')}${field('due_date',d.delivery_required ? 'Data prevista de entrega' : 'Data prevista de levantamento',d.due_date,'type="date" data-change="order-delivery"')}${w.assistance.can_assign ? select('assignee_id','Colaborador responsável',[['','Selecionar colaborador'],...(members.length ? members : app.members.map(m => [m.user_id,m.name]))],d.assignee_id,(tenant.operational_rules?.auto_assign?'':'required ')+'data-change="order-delivery"') : `<p class="field-help">Colaborador responsável: <strong>${html(app.member(d.assignee_id)?.name || app.session.user.name)}</strong></p>`}</div><div class="wizard-date-shortcuts" aria-label="Sugestões de data">${button('order-date','Hoje','CalendarDays','secondary',0)}${button('order-date','Amanhã','','secondary',1)}${button('order-date','Daqui a 7 dias','','secondary',7)}</div><div id="wizard-delivery-advice">${deliveryAdvice(app)}</div>${custom ? `<section class="wizard-custom"><h3>Informações adicionais</h3><div class="form-grid">${custom}</div></section>` : ''}`;
+  return `<div class="wizard-section-heading"><span class="wizard-step-icon teal">${icon('CalendarDays',24)}</span><div><h3>Entrega e responsável</h3></div></div>${delivery}${commitment}<div class="form-grid">${w.quote ? '' : select('status_id','Estado da encomenda',choices(tenant.statuses),d.status_id,'data-change="order-delivery"')}${select('priority_id','Prioridade',choices(tenant.priorities),d.priority_id,'data-change="order-delivery"')}${field('due_date',d.delivery_required ? 'Data prevista de entrega' : 'Data prevista de levantamento',d.due_date,'type="date" data-change="order-delivery"')}${w.assistance.can_assign ? select('assignee_id','Colaborador responsável',[['',tenant.operational_rules?.auto_assign ? wizardOwner({...app,orderWizard:{...w,draft:{...d,assignee_id:''}}}) : 'Selecionar colaborador'],...(members.length ? members : app.members.map(m => [m.user_id,m.name]))],d.assignee_id,(tenant.operational_rules?.auto_assign?'':'required ')+'data-change="order-delivery"') : `<p class="field-help">Colaborador responsável: <strong>${html(wizardOwner(app))}</strong></p>`}</div><div class="wizard-date-shortcuts" aria-label="Sugestões de data">${button('order-date','Hoje','CalendarDays','secondary',0)}${button('order-date','Amanhã','','secondary',1)}${button('order-date','Daqui a 7 dias','','secondary',7)}</div><div id="wizard-delivery-advice">${deliveryAdvice(app)}</div>${custom ? `<section class="wizard-custom"><h3>Informações adicionais</h3><div class="form-grid">${custom}</div></section>` : ''}`;
 }
 export function wizardView(app) {
   const w = app.orderWizard, steps = [requestStep,itemsStep,deliveryStep,review], labels = [...STEP_LABELS];
@@ -72,16 +72,16 @@ export function wizardView(app) {
     </button>`).join('')}
   </nav>
   <form id="order-save" data-guard data-testid="order-save">
-    <div class="wizard-layout">
+    <div class="wizard-layout${w.step===3 ? ' wizard-layout-review' : ''}">
       <div class="wizard-content">
         <div class="wizard-context"><p class="wizard-step-caption" data-testid="wizard-step-caption">Passo ${w.step+1} de 4</p>
         ${button('draft-backup','Guardar rascunho','FileText','text-btn')}</div>
         ${steps[w.step](app)}${errorBox('order-save')}
       </div>
-      <aside class="wizard-summary-panel">
+      ${w.step!==3 ? `<aside class="wizard-summary-panel">
         <button type="button" class="summary-switch" data-act="toggle-overview" aria-controls="wizard-summary" aria-expanded="false">Ver resumo ${icon('ChevronDown',17)}</button>
         <div class="wizard-summary" id="wizard-summary" data-testid="wizard-summary">${summary(app)}</div>
-      </aside>
+      </aside>` : ''}
     </div>
     <footer class="wizard-footer">
       ${w.step ? button('order-back','Voltar','ArrowLeft','secondary') : button('close','Cancelar','','secondary','wizard')}

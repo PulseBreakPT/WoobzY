@@ -62,9 +62,8 @@ export async function saveStatus(app, form, data) {
 
 export function documentShortcut(app, sequence) {
   if (app.demo || !sequence.includes('attachments')) return '';
-  const count=app.orderDetail.documents.length;
   return `<nav class="order-jumps order-jumps-documents" aria-label="Atalho para documentos">
     <button type="button" data-act="section-jump" data-value="attachments" data-testid="section-jump-attachments">
-      ${icon('Paperclip',19)}<span><strong>Documentos</strong><small>${count===1?'1 ficheiro':count+' ficheiros'}</small></span>${icon('ChevronDown',15)}
+      ${icon('Paperclip',19)}<span><strong>Documentos</strong></span>${icon('ChevronDown',15)}
     </button></nav>`;
 }
