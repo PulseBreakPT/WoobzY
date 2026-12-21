@@ -33,3 +33,23 @@ test('reports truncated exports and detached references without claiming recover
   assert.equal(result.warnings.length,2);
   assert.match(backupReport(result),/não testa o restauro/);
 });
+
+
+test('identifica quantidades incompatíveis sem divulgar nomes, IDs ou dados da cópia',()=>{
+  const data=sample();
+  const valid={qty:10,received_qty:7,delivered_qty:4,reserved_qty:3,returned_qty:2};
+  data.collections.orders[0].items=[valid,{...valid,received_qty:11},{...valid,delivered_qty:8},
+    {...valid,reserved_qty:4},{...valid,returned_qty:5},{...valid,qty:'10'},{...valid,reserved_qty:null}];
+  data.collections.orders.push({id:'privada-2',items:[{...valid,returned_qty:-1}]});
+  const result=inspectBackup(data);
+  assert.equal(result.readable,true);
+  assert.match(result.warnings[0],/7 linhas em 2 encomendas/);
+  assert.doesNotMatch(backupReport(result),/privada-2|Dado reservado/);
+});
+
+test('aceita quantidades fracionárias válidas e linhas antigas sem campos de progresso',()=>{
+  const data=sample();
+  data.collections.orders[0].items=[{qty:10},{qty:2.5,received_qty:2,delivered_qty:1.75,reserved_qty:0.25,returned_qty:0}];
+  data.collections.orders.push({id:'legacy',delivery_completed:true,items:[{qty:2}]});
+  assert.deepEqual(inspectBackup(data).warnings,[]);
+});
