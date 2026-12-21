@@ -28,7 +28,21 @@ export function paymentSection(app) {
   const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
   if (!p) return '';
   const writable=app.can('payment:manage') && order.can_edit;
-  return `<section class="page-section" tabindex="-1" id="payments"><div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}${writable && p.paid_cents>0 ? button('payment-new','Registar reembolso','RotateCcw','secondary','refund'):''}</div></div><dl class="detail-grid"><div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div><div><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div><div><dt>Por receber</dt><dd>${money(p.outstanding_cents/100)}</dd></div></dl><p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>${app.can('payment:manage') && movements.length ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}</section>`;
+  const progress = p.total_cents > 0 && p.paid_cents >= 0 && p.paid_cents <= p.total_cents
+    ? `<progress aria-label="Valor recebido" aria-valuetext="${money(p.paid_cents/100)} de ${money(p.total_cents/100)}" value="${Number(p.paid_cents)}" max="${Number(p.total_cents)}"></progress>` : '';
+  return `<section class="page-section" tabindex="-1" id="payments">
+    <div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">
+      ${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}
+      ${writable && p.paid_cents>0 ? button('payment-new','Registar reembolso','RotateCcw','secondary','refund'):''}
+    </div></div>
+    <div class="payment-balance"><dl class="detail-grid">
+      <div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div>
+      <div><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div>
+      <div><dt>Por receber</dt><dd>${money(p.outstanding_cents/100)}</dd></div>
+    </dl>${progress}</div>
+    <p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>
+    ${app.can('payment:manage') && movements.length ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}
+  </section>`;
 }
 export const commercialActions={
   'quote-new':app=>openOrderEditor(app,{},true),

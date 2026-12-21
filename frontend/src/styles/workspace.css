@@ -1,9 +1,10 @@
 /* Dimensões partilhadas pelas vistas do Cais. workspace é o espaço útil sem a barra lateral. */
 .workspace {
-  --gutter:clamp(14px, 3vw, 36px);
-  --gap:clamp(16px, 1.65vw, 24px);
-  --inset:clamp(14px, 1.6vw, 22px);
-  --panel-radius:12px;
+  --gutter:clamp(16px, 2.6vw, 40px);
+  --gap:clamp(14px, 1.42vw, 22px);
+  --inset:clamp(16px, 1.55vw, 24px);
+  --panel-radius:16px;
+  --surface-shadow:0 2px 3px #25212204,0 5px 16px #25212203;
 }
 .workspace main {
   max-width:1512px;
@@ -17,7 +18,7 @@
 .modal-body {overflow-wrap:anywhere}
 .workspace .badge, .workspace .btn, .modal-body .btn {max-width:100%}
 .workspace .topbar {min-height:calc(68px + env(safe-area-inset-top));padding-inline:var(--gutter)}
-.workspace .brand {min-height:68px;height:auto;padding-block:12px}
+.workspace .brand {min-height:70px;height:auto;padding:14px 26px;gap:10px}
 .workspace .brand img, .workspace .mobile-home img {
   flex:none;
   width:38px;
@@ -25,17 +26,55 @@
   object-fit:contain;
 }
 .workspace :is(.brand, .mobile-home) img.brand-logo {width:auto;max-width:100%;max-height:44px}
-.workspace .brand .demo-wordmark {font-size:2rem}
-.workspace .links {padding-top:16px}
-.workspace .group:not(.utility) + .group:not(.utility) {margin-top:16px}
-.workspace .section-label {margin-bottom:5px}
-.workspace .tools {flex:none}
-.workspace .search {width:clamp(260px,22vw,340px)}
+.workspace .brand .demo-wordmark {font-size:1.75rem}
+.workspace .links {padding-block:26px 20px}
+.workspace .group:not(.utility) + .group:not(.utility) {margin-top:24px}
+.workspace .section-label, .drawer .section-label {
+  font:700 .6875rem/1.35 var(--body);color:var(--muted);
+  letter-spacing:.095em;margin-bottom:8px;
+}
+.workspace .nav-link {border-radius:11px;font-size:.90625rem;gap:13px;font-weight:400}
+.workspace .nav-link.active {font-weight:700}
+.workspace .nav-link.active:before {display:none}
+.workspace .sidebar .links .nav-link .icon {color:var(--muted);stroke-width:1.85;width:20px;height:20px}
+.workspace .sidebar .links .nav-link.active .icon {color:var(--red-ink);stroke-width:2.1}
+.workspace .nav-link b {font-weight:700;font-size:.75rem}
+.workspace .group.utility {padding-top:12px}
+.workspace .group:has(+.utility) {padding-bottom:20px}
+.workspace .group.utility .nav-link {font-weight:400;font-size:.875rem}
+.workspace .group.utility .nav-link.active {font-weight:700}
+.workspace .section-heading h2, .workspace .page-section > h2, .workspace .attention h2 {
+  font:700 1.1rem/1.35 var(--big);letter-spacing:-.035em;
+}
+.workspace .page-section > h2:before {display:none}
+.workspace .badge, .modal-body .badge {min-height:23px;border-radius:7px;line-height:1.35;font-size:.75rem;font-weight:700;padding:4px 8px;gap:6px}
+.workspace .badge i, .modal-body .badge i {width:6px;height:6px}
+.workspace .btn, dialog .btn {border-radius:10px}
+.workspace .btn.primary, dialog .btn.primary {box-shadow:inset 0 1px #ffffff24,0 2px 5px #25212215}
+.workspace .btn.secondary, dialog .btn.secondary {box-shadow:0 1px 3px #25212208}
+.workspace .btn.secondary .icon {width:18px;height:18px}
+.workspace .page-heading .create-record .icon {stroke-width:2.4}
+.workspace .tools .avatar {border-radius:50%}
+.workspace .tools .profile {gap:10px}
+.workspace .tools .identity strong {font-size:.875rem}
+.workspace .tools .identity small {font-size:.75rem}
+.workspace .tools .reading-toggle {border:0;background:transparent;gap:6px}
+.workspace .tools .reading-toggle > span {display:none}
+.workspace .tools .reading-toggle:hover {background:var(--hover)}
+.workspace .topbar {background:var(--paper)}
+.demo-badge {
+  display:flex;align-items:center;gap:4px;position:relative;isolation:isolate;
+  color:var(--warning);font-weight:700;font-size:.75rem;min-height:44px;padding-inline:9px;flex:none
+}
+.demo-badge:before {content:"";position:absolute;inset:8px 0;z-index:-1;background:var(--warning-bg);border-radius:8px}
+.demo-badge:hover:before {box-shadow:inset 0 0 0 1px currentColor}
+.workspace .tools {flex:none;gap:6px}
+.workspace .search {width:clamp(235px,20vw,320px);background:var(--wash);border-color:var(--edge);border-radius:11px}
 .workspace .top-left .location {min-width:0}
 .workspace .top-left .location a {min-width:0}
 .workspace .bell {margin-inline:0}
 .workspace .page-heading {gap:12px;margin:0}
-.workspace .page-heading h1 {font-size:clamp(2rem, 3.2vw, 2.7rem);line-height:1.04}
+.workspace .page-heading h1 {font:700 clamp(1.7rem, 2.25vw, 2.25rem)/1.16 var(--big);letter-spacing:-.05em;text-transform:none}
 .workspace .page-heading .heading-actions {gap:8px;margin-left:auto}
 .workspace .page-heading .page-title p {margin-top:5px;line-height:1.45}
 .workspace .action-menu {display:flex;flex:none}
@@ -60,13 +99,22 @@
 }
 .tool-choices .secondary .icon {color:var(--muted)}
 .tool-choices .btn:hover {background:var(--hover)}
-.workspace .record-list {border:1px solid var(--edge);background:var(--paper);border-radius:var(--panel-radius)}
+.workspace .record-list {box-shadow:var(--surface-shadow);border:1px solid var(--edge);background:var(--paper);border-radius:var(--panel-radius)}
 .workspace .record-list > :last-child {border-bottom:0;border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
 .workspace .record-list > :first-child {border-top-left-radius:inherit;border-top-right-radius:inherit}
 .workspace .record-row {padding:14px var(--inset)}
 .workspace .record-row:nth-child(even):not(:hover) {background:transparent}
 .workspace .record-list > div.record-row:hover {background:transparent}
 .workspace .record-row small {margin-top:3px}
+.workspace .record-row .record-symbol {border-radius:12px}
+.workspace .team-person .record-symbol,.workspace [data-page=clientes] .record-symbol {border-radius:50%}
+.workspace .record-row .catalog-remove {width:44px;min-height:44px;color:var(--muted)}
+.workspace .catalog-remove:hover {color:var(--red-ink)}
+.workspace .record-main:is(button):hover strong {color:var(--red-ink);text-decoration:underline;text-underline-offset:3px}
+.workspace .catalog-contacts a .icon {width:16px;height:16px}
+.workspace .catalog-contacts:empty {display:none}
+.workspace .catalog-data-row .product-price {font-variant-numeric:tabular-nums}
+.workspace .catalog-data-row .product-price strong {font:700 1rem/1.35 var(--big);letter-spacing:-.02em}
 .workspace .record-row .record-main {overflow-wrap:anywhere}
 .workspace .team-person .badge {margin-left:0}
 .workspace .record-row .btn {flex-shrink:0}
@@ -96,16 +144,15 @@
 .workspace .catalog-contacts a {max-width:100%;min-height:36px}
 .workspace .catalog-data-row .product-price {text-align:right}
 .workspace .catalog-data-row .catalog-remove {grid-column:4}
-.period-switch {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--edge)}
+.period-switch {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:14px;padding:4px;gap:4px;background:var(--hover)}
 .period-switch button {
-  display:flex;gap:8px;align-items:center;justify-content:center;
-  min-height:48px;color:var(--muted);border-bottom:3px solid transparent;
-  padding:8px 2px;font-size:.9375rem;font-weight:700;overflow-wrap:anywhere
+  display:flex;gap:9px;align-items:center;justify-content:center;min-height:44px;
+  color:var(--muted);padding:7px 2px;font-size:.90625rem;font-weight:700;overflow-wrap:anywhere;border-radius:10px
 }
-.period-switch button span {font-size:.8125rem;line-height:1.6;background:var(--hover);padding-inline:8px;border-radius:6px}
-.period-switch [aria-pressed=true] {border-color:var(--red);color:var(--red-ink)}
+.period-switch button span {font:700 .8125rem/1.7 var(--body);background:var(--paper);min-width:24px;padding-inline:7px;border-radius:6px}
+.period-switch button:hover {color:var(--ink)}
+.period-switch [aria-pressed=true] {background:var(--paper);color:var(--red-ink);box-shadow:0 1px 5px #25212214}
 .period-switch [aria-pressed=true] span {color:var(--red-ink);background:var(--warm)}
-.period-switch button:hover {background:var(--hover)}
 .list-controls {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
 .filter-options, .other-details summary, .summary-switch {
   cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;
@@ -121,61 +168,102 @@ summary::-webkit-details-marker {display:none}
 .filter-fields .filter-grid {gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 .filter-fields label {margin:0}
 .filter-fields .actions {flex-wrap:wrap}
-.results-line {display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;row-gap:4px;font-size:.8125rem;color:var(--muted);margin-bottom:-6px}
-.results-line .btn {padding:4px 8px;margin-left:auto}
-.active-choice {font-weight:700;border-radius:5px;padding:5px 9px;background:var(--hover);color:var(--second);overflow-wrap:anywhere}
-.order-line {
-  display:grid;
-  grid-template-areas:"id owner state price arrow" "name owner state price arrow" "client owner due price arrow";
-  grid-template-columns:minmax(0,1fr) minmax(0,16%) minmax(0,23%) minmax(0,12%) 16px;
-  align-items:center;
-  gap:4px 16px;
-  padding:16px var(--inset);
-  border-bottom:1px solid var(--edge);
-  overflow-wrap:anywhere;
-  text-align:left;
-  font-size:.875rem;
-  line-height:1.4;
-  color:var(--muted)
+.results-line {display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;row-gap:4px;font-size:.8125rem;color:var(--muted)}
+.results-line {margin-block:-5px calc(2px - var(--gap))}
+.results-line .btn {padding:4px 8px}
+.workspace .results-line .density-toggle {
+  margin-left:auto;position:relative;isolation:isolate;min-height:44px;font-size:.8125rem;gap:6px;
+  border:0;background:transparent;color:var(--muted);font-weight:700;
 }
-.order-line:hover {background:var(--hover)}
+.density-toggle .icon {width:17px}
+.density-toggle:before {content:"";position:absolute;inset:6px 0;border-radius:9px;z-index:-1}
+.density-toggle:hover:before {background:var(--hover)}
+.workspace .density-toggle[aria-pressed=true] {color:var(--red-ink)}
+.density-toggle[aria-pressed=true]:before {background:var(--warm);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.active-choice {font-weight:700;border-radius:5px;padding:5px 9px;background:var(--hover);color:var(--second);overflow-wrap:anywhere}
+
+/* As duas densidades partilham a mesma linha e a mesma ordem de leitura. */
+.order-book {
+  --columns:minmax(0,12fr) minmax(0,32fr) minmax(0,17fr) minmax(0,25fr) minmax(0,12fr) 16px;
+  --space:16px;
+}
+.order-book.is-compact {--space:9px}
+.book-head, .order-line {
+  display:grid;grid-template-columns:var(--columns);align-items:center;text-align:left;
+  gap:4px 14px;padding:var(--space) var(--inset);color:var(--muted);overflow-wrap:anywhere;
+  border-bottom:1px solid var(--rule);font-size:.875rem;line-height:1.4
+}
+.book-head {
+  color:var(--muted);font-size:.78rem;font-weight:700;padding-block:12px;
+  background:var(--wash);border:1px solid var(--edge);
+  border-radius:var(--panel-radius) var(--panel-radius) 0 0
+}
+.book-head span:last-child {text-align:right}
+.order-line {grid-template-areas:"id name owner timing price arrow" "id client owner timing price arrow"}
+.order-line:hover {background:var(--wash)}
+.order-line:focus-visible {outline-offset:-3px}
 .order-line > * {min-width:0}
-.order-id {grid-area:id;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.8125rem;font-weight:700}
+.order-id {grid-area:id;display:flex;align-items:flex-start;gap:5px;flex-direction:column;font-size:.8125rem}
+.order-id b {color:var(--second);font-variant-numeric:tabular-nums}
 .workspace .order-id .badge {font-size:.75rem;min-height:21px;padding:2px 7px}
-.order-name {grid-area:name;color:var(--ink);font-size:1rem}
-.order-client {grid-area:client}
-.order-owner {grid-area:owner;display:flex;align-items:center;gap:8px}
+.order-name {grid-area:name;color:var(--ink);font-size:.9375rem;align-self:end}
+.order-client {grid-area:client;align-self:start;font-size:.84375rem}
+.order-owner {grid-area:owner;display:flex;align-items:center;gap:8px;font-size:.84375rem}
 .order-owner b {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;font-size:.75rem;color:var(--ink);background:var(--hover)}
-.order-state {grid-area:state;align-self:end}
-.order-due {grid-area:due;display:flex;align-items:center;gap:6px;font-size:.8125rem}
+.order-timing {grid-area:timing;display:flex;flex-direction:column;gap:6px}
+.order-state {display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.order-due {display:flex;align-items:center;gap:5px;font-size:.78rem}
 .order-line.late .order-due {color:var(--red-ink);font-weight:700}
 .order-line.today .order-due {color:var(--warning);font-weight:700}
-.order-price {grid-area:price;color:var(--ink);font-size:1rem;text-align:right;font-variant-numeric:tabular-nums}
+.order-price {grid-area:price;color:var(--ink);font-size:.9375rem;text-align:right;font-variant-numeric:tabular-nums}
 .order-line > .icon {grid-area:arrow}
+.is-compact .order-line {row-gap:2px}
+.is-compact .order-name,.is-compact .order-client {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.is-compact .order-owner b, .is-compact .due-date {display:none}
+.is-compact .order-timing,.is-compact .order-id {gap:3px}
+.is-compact .order-name,.is-compact .order-price {font-size:.875rem}
+.is-compact .order-line .badge {min-height:20px;padding:1px 6px}
+@container workspace (min-width:966px) {
+  .order-book .record-list {border-radius:0 0 var(--panel-radius) var(--panel-radius);border-top:0;box-shadow:var(--surface-shadow)}
+}
 @container workspace (max-width:965px) {
-  .order-line {
-    grid-template-columns:minmax(0,1fr) minmax(0,28%) minmax(0,16%) 16px;
-    grid-template-areas:"id state price arrow" "name due price arrow" "client owner price arrow"
-  }
-  .order-owner {font-size:.8125rem}
+  .book-head {display:none}
+  .order-book {--columns:minmax(0,1fr) minmax(0,30%) minmax(0,17%) 14px}
+  .order-line {grid-template-areas:"id timing price arrow" "name timing price arrow" "client owner price arrow"}
+  .order-id {flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+  .order-owner {font-size:.8125rem;align-self:start}
   .order-owner b {display:none}
 }
 @container workspace (max-width:710px) {
-  .order-line {
-    grid-template-columns:minmax(0,1fr) minmax(0,32%);
-    grid-template-areas:"id price" "name name" "client client" "state state" "due due";
-    gap:4px 8px;
-    padding:14px var(--inset)
+  .order-book {--columns:minmax(0,1fr) minmax(0,34%);--space:15px}
+  .order-book:not(.is-compact) .record-list {gap:12px;border:0;background:none}
+  .order-book:not(.is-compact) .order-line {
+    border:1px solid var(--edge);background:var(--paper);border-radius:var(--panel-radius);box-shadow:var(--surface-shadow)
   }
-  .order-line .order-name {margin-top:3px}
-  .order-state {margin-top:4px}
-  .order-line > .icon, .order-owner {display:none}
+  .order-line {grid-template-areas:"id price" "name name" "client client" "timing timing";column-gap:6px}
+  .order-book:not(.is-compact) .order-name {margin-top:4px;font-size:1rem}
+  .order-book:not(.is-compact) .order-price {font-size:1rem}
+  .order-timing {flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 8px;margin-top:6px}
+  .order-book:not(.is-compact) .order-timing {border-top:1px solid var(--rule);padding-top:10px}
+  .order-line > .icon, .order-owner,.order-due .due-date {display:none}
   .order-client {font-size:.875rem}
+  .is-compact .order-client {font-size:.8125rem}
+  .is-compact .order-line {padding-inline:13px}
+  .is-compact .order-timing {margin-top:3px;column-gap:6px}
   .workspace .catalog-data-row {grid-template-columns:36px minmax(0,1fr) auto;gap:6px 10px}
   .workspace .catalog-data-row .record-symbol {width:36px;height:36px;grid-row:1}
   .workspace .catalog-data-row .catalog-remove {grid-column:3;grid-row:1}
   .workspace .catalog-contacts, .workspace .catalog-data-row .product-price {grid-column:2/-1;align-items:start;text-align:left}
-  .workspace .catalog-contacts a {min-height:44px}
+  .workspace .catalog-data-row .catalog-contacts {
+    grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;
+    border-top:1px solid var(--rule);padding-top:5px;margin-bottom:-7px;
+  }
+  .workspace .catalog-data-row .catalog-contacts:empty {display:none}
+  .workspace .catalog-contacts a {min-width:0;min-height:44px;gap:6px;font-size:.8125rem}
+  .workspace .catalog-contacts a[href^="mailto"] span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .workspace .catalog-contacts a:only-child {grid-column:1/-1}
+  .workspace .catalog-contacts a[href^="tel"] {font-weight:700;color:var(--red-ink);justify-self:end;max-width:145px}
+  .workspace .catalog-contacts a[href^="tel"] .icon {color:inherit}
   .workspace .catalog-data-row .product-price small {display:inline;margin-left:6px}
   .workspace .catalog-lookup {grid-template-columns:minmax(0,1fr);gap:10px}
   .workspace .catalog-lookup > span {margin-bottom:-6px;font-size:.8125rem}
@@ -193,7 +281,7 @@ summary::-webkit-details-marker {display:none}
   .list-controls {column-gap:8px}
   .filter-fields .actions .btn {flex:1 1 124px}
   .workspace .page-heading {gap:8px}
-  .workspace .page-heading h1 {font-size:1.875rem}
+  .workspace .page-heading h1 {font-size:1.52rem}
   .workspace .page-heading .heading-actions .btn {padding-inline:12px}
   .workspace .page-heading .heading-actions .icon-btn {padding:0}
   .workspace .create-noun {display:none}
@@ -203,7 +291,7 @@ summary::-webkit-details-marker {display:none}
   .workspace .record-actions, .workspace .page-heading .heading-actions {gap:6px}
   .workspace .record-actions > .btn {padding-inline:9px}
   .workspace .record-actions > .btn:first-child {padding-inline:0}
-  .workspace .tools-trigger {font-size:0;gap:0;min-width:44px;padding:0}
+  .workspace .action-menu .tools-trigger {width:44px;font-size:0;gap:0;min-width:44px;padding:0}
   .workspace .tools-trigger .icon {width:20px;height:20px}
   .workspace .record-actions .btn[data-act=quote-convert] {max-width:46%}
   .workspace .badge {font-size:.75rem}
@@ -216,7 +304,8 @@ summary::-webkit-details-marker {display:none}
   .workspace .shift-heading .create-record {font-size:.8125rem}
 }
 @container workspace (max-width:355px) {
-  .workspace .page-heading h1 {font-size:1.65rem}
+  .workspace .page-heading .page-title {flex-basis:8rem}
+  .workspace .page-heading h1 {font-size:1.36rem}
   .workspace .page-heading .heading-actions .create-record {min-width:44px}
   .workspace .page-heading .create-record span {display:none}
   .workspace .record-actions > .btn {font-size:.8125rem;gap:4px;padding-inline:7px}
@@ -229,6 +318,9 @@ summary::-webkit-details-marker {display:none}
   .filter-options {padding-inline:10px;gap:5px}
 }
 @media(min-width:1001px) {
+  .workspace.collapsed .brand {padding-inline:10px}
+  .workspace.collapsed .sidebar .group.utility .nav-link {font-size:0;gap:0}
+  .workspace .topbar {min-height:70px}
   .workspace.collapsed .brand img:first-child {display:block}
   .workspace.collapsed .brand img.brand-logo {width:64px}
 }
@@ -239,16 +331,27 @@ summary::-webkit-details-marker {display:none}
 @media(max-width:1000px) {
   .workspace .topbar {min-height:calc(60px + env(safe-area-inset-top));gap:6px}
   .workspace .mobile-home {min-width:0;gap:7px}
+  .workspace .top-left {gap:10px}
+  .workspace .mobile-home:has(.demo-wordmark) {flex:none}
+  .workspace .mobile {box-shadow:0 -4px 24px #25212208;padding-block:5px calc(7px + env(safe-area-inset-bottom))}
+  .workspace .mobile .mobile-link .icon {border-radius:10px}
+  .workspace .mobile .mobile-link.active .icon {background:transparent}
+  .workspace .mobile .mobile-link {gap:1px}
   .workspace .mobile-home img {width:33px;height:33px}
   .workspace .mobile-home img.brand-logo {max-width:min(145px,100%)}
   .workspace .mobile {grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) 58px minmax(0,1.2fr) minmax(0,1fr);padding-inline:max(4px,calc((100vw - 600px)/2))}
-  .workspace .mobile .fab {width:48px;height:48px}
+  .workspace .mobile .fab {width:48px;height:48px;border-radius:16px;box-shadow:0 3px 8px #2521221c}
   .workspace .mobile.without-create {grid-template-columns:1fr 1.5fr 1fr 1fr}
   .workspace main {padding-bottom:calc(var(--bottom) + 32px + env(safe-area-inset-bottom))}
   .workspace .top-left .mobile-home .brand-mark {display:grid;padding:0;border:0}
 }
 @media(max-width:520px) {
   .workspace .tools {gap:0}
+  .workspace .tools .reading-toggle {padding:0;width:44px}
+  .workspace .top-left {gap:8px}
+  .workspace .demo-badge {font-size:.6875rem;padding-inline:7px;gap:2px}
+  .workspace .mobile-home .demo-wordmark {font-size:1.4rem}
+  .workspace .section-heading h2, .workspace .page-section > h2, .workspace .attention h2 {font-size:1.04rem}
   .workspace .mobile .mobile-link {font-size:clamp(.6875rem,3.05vw,.8125rem)}
   .workspace .mobile .mobile-link .icon {width:44px}
   .workspace .tools .reading-toggle {border:0;background:transparent}
@@ -256,6 +359,29 @@ summary::-webkit-details-marker {display:none}
   .workspace .tools .avatar {width:34px;height:34px}
   .workspace .tools .search {border:0;background:none;color:var(--ink)}
   .tools-dialog {width:100%;max-height:88dvh;margin:auto 0 0;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:445px) {
+  .workspace .topbar {padding-inline:10px;gap:4px}
+  .workspace .demo-badge .icon {display:none}
+  .workspace .top-left {gap:6px}
+  .workspace .demo-badge {padding-inline:5px}
+  .workspace .mobile-home {gap:4px}
+  .workspace .mobile-home .demo-wordmark {font-size:1.22rem}
+  [data-text-size=large] .workspace .mobile-home .demo-wordmark {display:none}
+}
+@media(max-width:380px) {
+  .workspace .mobile-home .demo-wordmark {display:none}
+}
+@media(max-width:346px) {
+  .workspace .topbar {gap:0}
+  .workspace .demo-badge {white-space:normal;max-width:70px;text-align:center;line-height:1.1}
+  .workspace .demo-badge:before {inset-block:4px}
+}
+@media(max-height:825px) {
+  .workspace .sidebar .links {padding-block:14px}
+  .workspace .sidebar .group:not(.utility) + .group:not(.utility) {margin-top:14px}
+  .workspace .sidebar .nav-link {min-height:44px}
+  .workspace .sidebar .section-label {margin-bottom:5px}
 }
 @media(max-height:500px) and (max-width:1000px) {
   .workspace .mobile {min-height:0;padding-block:3px calc(3px + env(safe-area-inset-bottom))}

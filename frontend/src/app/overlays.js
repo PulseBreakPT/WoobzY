@@ -12,7 +12,7 @@ const groups = [
 ];
 
 function pageLinks(app, term) {
-  const pages = Object.entries(nav).filter(([key,[title]])=>!term || fold(title).includes(term) || key.includes(term));
+  const pages = Object.entries({...nav,'encomendas/orcamentos':['Orçamentos','FileText']}).filter(([key,[title]])=>!term || fold(title).includes(term) || key.includes(term));
   return pages.length ? `<div class="page-results" role="group" aria-label="Páginas">${pages.map(([key,[title,ic]])=>
     button('go',title,ic,'page-result',key)).join('')}</div>` : '';
 }

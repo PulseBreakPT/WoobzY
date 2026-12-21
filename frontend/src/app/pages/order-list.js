@@ -50,9 +50,10 @@ function filters(app, selection, total) {
         ${field('due_to','Prazo até',selection.due_to,'type="date"')}
       </div><div class="actions">${button('order-reset','Limpar filtros','X')}${submit('Aplicar filtros','Check','advanced-filter-submit')}</div></div>
     ${errorBox('order-filter')}
-    <div class="results-line" role="status"><span data-testid="order-result-count">${total} ${total===1?'encomenda':'encomendas'}</span>
+    <div class="results-line"><span role="status" data-testid="order-result-count">${total} ${total===1?'encomenda':'encomendas'}</span>
       ${selected.map(label => `<span class="active-choice">${html(label)}</span>`).join('')}
       ${active ? button('order-reset','Limpar','X','text-btn','all') : ''}
+      ${button('order-density','Compacta','ListChecks','density-toggle','','',`aria-label="Vista compacta" title="Vista compacta" aria-pressed="${!!app.ui.compactOrders}"`)}
     </div>
   </form>`;
 }
@@ -60,14 +61,19 @@ function filters(app, selection, total) {
 function row(app, order) {
   const priority = app.priority(order.priority_id), status = app.status(order.status_id);
   const due = duePeriod(order, app.clock.date);
+  const customer = (order.customer_name || 'Sem cliente') + (order.location_name ? ' · '+order.location_name : '');
+  const fullDeadline = dueText(order,app.clock.date);
+  const [deadline,date] = fullDeadline.split(' · ');
   const risk = order.blocked ? 'Bloqueada' : order.operational?.level === 'high' && due !== 'late' ? 'Risco elevado' : '';
   return `<button type="button" class="order-line ${due}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="order-row-${html(order.id)}">
-    <span class="order-id">${html(order.number)} ${badge(priority?.name,priority?.tone)}${risk ? badge(risk,'red') : ''}</span>
-    <strong class="order-name">${html(order.title)}</strong>
-    <span class="order-client">${html(order.customer_name || 'Sem cliente')}${order.location_name ? ' · '+html(order.location_name) : ''}</span>
-    <span class="order-owner"><b>${html(initials(order.assignee_name))}</b>${html(order.assignee_name || 'Por atribuir')}</span>
-    <span class="order-state">${badge(status?.name,status?.tone)}</span>
-    <span class="order-due">${icon('Clock3',15)}${html(dueText(order,app.clock.date))}</span>
+    <span class="order-id"><b>${html(order.number)}</b>${priority ? badge(priority.name,priority.tone) : ''}</span>
+    <strong class="order-name" title="${html(order.title)}">${html(order.title)}</strong>
+    <span class="order-client" title="${html(customer)}">${html(customer)}</span>
+    <span class="order-owner"><b aria-hidden="true">${order.assignee_name ? html(initials(order.assignee_name)) : icon('UserRound',16)}</b>${html(order.assignee_name || 'Por atribuir')}</span>
+    <span class="order-timing">
+      <span class="order-state">${risk ? badge(risk,'red') : ''}${status && status.name !== risk ? badge(status.name,status.tone) : ''}</span>
+      <span class="order-due" title="${html(fullDeadline)}">${icon('Clock3',14)}<span>${html(deadline)}${date ? `<span class="due-date"> · ${html(date)}</span>` : ''}</span></span>
+    </span>
     <strong class="order-price">${money(order.total)}</strong>${icon('ChevronRight',17)}
   </button>`;
 }
@@ -78,6 +84,9 @@ export function orderList(app, selection) {
     `<div class="period-switch" role="group" aria-label="Filtrar por situação">
       ${tabs.map(([value,title]) => `<button type="button" data-act="order-period" data-value="${value}" aria-pressed="${selection.period === value}" data-testid="order-period-${value || 'all'}">${title}<span>${counts[value || 'all']}</span></button>`).join('')}
     </div>` + filters(app,selection,total) +
-    recordList(items, order=>row(app,order), 'encomendas') +
+    `<div class="order-book${app.ui.compactOrders?' is-compact':''}">
+      ${items.length ? '<div class="book-head" aria-hidden="true"><span>Referência</span><span>Encomenda e cliente</span><span>Responsável</span><span>Estado e prazo</span><span>Total</span></div>' : ''}
+      ${recordList(items, order=>row(app,order), 'encomendas')}
+    </div>` +
     pager('order-page', selection.offset, total);
 }

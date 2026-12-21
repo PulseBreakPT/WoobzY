@@ -18,9 +18,20 @@ export function lineControls(app,item,index) {
   const o=current(app);
   return `<small>Reservadas: ${quantity(item.reserved_qty||0)} · Devolvidas: ${quantity(item.returned_qty||0)}</small>${item.supplier_confirmation?`<small>Fornecedor: ${html({available:'Disponível',partial:'Parcial',unavailable:'Indisponível'}[item.supplier_confirmation.availability])} · ${html(item.supplier_confirmation.eta||'Sem data')}</small>`:''}${item.anomaly?`<small class="due-late">${html(item.anomaly)}</small>`:''}<div class="item-actions">${o.can_edit&&!o.is_closed?button('line-reserve','Reserva','Package','text-btn',index):''}${o.can_edit && item.delivered_qty> (item.returned_qty||0)?button('line-return','Devolução','RotateCcw','text-btn',index):''}${o.can_edit && item.returned_qty>0?button('line-replace','Substituição','Plus','text-btn',index):''}</div>`;
 }
+function attentionRow(flag) {
+  const missing = flag.kind === 'dependency' && flag.items?.length;
+  const title = missing ? (missing === 1 ? '1 artigo por receber' : `${missing} artigos por receber`) : flag.reason;
+  return `<article class="order-flag amber">
+    <strong>${html(title)}</strong>
+    <p>${html(flag.action)}</p>
+    ${flag.items?.length ? `<ul>${flag.items.map(item => `<li><span>${html(item.name)}</span><b>${quantity(item.missing)} por receber</b></li>`).join('')}</ul>` : ''}
+  </article>`;
+}
 export function advancedDetail(app) {
   const order=current(app), flags=order.attention||[];
-  return `${order.estimated_delivery?`<div class="wizard-notice blue"><div><strong>Estimativa histórica: ${html(order.estimated_delivery.date)}</strong><p>${html(order.estimated_delivery.method)} · ${order.estimated_delivery.sample} entregas de referência. Não é uma data confirmada. ${order.estimated_delivery.behind?'Estimativa já ultrapassada.':''}</p></div></div>`:''}${flags.length?`<section class="page-section"><h2>Acompanhamento</h2>${flags.map(f=>`<div class="wizard-notice amber"><div><strong>${html(f.reason)}</strong><p>${html(f.action)}</p>${f.items?.map(i=>`<small>${html(i.name)}: ${quantity(i.missing)} por receber</small>`).join('')||''}</div></div>`).join('')}</section>`:''}`;
+  const estimate = order.estimated_delivery;
+  return `${estimate ? `<div class="wizard-notice blue"><div><strong>Estimativa histórica de entrega · ${html(estimate.date)}</strong><p>${html(estimate.method)} · ${estimate.sample} entregas de referência. Não é uma data confirmada. ${estimate.behind?'Estimativa já ultrapassada.':''}</p></div></div>` : ''}
+    ${flags.length ? `<section class="page-section order-flags"><h2>Acompanhamento</h2><div>${flags.map(attentionRow).join('')}</div></section>` : ''}`;
 }
 async function showLinks(app) {
   const order=current(app), data=await api('/orders/'+order.id+'/links');

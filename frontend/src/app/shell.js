@@ -29,7 +29,7 @@ function sideMenu(app) {
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',dark?'Modo claro':'Modo escuro',dark?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" aria-pressed="${dark}"`)}
         ${link('definicoes')}
-        ${button('sign-out',app.demo?'Sair da demonstração':'Terminar sessão','LogOut','nav-link')}
+        ${button('sign-out',app.demo?'Sair da demonstração':'Terminar sessão','LogOut','nav-link','','','aria-label="Sair" title="Sair"')}
       </div>
     </nav>`;
 }
@@ -63,7 +63,6 @@ export function shell(app, body) {
     <aside class="sidebar">
       <a class="brand" href="#inicio" data-act="go" data-value="inicio" data-testid="brand-link" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
       ${sideMenu(app)}
-      <p class="powered">${icon('Package',14)}<span>Cais · Gestão de encomendas</span></p>
     </aside>
     <div class="workspace-main">
       <header class="topbar">
@@ -72,6 +71,7 @@ export function shell(app, body) {
           <span class="divider"></span>
           <div class="location"><a href="#inicio" data-act="go" data-value="inicio" data-testid="breadcrumb-home">${icon('Building2',19)}${html(tenant.name)}</a>${icon('ChevronRight',15)}<strong>${title}</strong></div>
           <a class="mobile-home" href="#inicio" data-act="go" data-value="inicio" data-testid="mobile-home" aria-label="${html(tenant.name)} · Painel">${brand(app)}</a>
+          ${app.demo ? `<button type="button" class="demo-badge" data-act="demo-info" data-testid="demo-banner" aria-label="Demonstração com dados fictícios. Opções"><span>Dados fictícios</span>${icon('ChevronDown',14)}</button>` : ''}
         </div>
         <div class="tools">
           <button class="search" data-act="search" data-testid="search-button" aria-label="Pesquisar">${icon('Search',19)}<span>Pesquisar no Cais</span><kbd>Ctrl K</kbd></button>
@@ -84,7 +84,6 @@ export function shell(app, body) {
           </button>
         </div>
       </header>
-      ${app.demo ? '<div class="demo-bar" data-testid="demo-banner"><span><strong>Demonstração</strong> · Só dados fictícios</span><button type="button" data-act="demo-info">Opções</button></div>' : ''}
       <main id="main" data-page="${app.ui.page}" tabindex="-1">${body}</main>
     </div>${mobileBar(app)}</div>`;
 }

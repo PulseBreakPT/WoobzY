@@ -2,6 +2,7 @@ import {api, download} from '../api.js';
 import {badge, button, createButton, html, icon, moreActions} from '../ui.js';
 import {ago, duePeriod, dueText, initials, label, money} from '../model.js';
 import {deadlineChart, statusChart, workload} from './dashboard-charts.js';
+import {parcels} from './parcels.js';
 import {guidance} from './dashboard-guidance.js';
 
 // A pontuação e até a ordem dos campos em Intl variam entre navegadores.
@@ -12,10 +13,16 @@ function calendarDate(iso) {
 }
 const sectionHead = (title, action = '') => `<div class="section-heading"><h2>${title}</h2>${action}</div>`;
 function metrics(data) {
-  const items = [['open','Em aberto','Package'], ['today','Para hoje','CalendarDays'], ['late','Em atraso','Clock3']];
+  const items = [['today','Para hoje','CalendarDays'], ['late','Em atraso','Clock3'], ['blocked','Bloqueadas','Lock']];
   return `<section class="dispatch-totals" aria-label="Encomendas">
+    <button class="dispatch-open" data-act="dashboard-filter" data-filter="period" data-value="open" data-testid="dashboard-open">
+      <span>Encomendas em aberto</span><strong>${data.counts.open}</strong>
+      <span data-testid="dashboard-value">${money(data.open_value)} ${icon('ArrowUpRight',18)}</span>
+      ${parcels}
+    </button>
     ${items.map(([period,title,symbol])=>`<button type="button" class="dispatch-count ${period}" data-act="dashboard-filter" data-filter="period" data-value="${period}" data-testid="dashboard-${period}">
-      <span>${icon(symbol,19)}${title}</span><strong>${data.counts[period]}</strong>${icon('ArrowUpRight',18)}
+      <span class="metric-icon">${icon(symbol,19)}</span><span class="metric-title">${title}</span>
+      <strong>${data.counts[period] ?? 0}</strong>${icon('ArrowUpRight',18)}
     </button>`).join('')}
   </section>`;
 }
@@ -23,9 +30,8 @@ function metrics(data) {
 function balances(data) {
   const financial = data.financial;
   return `<section class="dashboard-section balances">${sectionHead('Valores e fechos')}
-    <dl><div data-testid="dashboard-value"><dt>Valor em aberto</dt><dd>${money(data.open_value)}</dd></div>
-    ${financial ? `<div><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd></div>
-      <div><dt>Total recebido</dt><dd>${money(financial.paid_cents / 100)}</dd></div>` : ''}</dl>
+    ${financial ? `<dl><div><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd></div>
+      <div><dt>Total recebido</dt><dd>${money(financial.paid_cents / 100)}</dd></div></dl>` : ''}
     <button class="month-count" data-act="dashboard-filter" data-filter="period" data-value="closed_month" data-testid="dashboard-closed_month">
       <span>Fechadas este mês<small>${data.counts.created_month} criadas este mês</small></span><strong>${data.counts.closed_month}</strong>${icon('ChevronRight',16)}
     </button></section>`;
@@ -40,9 +46,9 @@ function upcoming(app, data) {
     const due = dueText(order, data.today).split(' · ')[0];
     return `<button class="schedule-row ${period}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="upcoming-${html(order.id)}">
       <time datetime="${html(order.due_date)}"><b>${date[0]}</b>${date[1]}</time>
-      <span class="schedule-order"><small>${html(order.number)} · ${html(order.customer_name || 'Sem cliente')}</small>
+      <span class="schedule-order"><small><b>${html(order.number)}</b> ${html(order.customer_name || 'Sem cliente')}</small>
         <strong>${html(order.title)}</strong></span>
-      <span class="schedule-state">${order.blocked ? badge('Bloqueada','red') : badge(status?.name || '',status?.tone)}<small>${html(due)}</small></span>
+      <span class="schedule-state">${order.blocked ? badge('Bloqueada','red') : badge(status?.name || '',status?.tone)}<small>${period === 'late' ? icon('Clock3',13) : ''}${html(due)}</small></span>
       <span class="schedule-price">${money(order.total)}</span>${icon('ChevronRight',16)}
     </button>`;
   }).join('');
@@ -61,7 +67,7 @@ export default {
     const date = label(data.today,{weekday:'long'}).split('-')[0];
     return `<div class="page-heading shift-heading">
         <div class="page-title"><h1 data-testid="page-title">Painel</h1>
-          <time datetime="${data.today}" data-testid="dashboard-date">${date}, ${calendarDate(data.today).join(' ')}</time>
+          <time datetime="${data.today}" data-testid="dashboard-date"><span>${date}, ${calendarDate(data.today).join(' ')}</span><span>${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</span></time>
           <span data-testid="dashboard-company">${html(app.session.tenant.name)}</span></div>
         <div class="heading-actions">${actions}</div>
       </div>
@@ -70,8 +76,8 @@ export default {
       <div class="dispatch-layout">
         <div class="dispatch-schedule">${upcoming(app,data)}</div>
         <div class="dispatch-insights">
-          ${guidance(app,data)}
           <section class="dashboard-section">${sectionHead('Próximos 7 dias',`<button class="week-count" data-testid="dashboard-week" data-act="dashboard-filter" data-filter="period" data-value="week">${data.counts.week} ${data.counts.week===1?'entrega':'entregas'} ${icon('ArrowUpRight',16)}</button>`)}${deadlineChart(data)}</section>
+          ${guidance(app,data)}
           ${balances(data)}
         </div>
       </div>

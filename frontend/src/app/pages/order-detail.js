@@ -4,6 +4,11 @@ import {form, recordList, textarea} from './shared.js';
 import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
 
+function quantityMeter(label, value, total) {
+  const count = quantity(value || 0) + ' / ' + quantity(total);
+  return `<span>${label}<b>${count}</b>${total > 0 ? `<progress aria-label="${label}" aria-valuetext="${count}" value="${Number(value || 0)}" max="${Number(total)}"></progress>` : ''}</span>`;
+}
+
 function itemDetails(app, item, i, stats) {
   const {order} = app.orderDetail, supplier = stats[item.supplier_id];
   const codes = [item.ean13 ? 'EAN13 ' + item.ean13 : '',item.sku ? 'SKU ' + item.sku : ''].filter(Boolean).join(' · ');
@@ -22,8 +27,8 @@ function itemDetails(app, item, i, stats) {
     <strong class="item-price">${money(item.qty*item.unit_price)}</strong>
     <div class="item-progress">
       <div class="item-counts">
-        <span>Recebidas <b>${quantity(item.received_qty || 0)} / ${quantity(item.qty)}</b></span>
-        <span>Entregues <b>${quantity(item.delivered_qty || 0)} / ${quantity(item.qty)}</b></span>
+        ${quantityMeter('Recebidas',item.received_qty,item.qty)}
+        ${quantityMeter('Entregues',item.delivered_qty,item.qty)}
       </div>
       ${lineControls(app,item,i)}
       <details class="supplier-info"><summary>Referências e fornecedor ${icon('ChevronDown',16)}</summary>
@@ -67,14 +72,15 @@ export function orderDetail(app) {
       ${button('go','Voltar','ArrowLeft','text-btn','encomendas')}
       ${button('order-pdf','PDF','Download','secondary',order.id)}
       ${order.can_edit ? button('order-edit','Editar','Pencil','primary') : ''}${moreActions(tools,'Ações da encomenda')}
-    </div>` + pageHeading(html(order.number),html(order.title)) +
+    </div><div class="order-identity">` + pageHeading(html(order.number),html(order.title)) +
     `<div class="tags order-tags" data-testid="order-status">${badge(status?.name,status?.tone)}${badge(priority?.name,priority?.tone)}${order.blocked ? badge('Bloqueada','red') : ''}</div>
+    </div>
     <div class="order-summary">
       <dl class="detail-grid" data-testid="order-details">
         <div><dt>Cliente</dt><dd>${html(order.customer_name || 'Sem cliente')}</dd></div>
         <div><dt>Responsável</dt><dd>${html(order.assignee_name || 'Por atribuir')}</dd></div>
         <div><dt>${order.delivery_required?'Entrega':order.delivery_required===false?'Levantamento':'Prazo'}</dt><dd class="${duePeriod(order,app.clock.date)==='late'?'due-late':''}">${html(dueText(order,app.clock.date))}</dd></div>
-        <div><dt>Total</dt><dd>${money(order.total)}</dd></div>
+        <div class="order-amount-due"><dt>Total</dt><dd>${money(order.total)}</dd></div>
       </dl>
       ${next}
       <details class="other-details"><summary>Dados da encomenda ${icon('ChevronDown',17)}</summary>

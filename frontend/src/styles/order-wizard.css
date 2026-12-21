@@ -1,11 +1,6 @@
 /* Cores por significado: azul informação, âmbar valores, turquesa entrega, verde confirmação. */
 .teal{--mark:#087878;--tint:#e5f5f3;--dot:#087878}
 [data-theme=dark] .teal{--mark:#88ded2;--tint:#193c38;--dot:#88ded2}
-.workspace .sidebar .nav-link:not(.active)[data-value=clientes]>.icon{color:#1257a6}
-.workspace .sidebar .nav-link:not(.active)[data-value=produtos]>.icon{color:var(--warning)}
-.workspace .sidebar .nav-link:not(.active)[data-value=equipa]>.icon{color:#087878}
-[data-theme=dark] .workspace .sidebar .nav-link:not(.active)[data-value=clientes]>.icon{color:#a6cbff}
-[data-theme=dark] .workspace .sidebar .nav-link:not(.active)[data-value=equipa]>.icon{color:#88ded2}
 .summary-stat.blue{background:linear-gradient(145deg,var(--paper) 60%,var(--tint))}
 .summary-stat.amber{background:linear-gradient(145deg,var(--paper) 60%,var(--tint))}
 .summary-stat.green{background:linear-gradient(145deg,var(--paper) 60%,var(--tint))}

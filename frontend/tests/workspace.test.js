@@ -22,7 +22,7 @@ function workspace(permissions = []) {
 test('agenda mantém a data em português, a urgência e o acesso ao registo',()=>{
   const app = workspace();
   app.dashboard = {
-    today:app.clock.date, counts:{open:1,late:1,total:1,week:0,today:0,closed_month:0,created_month:1},
+    today:app.clock.date, counts:{open:1,late:1,total:1,week:0,today:0,blocked:1,closed_month:0,created_month:1},
     upcoming:[{id:'one',number:'E01',title:'<teste>',due_date:'2026-12-19',total:120,blocked:true}],
     by_assignee:[],by_status:{},open_value:120,recent:[],next_days:[{date:'2026-12-21',count:0},{date:'2026-12-22',count:0}]
   };
@@ -30,6 +30,9 @@ test('agenda mantém a data em português, a urgência e o acesso ao registo',()
   assert.match(page,/<time datetime="2026-12-19"><b>19<\/b>dez<\/time>/);
   assert.match(page,/2 dias em atraso/);
   assert.match(page,/Bloqueada/);
+  assert.match(page,/data-value="blocked" data-testid="dashboard-blocked"/);
+  assert.match(page,/class="parcel-art"[^>]+aria-hidden="true"/);
+  assert.equal(page.match(/data-testid="dashboard-value"/g)?.length,1);
   assert.match(page,/encomendas\/one/);
   assert.match(page,/&lt;teste&gt;/);
   assert.match(page,/>Ter<\/span>/);
@@ -86,4 +89,38 @@ test('definições aceitam ligação direta e limitam o conteúdo por função e
   assert.match(rules, /id="operational-save"/);
   assert.match(rules, /settings-modulos|settings-suporte/);
   assert.doesNotMatch(rules, /id="settings-save"/);
+});
+
+test('vista compacta conserva referência, prioridade, prazo, estado e filtro',()=>{
+  const app = workspace();
+  const selection = {period:'blocked',q:'Papel',sort:'due',offset:0};
+  app.orderList.items = [{id:'a',number:'E002',title:'Papel & <fita>',total:125,customer_name:'Loja',blocked:true,due_date:'2026-12-19'}];
+  app.orderList.total = 1;
+  for (const compact of [false,true]) {
+    app.ui.compactOrders = compact;
+    const view = orderList(app,selection);
+    assert.ok(view.includes(`class="order-book${compact?' is-compact':''}"`));
+    assert.match(view,new RegExp(`data-act="order-density"[^>]+aria-pressed="${compact}"`));
+    assert.match(view,/class="active-choice">Bloqueadas/);
+    assert.match(view,/data-testid="order-row-a"/);
+    assert.match(view,/Papel &amp; &lt;fita&gt;/);
+    assert.match(view,/2 dias em atraso · 19.12.2026/);
+    for(const text of ['E002','Alta','Bloqueada','Nova','Loja']) assert.ok(view.includes(text));
+  }
+});
+test('progresso distingue unidades recebidas, entregues e pagamentos em cêntimos',()=>{
+  const app=workspace();
+  const order={id:'a',number:'1',title:'Teste',items:[{name:'Peça',qty:8,received_qty:5,delivered_qty:2,unit_price:2}],
+    total:16,payment:{total_cents:1600,paid_cents:560,outstanding_cents:1040},
+    attention:[{kind:'dependency',items:[{name:'<Peça>',missing:3}],action:'Confirmar'}]};
+  app.orderDetail={order,events:[],documents:[]};
+  const page=orderDetail(app);
+  assert.match(page,/aria-label="Recebidas"[^>]+value="5" max="8"/);
+  assert.match(page,/aria-label="Entregues"[^>]+value="2" max="8"/);
+  assert.match(page,/aria-label="Valor recebido"[^>]+value="560" max="1600"/);
+  assert.match(page,/1 artigo por receber/);
+  assert.match(page,/&lt;Peça&gt;<\/span><b>3 por receber/);
+  order.items[0].qty=0;
+  order.payment={total_cents:0,paid_cents:0,outstanding_cents:0};
+  assert.doesNotMatch(orderDetail(app),/<progress|NaN|undefined/);
 });

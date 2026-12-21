@@ -13,6 +13,7 @@ import team from './pages/team.js';
 import settings from './pages/settings.js';
 import onboarding from './pages/onboarding.js';
 
+const DENSITY_KEY = 'cais.orderDensity';
 const THEME_KEY = 'cais.theme', MENU_KEY = 'cais.menu', TEXT_KEY = 'cais.text-size';
 const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* preferência só nesta janela */ } };
@@ -33,6 +34,7 @@ export function mountApp(host, bridge) {
   const app = {
     host, bridge, demo: Boolean(bridge.demoRequest), api, session: null, members: [], teams: [], unread: 0, openCount: 0, logo: '', cache: {},
     clock: now(), ui: {page:'inicio', params:[], loading:true, error:'', theme:stored(THEME_KEY,'light')==='dark'?'dark':'light',
+      compactOrders:stored(DENSITY_KEY,'normal')==='compact',
       collapsed:stored(MENU_KEY,'')==='collapsed', textSize:stored(TEXT_KEY,'normal')==='large'?'large':'normal'},
     can: action => Boolean(app.session?.permissions.includes(action)),
     status: id => app.session.tenant.statuses.find(s => s.id===id),
@@ -195,6 +197,12 @@ export function mountApp(host, bridge) {
       retry: () => route(),
       'confirm-run': async () => { const run = pending; pending = null; if (run) { await run(); } if (modal.open && !pending) dismiss(); },
       'show-tools': (_, el) => pop(el.getAttribute('aria-label'), `<div class="tool-choices">${el.nextElementSibling.innerHTML}</div>`, 'tools-dialog'),
+      'order-density': (_, el) => {
+        app.ui.compactOrders = !app.ui.compactOrders;
+        store(DENSITY_KEY, app.ui.compactOrders ? 'compact' : 'normal');
+        el.setAttribute('aria-pressed',String(app.ui.compactOrders));
+        host.querySelector('.order-book')?.classList.toggle('is-compact',app.ui.compactOrders);
+      },
       'section-jump': (_, el) => {
         const target = document.getElementById(el.dataset.value);
         if (!target || !host.contains(target)) return;
