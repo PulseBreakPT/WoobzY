@@ -127,7 +127,7 @@ export async function saveOrder(app, element) {
   if (w.assistance.duplicates.length && !w.duplicateConfirmed) throw new ApiError(422,'Confirme que se trata de outra encomenda ou volte atrás para rever o título e a referência.');
   w.saving=true;
   const d=w.draft, amount=totals(d);
-  const body={title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
+  const body={expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
     items:d.items.map(item=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
     status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:!!d.delivery_completed,delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom};
   try {

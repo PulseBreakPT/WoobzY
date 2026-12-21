@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 from authz import Principal, require, tenant_members
 from catalog_codes import validate_ean13
 from routes_orders import ItemIn
+from core import day
+from operational import similar, workload
 
 router = APIRouter(prefix="/api")
 
@@ -14,6 +16,7 @@ class MemberLoad(BaseModel):
     user_id: str
     name: str
     open_count: int
+    workload: float = 0
 
 
 class SimilarOrder(BaseModel):
@@ -81,7 +84,14 @@ async def order_assistance(title: str = Query("", max_length=160), reference: st
         counts = {row["_id"]: row["count"] for row in totals}
         members = [MemberLoad(user_id=m["user_id"], name=m["name"], open_count=counts.get(m["user_id"], 0))
                    for m in await tenant_members(p.tenant_id)]
-        members.sort(key=lambda m: (m.open_count, m.name.casefold()))
+        orders = await p.repo("orders").find({**p.order_scope(), "is_closed": False}, limit=10000)
+        weights = {}
+        for order in orders:
+            uid = order.get("assignee_id")
+            weights[uid] = weights.get(uid, 0) + workload(order, day(p.tenant.get("timezone", "Europe/Lisbon")))
+        for member in members:
+            member.workload = weights.get(member.user_id, 0)
+        members.sort(key=lambda m: (m.workload, m.open_count, m.name.casefold()))
     matches = [{key: {"$regex": "^" + re.escape(value.strip()) + "$", "$options": "i"}}
                for key, value in (("title", title), ("reference", reference)) if value.strip()]
     duplicates = []
@@ -90,5 +100,13 @@ async def order_assistance(title: str = Query("", max_length=160), reference: st
                                                      {"$or": matches}, {"id": {"$ne": exclude_id}}]},
                                              projection={"id": 1, "number": 1, "title": 1, "status_id": 1},
                                              sort=[("created_at", -1)], limit=5)
-        duplicates = [SimilarOrder(**row) for row in rows]
+        candidates = await p.repo("orders").find({"$and": [p.order_scope(), {"customer_id": customer_id or None},
+                                                 {"is_closed": False}, {"id": {"$ne": exclude_id}}]},
+                                                 projection={"id": 1, "number": 1, "title": 1, "reference": 1, "status_id": 1},
+                                                 sort=[("created_at", -1)], limit=300)
+        found = {row["id"]: row for row in rows}
+        for row in candidates:
+            if similar(row.get("title"), title) or similar(row.get("reference"), reference):
+                found.setdefault(row["id"], row)
+        duplicates = [SimilarOrder(**row) for row in list(found.values())[:5]]
     return Assistance(can_assign=p.can_assign(), members=members, duplicates=duplicates)

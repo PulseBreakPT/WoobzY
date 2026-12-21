@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
+from operational import rules
 
 load_dotenv(Path(__file__).parent / ".env")
 
@@ -89,6 +90,7 @@ def public_tenant(tenant: dict) -> dict:
     return {
         **{k: tenant.get(k) for k in ("id", "name", "sector", "prefix", "contact", "statuses", "priorities",
                                       "custom_fields", "fields", "member_access", "has_demo", "created_at")},
+        "operational_rules": rules(tenant),
         "brand": {"primary": brand.get("primary"), "accent": brand.get("accent"),
                   "has_logo": bool(brand.get("logo_path")), "logo_rev": brand.get("logo_rev", 0)},
     }

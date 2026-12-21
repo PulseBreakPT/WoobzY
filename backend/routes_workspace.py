@@ -160,7 +160,15 @@ class FieldsIn(BaseModel):
     total: bool
 
 
+class OperationalRulesIn(BaseModel):
+    risk_days: int = Field(2, ge=1, le=14)
+    escalation_days: int = Field(3, ge=1, le=30)
+    auto_priority: bool = False
+    auto_assign: bool = False
+
+
 class WorkspaceIn(BaseModel):
+    operational_rules: Optional[OperationalRulesIn] = None
     name: Optional[str] = Field(None, min_length=2, max_length=80)
     prefix: Optional[str] = Field(None, pattern=r"^[A-Z0-9]{1,6}$")
     contact: Optional[ContactIn] = None
@@ -176,6 +184,8 @@ async def _tenant(p: Principal) -> dict:
 @router.patch("/workspace")
 async def update_workspace(body: WorkspaceIn, p: Principal = Depends(require("settings:manage"))):
     changes = {}
+    if body.operational_rules is not None:
+        changes["operational_rules"] = body.operational_rules.model_dump()
     if body.name is not None:
         changes["name"] = body.name.strip()
     if body.prefix is not None:
@@ -199,6 +209,7 @@ class StatusIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     tone: str
     closed: bool = False
+    requires_delivery: bool = False
 
 
 class StatusesIn(BaseModel):
@@ -241,11 +252,15 @@ async def set_statuses(body: StatusesIn, p: Principal = Depends(require("setting
     merged = _merge(body.items, p.tenant["statuses"])
     if all(s["closed"] for s in merged) or not any(s["closed"] for s in merged):
         raise HTTPException(422, "Mantenha pelo menos um estado em aberto e um estado final.")
+    from operational import success_status
+    for status in merged:
+        if success_status(status) and await p.repo("orders").count({"status_id": status["id"], "delivery_completed": {"$ne": True}, "is_closed": False}):
+            raise HTTPException(409, "Existem encomendas por entregar neste estado. Confirme as entregas antes de o fechar.")
     await _block_removed(p, p.tenant["statuses"], merged, "status_id")
     await db.tenants.update_one({"id": p.tenant_id}, {"$set": {"statuses": merged}})
     for status in merged:
         await p.repo("orders").update_many({"status_id": status["id"], "is_closed": {"$ne": status["closed"]}}, {
-            "$set": {"is_closed": status["closed"], "closed_at": now_iso() if status["closed"] else None}})
+            "$set": {"is_closed": status["closed"], "closed_at": now_iso() if status["closed"] else None, "updated_at": now_iso()}})
     return await _tenant(p)
 
 
@@ -255,7 +270,7 @@ async def set_priorities(body: PrioritiesIn, p: Principal = Depends(require("set
     await _block_removed(p, p.tenant["priorities"], merged, "priority_id")
     await db.tenants.update_one({"id": p.tenant_id}, {"$set": {"priorities": merged}})
     for rank, priority in enumerate(merged):
-        await p.repo("orders").update_many({"priority_id": priority["id"]}, {"$set": {"priority_rank": rank}})
+        await p.repo("orders").update_many({"priority_id": priority["id"]}, {"$set": {"priority_rank": rank, "updated_at": now_iso()}})
     return await _tenant(p)
 
 
@@ -395,7 +410,7 @@ async def remove_member(user_id: str, p: Principal = Depends(require("team:manag
     await _keeps_admin(p, target)
     await db.users.update_one({"user_id": user_id, "tenant_id": p.tenant_id},
                               {"$set": {"tenant_id": None, "role": None, "team_id": None}})
-    await p.repo("orders").update_many({"assignee_id": user_id}, {"$set": {"assignee_id": None}})
+    await p.repo("orders").update_many({"assignee_id": user_id}, {"$set": {"assignee_id": None, "updated_at": now_iso()}})
     await p.repo("notifications").remove({"user_id": user_id}, p.user_id)
     return {"ok": True}
 
