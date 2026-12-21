@@ -180,7 +180,18 @@ def run(root):
     a.send(position_route, "POST", {**position, "expected_updated_at": stored["order"]["updated_at"], "position": ""})
     cleared = a.send(route)
     assert not cleared["order"]["items"][0].get("storage_position")
-    order = cleared["order"]
+    blocked_action = {"blocked":True,"reason":"Caixa rasgada","expected_updated_at":cleared["order"]["updated_at"],
+                      "damage":{"index":0,"quantity":1}}
+    b.send(route + "/block", "POST", blocked_action, error=404)
+    a.send(route + "/block", "POST", {**blocked_action,"damage":{"index":0,"quantity":first["qty"]+1}}, error=422)
+    a.send(route + "/block", "POST", blocked_action)
+    a.send(route + "/block", "POST", blocked_action, error=409)
+    damaged = a.send(route)
+    assert damaged["order"]["blocked"] is True
+    assert damaged["order"]["items"][0]["received_qty"] == first["qty"]
+    assert any(e["origin"] == "order_received_damage" and e["changes"]["damaged_quantity"] == 1 for e in damaged["events"])
+    a.send(route + "/block", "POST", {"blocked":False,"expected_updated_at":damaged["order"]["updated_at"]})
+    order = a.send(route)["order"]
     a.send("/workspace", "PATCH", {"operational_rules": {"priority_weights": {"overdue": -1}}}, error=422)
     a.send("/workspace", "PATCH", {"operational_rules": {"priority_weights": {"overdue": 12}}})
     a.send("/workspace", "PATCH", {"operational_rules": {"risk_days": 4}})

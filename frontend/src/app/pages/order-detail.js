@@ -1,3 +1,4 @@
+import {canReportDamage} from './order-damage.js';
 import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {canCompleteOrder} from './order-completion.js';
 import {contactAttemptButton} from './order-contact-attempt.js';
@@ -49,6 +50,7 @@ function itemDetails(app, item, i, stats) {
           ${item.storage_position ? `<small><strong>Localização interna:</strong> ${html(item.storage_position)}</small>` : ''}
           ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && (received>done || item.storage_position) ?
             button('order-storage-position',item.storage_position?'Alterar localização':'Localizar artigo','MapPin','secondary',i) : ''}
+          ${canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','secondary',i) : ''}
           ${lineControls(app,item,i)}</div>
       </details>
     </div>

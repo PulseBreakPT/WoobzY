@@ -74,10 +74,16 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
     return payment_summary({**order, "paid_cents": paid})
 
 
+class ReceivedDamageIn(BaseModel):
+    index: int = Field(ge=0, le=99)
+    quantity: float = Field(gt=0, le=1_000_000, allow_inf_nan=False)
+
+
 class BlockIn(BaseModel):
     blocked: bool
     reason: str = Field("", max_length=300)
     expected_updated_at: str
+    damage: ReceivedDamageIn | None = None
 
 
 @router.post("/orders/{order_id}/block")
@@ -85,14 +91,37 @@ async def block_order(order_id: str, body: BlockIn, p: Principal = Depends(requi
     order = await editable_order(p, order_id)
     if order.get("is_closed") and body.blocked:
         raise HTTPException(422, "Não pode bloquear uma encomenda fechada.")
-    if body.blocked and not body.reason.strip():
+    reason = body.reason.strip()
+    if body.blocked and not reason:
         raise HTTPException(422, "Indique o impedimento.")
+    audit_data = None
+    if body.damage is not None:
+        from decimal import Decimal
+        from operational import progress
+        if not body.blocked or len(reason) > 180:
+            raise HTTPException(422, "Descreva o dano em até 180 caracteres e confirme o bloqueio.")
+        if order.get("cancellation") or order.get("blocked") or order.get("updated_at") != body.expected_updated_at:
+            raise HTTPException(409, "A encomenda está bloqueada ou mudou. Atualize a ficha.")
+        items = progress(order.get("items", []), order.get("delivery_completed", False))
+        if body.damage.index >= len(items):
+            not_found("Artigo")
+        item = items[body.damage.index]
+        qty = Decimal(str(body.damage.quantity))
+        available = Decimal(str(item["received_qty"])) - Decimal(str(item["delivered_qty"]))
+        if qty > available:
+            raise HTTPException(422, "O dano não pode ultrapassar a quantidade recebida ainda por entregar.")
+        reason = f"Dano em {item['name'][:80]} ({qty.normalize():f}): {reason}"
+        audit_data = {"line_id": item.get("line_id"), "damaged_quantity": body.damage.quantity,
+                      "article": item["name"]}
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
-        {"$set": {"blocked": body.blocked, "blocked_reason": body.reason.strip() if body.blocked else "",
+        {"$set": {"blocked": body.blocked, "blocked_reason": reason if body.blocked else "",
                   "blocked_since": now_iso() if body.blocked else None, "updated_at": now_iso()}})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda mudou. Atualize a ficha.")
-    await add_event(p, order_id, "block", f"Bloqueada: {body.reason.strip()}" if body.blocked else "Bloqueio resolvido")
+    if audit_data is not None:
+        await add_event(p, order_id, "damage", reason, changes=audit_data, origin="order_received_damage")
+    else:
+        await add_event(p, order_id, "block", f"Bloqueada: {reason}" if body.blocked else "Bloqueio resolvido")
     return {"ok": True}
 
 
