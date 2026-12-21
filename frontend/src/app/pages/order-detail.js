@@ -4,7 +4,8 @@ import {form, recordList, textarea} from './shared.js';
 import {orderSections,statusControl} from './order-workflow.js';
 import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
-import {orderDecision} from './order-decision.js';
+import {decisionPriority, orderDecision} from './order-decision.js';
+import {detailSections, orderFocus} from './order-focus.js';
 
 function quantityMeter(label, value, total) {
   const count = quantity(value || 0) + ' / ' + quantity(total);
@@ -66,16 +67,18 @@ function neighbours(app,order) {
   </nav>`;
 }
 
-function commitment(order, today) {
+function commitment(order, today, focus) {
   const phase = duePeriod(order,today);
   const title = order.delivery_required ? 'Entrega ao cliente' : order.delivery_required === false ? 'Levantamento' : 'Prazo previsto';
   const date = validDate(order.due_date) ? order.due_date : null;
   const [main,secondary] = dueText({...order,due_date:date},today).split(' · ');
+  const primaryDeadlineIssue = focus?.code==='reschedule' || focus?.code==='set_due';
+  const display = primaryDeadlineIssue && date && order.decision?.focus ? localDate(date) : main;
   const completed = phase==='delivered' && order.delivered_at;
   return `<div class="dossier-commitment" data-phase="${phase}" data-testid="order-commitment">
     <span class="dossier-commitment-label">${icon(order.delivery_required?'Truck':'CalendarDays',19)}${title}</span>
-    <strong>${date && !secondary && phase!=='delivered' ? `<time datetime="${date}">${html(main)}</time>` : html(main)}</strong>
-    ${secondary ? `<time datetime="${date}">${html(secondary)}</time>` :
+    <strong>${date && (!secondary || display!==main) && phase!=='delivered' ? `<time datetime="${date}">${html(display)}</time>` : html(main)}</strong>
+    ${secondary && display===main ? `<time datetime="${date}">${html(secondary)}</time>` :
       completed ? `<small>Confirmado em ${html(dateTime(order.delivered_at))}</small>` : ''}
   </div>`;
 }
@@ -95,18 +98,39 @@ function orderFacts(order) {
     `<div data-ink="${tone}"><dt>${icon(symbol,16)}${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>`;
 }
 
+const sectionActionLabels = {items:'Ir para artigos',payments:'Ir para pagamentos',context:'Ver acompanhamento',attachments:'Ver documentos',history:'Ver histórico',data:'Ver dados'};
+function followFocus(app,order,focus,sections) {
+  const canEdit = order.can_edit && !order.is_closed;
+  if (canEdit) {
+    if (focus.code==='unblock' && order.blocked) return button('order-block','Tratar bloqueio','ArrowUpRight','dossier-focus-action');
+    if (['reschedule','set_due'].includes(focus.code)) return button('order-schedule',focus.code==='set_due'?'Definir prazo':'Rever prazo','ArrowUpRight','dossier-focus-action');
+    if (focus.code==='assign' && (app.can('order:assign') || app.session.tenant.member_access==='edit_all')) return button('order-schedule','Atribuir responsável','ArrowUpRight','dossier-focus-action');
+    if (focus.code==='close' && app.can('order:update') && (app.session.tenant.statuses?.length || 0)>1) return button('status-choose','Rever estado','ArrowUpRight','dossier-focus-action','','focus','aria-haspopup="dialog"');
+  }
+  return sections.includes(focus.section) ?
+    button('section-jump',sectionActionLabels[focus.section],'ArrowUpRight','dossier-focus-action',focus.section,'focus') : '';
+}
+function focusBand(app,order,focus,sections) {
+  if (!focus) return '';
+  const priority = decisionPriority(order.decision);
+  const action = followFocus(app,order,focus,sections);
+  return `<section class="dossier-focus" data-tone="${focus.tone}" data-testid="order-decision" aria-labelledby="dossier-focus-title">
+    <div><p class="dossier-focus-kicker">${icon('ListChecks',17)}Próxima ação</p>
+      <h2 id="dossier-focus-title">${html(focus.title)}</h2>
+      ${focus.reason && focus.reason!==focus.title ? `<p class="dossier-focus-reason">${html(focus.reason)}</p>` : ''}
+    </div>
+    ${priority || action ? `<div class="dossier-focus-tools">
+      ${priority ? `<span class="dossier-focus-score">Prioridade automática · ${html(priority.label)} <b>${priority.score}/100</b></span>` : ''}
+      ${action}</div>` : ''}
+  </section>`;
+}
+
 export function orderDetail(app) {
   const {order, events, documents} = app.orderDetail;
   const status = app.status(order.status_id), priority = app.priority(order.priority_id);
-  const op = order.operational;
   const stats = order.supplier_performance || {};
-  const overdue = duePeriod(order, app.clock.date)==='late';
+  const focus = orderFocus(order,app.clock.date);
   const canAct = order.can_edit && !order.is_closed;
-  const shortcut = !canAct ? '' : order.blocked ? button('order-block','Resolver bloqueio','','text-btn') :
-    overdue || !order.due_date ? button('order-schedule',overdue?'Rever prazo':'Definir prazo','','text-btn') : '';
-  const decision = orderDecision(order,shortcut);
-  const next = decision || (op?.level && op.level !== 'none' ? `<aside class="order-notice ${op.level==='high'?'red':'amber'}">
-    ${icon(order.blocked?'Lock':'TriangleAlert',20)}<div><strong>${html(op.reason)}</strong><p>${html(op.action)}</p></div>${shortcut}</aside>` : '');
   const info = [
     ['Fornecedores',order.supplier_names?.join(', ') || order.supplier_name],
     ['Referência',order.reference], ['Estabelecimento', order.location_name],
@@ -117,7 +141,7 @@ export function orderDetail(app) {
     ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
   ];
   const tools = [
-    canAct && !(order.blocked && next) ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
+    canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
     order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : '',
     app.can('order:create') ? button('order-template','Reutilizar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
     app.can('order:assign') && order.can_edit && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : '',
@@ -133,6 +157,22 @@ export function orderDetail(app) {
     ${order.can_edit && app.can('document:write') ? form('document-upload', '<label>Ficheiro (até 15 MB)<input type="file" name="file" required></label>', 'Carregar documento') : ''}
     ${recordList(documents, doc => `<div class="record-row" data-testid="document-${html(doc.id)}"><span><strong>${html(doc.filename)}</strong><small>${fileSize(doc.size)}</small></span>${button('document-download', 'Descarregar', 'Download', 'secondary', doc.filename, doc.id)}${order.can_edit && app.can('document:write') ? button('document-remove','Remover','Trash2','text-btn','',doc.id) : ''}</div>`, 'documentos')}
   </section>`;
+  const advanced = order.is_closed?'':advancedDetail(app), decision = orderDecision(order,'',true);
+  const notes = order.notes ? `<section class="page-section dossier-section dossier-note"><h2>Observações</h2><p class="preserve-lines" data-testid="order-notes">${html(order.notes)}</p></section>` : '';
+  const context = advanced || decision || notes ? `<div class="dossier-side" id="context" tabindex="-1">${advanced}${decision}${notes}</div>` : '';
+  const stages = {
+    items:articles, payments:paymentSection(app), context, attachments,
+    history:`<section class="page-section dossier-section" tabindex="-1" id="history">
+      <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span></div>
+      ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600), 'Adicionar nota') : ''}
+      ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
+    </section>`,
+    data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
+      <div class="section-heading"><h2>Dados da encomenda</h2></div>
+      <dl class="detail-grid">${info.map(([name,value])=>`<div><dt>${html(name)}</dt><dd>${html(value ?? '—') || '—'}</dd></div>`).join('')}</dl>
+    </section>`
+  };
+  const sections = detailSections(order,Object.keys(stages).filter(key=>stages[key]),focus);
   return `<div class="order-dossier" data-testid="order-dossier">
     <div class="record-actions order-toolbar">
       ${button('order-return',back,'ArrowLeft','text-btn','','',`aria-label="Voltar a ${back==='Painel'?'Painel':'Encomendas'}"`)}
@@ -141,37 +181,25 @@ export function orderDetail(app) {
       ${order.can_edit ? button('order-edit','Editar','Pencil','primary','','','aria-label="Editar encomenda"') : ''}${moreActions(tools,'Ações da encomenda')}
     </div>
     <section class="order-summary dossier-cover" aria-labelledby="dossier-title">
-      <div class="dossier-masthead">
+      <div class="dossier-masthead${focus?' has-focus':''}">
         <header class="order-identity">
           <div class="dossier-id-line"><span>${icon('Package',16)}Encomenda</span><strong>${html(order.number)}</strong></div>
           <h1 id="dossier-title" data-testid="page-title">${html(order.title)}</h1>
           <p class="dossier-client">${icon('Contact',17)}<span><small>Cliente</small> <strong>${html(order.customer_name || 'Sem cliente')}</strong></span></p>
           <div class="tags order-tags" data-testid="order-status">
             ${statusControl(app,order,status)}
-            ${order.blocked ? badge('Bloqueada','red') : ''}
-            ${priority ? badge(priority.name,priority.tone) : ''}
+            ${!order.is_closed && order.blocked ? badge('Bloqueada','red') : ''}
+            ${!order.is_closed && priority ? badge(priority.name,priority.tone) : ''}
           </div>
         </header>
-        ${commitment(order,app.clock.date)}
+        ${focusBand(app,order,focus,sections)}
+        ${commitment(order,app.clock.date,focus)}
       </div>
       ${orderFacts(order)}
     </section>
-    ${next ? `<div class="dossier-next">${next}</div>` : ''}
-    ${orderSections(app)}
+    ${orderSections(app,sections)}
     <div class="dossier-body">
-      <div class="dossier-work">${articles}${paymentSection(app)}${attachments}</div>
-      <aside class="dossier-side" aria-label="Contexto e histórico">
-        ${advancedDetail(app)}
-        ${order.notes ? `<section class="page-section dossier-section dossier-note"><h2>Observações</h2><p class="preserve-lines" data-testid="order-notes">${html(order.notes)}</p></section>` : ''}
-        <details class="other-details dossier-data"><summary>Dados da encomenda ${icon('ChevronDown',17)}</summary>
-          <dl class="detail-grid">${info.map(([name,value])=>`<div><dt>${html(name)}</dt><dd>${html(value ?? '—') || '—'}</dd></div>`).join('')}</dl>
-        </details>
-        <section class="page-section dossier-section" tabindex="-1" id="history">
-          <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span></div>
-          ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600), 'Adicionar nota') : ''}
-          ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
-        </section>
-      </aside>
+      ${sections.map((key,index)=>`<div class="dossier-stage${key==='items'?' dossier-work':''}" data-section="${key}"${index===0?' data-first="true"':''}>${stages[key]}</div>`).join('')}
     </div>
   </div>`;
 }
