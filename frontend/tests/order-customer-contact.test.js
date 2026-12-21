@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {catalogContactCopy,captureOrderContact,contactDisplayRows,orderContactFields} from '../src/app/pages/order-customer-contact.js';
+
+test('company fields are conditional and stored only on this draft',()=>{
+  const draft={};
+  captureOrderContact(draft,{order_contact_first_name:'  Ana  ',order_contact_last_name:'Gomes',
+    order_contact_company:'yes',order_contact_company_name:'Faro Demo',order_contact_phone:'912345678'});
+  assert.equal(draft.customer_contact.first_name,'Ana');
+  assert.match(orderContactFields(draft.customer_contact),/Nome da empresa/);
+  assert.deepEqual(contactDisplayRows(draft.customer_contact,'Faro Demo'),[['Contacto do pedido','Ana Gomes'],['Telemóvel','912345678']]);
+  captureOrderContact(draft,{order_contact_company:'no'});
+  assert.equal(draft.customer_contact.company_name,'');
+  assert.doesNotMatch(orderContactFields(draft.customer_contact),/Nome da empresa/);
+});
+
+test('named directory contact can be copied without modifying the directory',()=>{
+  const customer={name:'Oficina',is_company:true,company_name:'Oficina',phone:'111',contacts:[{name:'Contacto do armazém',phone:'222'}]};
+  const copy=catalogContactCopy(customer,0);
+  assert.equal(copy.company_name,'Oficina');
+  assert.equal(copy.first_name,'Contacto do armazém');
+  assert.equal(copy.phone,'222');
+  copy.phone='333';
+  assert.equal(customer.contacts[0].phone,'222');
+  assert.equal(catalogContactCopy(customer,1),null);
+});
+
+test('directory payload retains the contact order and rejects incomplete rows',async ()=>{
+  const {catalogueContactPayload}=await import('../src/app/pages/catalog.js');
+  const form={querySelectorAll:()=>[{dataset:{namedContact:'3'}}]};
+  const data={company_type:'yes',company_name:'Oficina',extra_3_name:' Marta ',extra_3_phone:'931234987'};
+  assert.deepEqual(catalogueContactPayload(form,data,'customers').contacts,[{name:'Marta',email:'',phone:'931234987'}]);
+  assert.throws(()=>catalogueContactPayload(form,{...data,extra_3_phone:''},'customers'),/nome e um contacto/);
+});

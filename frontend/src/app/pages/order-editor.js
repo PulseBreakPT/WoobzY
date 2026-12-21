@@ -1,3 +1,4 @@
+import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
 import {api, ApiError, query} from '../api.js';
 import {loading} from '../ui.js';
@@ -125,6 +126,14 @@ export const editorActions = {
     } else w.lookupMessages[index]=result.matches.length ? 'Há vários produtos com esse código. Selecione o produto no catálogo.' : 'Código não encontrado. Pode preencher o artigo manualmente.';
     draw(app,index);
   },
+  'order-copy-contact'(app) {
+    const form=currentForm(), w=app.orderWizard;
+    if (!form || w?.step!==0) return;
+    capture(app,form);
+    const value=form.elements.directory_contact?.value || '';
+    const copy=catalogContactCopy(w.customers.find(c=>c.id===w.draft.customer_id),value===''?null:Number(value));
+    if (copy) {w.draft.customer_contact=copy;draw(app);app.toast('Contacto copiado para este pedido.');}
+  },
   'order-customer-toggle'(app) { capture(app,currentForm()); app.orderWizard.newCustomerOpen=!app.orderWizard.newCustomerOpen; draw(app); },
   async 'order-customer-create'(app,el) {
     const form=currentForm(), name=form.elements.new_customer_name, email=form.elements.new_customer_email, phone=form.elements.new_customer_phone;
@@ -143,6 +152,7 @@ export const editorActions = {
 export const editorInputs = {'order-live': app => sync(app)};
 export const editorChanges = {
   'order-scan': scanEanPhoto,
+  'order-contact-company'(app) { capture(app,currentForm()); draw(app); currentForm()?.elements.order_contact_company?.closest('label')?.querySelector('button')?.focus(); },
   'order-customer'(app) { sync(app); app.orderWizard.duplicateConfirmed=false; document.getElementById('wizard-client-card').innerHTML=customerCard(app); },
   'order-delivery': app => sync(app),
   'order-delivery-mode'(app) { capture(app,currentForm()); draw(app); },
@@ -170,7 +180,7 @@ export async function saveOrder(app, element, _values, submitter) {
   const another=canCreateAnother(w,app.can('order:create')) && submitter?.form===element && submitter.dataset.afterSave==='another';
   w.saving=true;
   const d=w.draft, amount=totals(d);
-  const body={request_id:w.requestId,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
+  const body={request_id:w.requestId,customer_contact:d.customer_contact || null,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
     items:d.items.map(({delivered_qty, ...item})=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
     status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{}:{commercial_commitment:!!d.commercial_commitment})};
   try {

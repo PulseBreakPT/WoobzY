@@ -1,3 +1,4 @@
+import {contactDisplayRows} from './order-customer-contact.js';
 import {canCompleteOrder} from './order-completion.js';
 import {contactAttemptButton} from './order-contact-attempt.js';
 import {canCancelOrder} from './order-cancellation.js';
@@ -24,6 +25,7 @@ function itemDetails(app, item, i, stats) {
     [order.delivery_required===false?'Por levantar':'Por entregar',Number(item.qty)-done,'amber']];
   const codes = [item.ean13 ? 'EAN13 ' + item.ean13 : '',item.sku ? 'SKU ' + item.sku : ''].filter(Boolean).join(' · ');
   const info = [
+    ...contactDisplayRows(order.customer_contact,order.customer_name),
     codes,
     item.supplier_name || 'Fornecedor por definir',
     item.supplier_due ? 'Receção prevista a ' + localDate(item.supplier_due) : '',

@@ -1,3 +1,4 @@
+import {orderContactFields} from './order-customer-contact.js';
 import {eanPhotoControl} from './order-ean-reader.js';
 import {isCancellationStatus} from './order-cancellation.js';
 import {badge, button, field, html, icon, select, submit} from '../ui.js';
@@ -8,7 +9,10 @@ import {review, summary} from './order-wizard-review.js';
 
 export function customerCard(app) {
   const customer = app.orderWizard.customers.find(c => c.id === app.orderWizard.draft.customer_id);
-  return customer ? `<div class="wizard-notice blue">${icon('Contact',22)}<div><p>${html([customer.email,customer.phone].filter(Boolean).join(' · ') || 'Sem contactos registados')}</p></div></div>` : '<p class="field-help">Pode deixar o cliente por definir e associá-lo mais tarde.</p>';
+  if (!customer) return '';
+  const choices=[['','Contacto principal'],...(customer.contacts||[]).map((entry,index)=>[String(index),entry.name])];
+  return `<div class="wizard-inline-customer"><div class="form-grid">${choices.length>1 ? select('directory_contact','Contacto do diretório',choices,'') : ''}
+    ${button('order-copy-contact','Usar dados do cliente','Copy','secondary')}</div></div>`;
 }
 function requestStep(app) {
   const w = app.orderWizard, d = w.draft, fields = app.session.tenant.fields;
@@ -17,6 +21,7 @@ function requestStep(app) {
     ${select('customer_id','Cliente',blankChoice(w.customers,'Definir mais tarde'),d.customer_id,'data-change="order-customer"')}<div id="wizard-client-card" data-testid="wizard-client-card">${customerCard(app)}</div>
     ${app.can('customer:create') ? button('order-customer-toggle',w.newCustomerOpen ? 'Cancelar novo cliente' : 'Novo cliente','UserPlus','text-btn') : ''}
     ${w.newCustomerOpen ? `<section class="wizard-inline-customer" data-testid="wizard-inline-customer"><h3>Novo cliente</h3>${field('new_customer_name','Nome do cliente','','maxlength="120"')}${field('new_customer_email','Email (opcional)','','type="email" maxlength="120"')}${field('new_customer_phone','Telefone (opcional)','','maxlength="32"')}${button('order-customer-create','Guardar cliente','Check','secondary')}</section>` : ''}
+    ${orderContactFields(d.customer_contact)}
     ${fields.reference ? textField('reference','Referência do cliente (opcional)',d.reference,80) : ''}${app.session.tenant.locations?.length ? select('location_id','Estabelecimento',[['','Sem estabelecimento'],...app.session.tenant.locations.filter(s=>app.session.role!=='member'||!app.session.user.location_ids?.length||app.session.user.location_ids.includes(s.id)).map(s=>[s.id,s.name])],d.location_id) : ''}`;
 }
 export function itemRow(app, item, index) {
