@@ -72,3 +72,7 @@ pelo menos uma linha com unidades fisicamente recebidas e por entregar.
 Encomendas fechadas mostram contexto e histórico sem ação operacional.
 A API devolve a ação, a evidência legível e a ordem recomendada das
 secções; o frontend mantém o mesmo percurso visual e por teclado.
+
+### Verificação da cópia lógica
+
+Em **Definições → Dados**, «Verificar cópia lógica» analisa um JSON v1 no navegador sem envio ou importação. Verifica coleções, IDs repetidos, limites declarados e referências de histórico/documentos. Não garante a autenticidade da cópia, não recupera anexos ou credenciais e não substitui um teste de restauro.

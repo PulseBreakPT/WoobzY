@@ -25,7 +25,7 @@ dados fictícios e não está pronta para guardar dados reais.
 | 16 · Automatizações | Alertas, recorrências e webhooks em ambiente apropriado. | Regras gerais configuráveis e automatização de transições/tarefas com controlo de reexecução. |
 | 17 · Relatórios | Carga semanal, estados, saldos, fornecedores e CSV configurável. | Comparação entre períodos, tempo de conclusão, cancelamentos, reclamações e acesso à população de cada indicador. |
 | 18 · Portal | Ligação revogável/caducável para consultar estado, prazo e artigos. | Documentos, pagamentos, assistência e confirmação pelo cliente; confirmação atual refere-se à disponibilidade pelo fornecedor. |
-| 19 · Administração | Clerk configurável, permissões e escopo no servidor, auditoria, consentimento e exportação lógica. | Validar sessões e 2FA, anexos privados, isolamento em staging, restauro integral e obrigações RGPD. Exportação não prova recuperação. |
+| 19 · Administração | Clerk configurável, permissões e escopo no servidor, auditoria, consentimento, exportação lógica e verificação local da estrutura da cópia. | Validar sessões e 2FA, anexos privados, isolamento em staging, restauro integral e obrigações RGPD. Exportação não prova recuperação. |
 | 20 · SaaS | Âmbito de empresa, lojas, marca, estados, campos, planos manuais, importação, API e webhooks. | Gestão real de subscrições/renovações, cobrança, ensaios multiloja/multiempresa e ativação autorizada de integrações. |
 
 ## Ordem e critérios
