@@ -13,6 +13,7 @@ from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_
 from core import NO_DUE, db, day, fold, new_id, now_iso, text_query, valid_date
 from storage import APP_NAME, MIME_TYPES, extension, get_object, put_object, storage_error
 from catalog_codes import validate_ean13
+from operational import progress, validate_progress, risk, rules, success_status, workload
 
 router = APIRouter(prefix="/api")
 MAX_DOCUMENT = 15 * 1024 * 1024
@@ -26,6 +27,8 @@ SORTS = {
 
 
 class ItemIn(BaseModel):
+    line_id: Optional[str] = Field(None, max_length=64)
+    supplier_due: Optional[str] = None
     product_id: Optional[str] = Field(None, max_length=64)
     sku: str = Field("", max_length=40)
     ean13: str = Field("", max_length=13)
@@ -41,6 +44,7 @@ class ItemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
+    expected_updated_at: Optional[str] = Field(None, max_length=64)
     title: str = Field(min_length=1, max_length=160)
     customer_id: Optional[str] = Field(None, max_length=64)
     supplier_id: Optional[str] = Field(None, max_length=64)
@@ -66,6 +70,14 @@ class OrderIn(BaseModel):
 
 class StatusChange(BaseModel):
     status_id: str
+    expected_updated_at: Optional[str] = Field(None, max_length=64)
+
+
+class ProgressIn(BaseModel):
+    index: int = Field(ge=0, le=99)
+    received_qty: float = Field(ge=0, allow_inf_nan=False)
+    delivered_qty: float = Field(ge=0, allow_inf_nan=False)
+    expected_updated_at: str
 
 
 class NoteIn(BaseModel):
@@ -106,6 +118,10 @@ async def decorate(p: Principal, orders: list) -> list:
         order["assignee_name"] = members.get(order.get("assignee_id"), "")
         order["created_by_name"] = members.get(order.get("created_by"), "")
         order["can_edit"] = p.can_edit(order)
+        order["items"] = progress(order.get("items", []), order.get("delivery_completed", False))
+        order["operational"] = risk(order, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant))
+        if success_status(_by_id(p.tenant["statuses"], order["status_id"]) or {}) and not order.get("delivery_completed"):
+            order["operational"] = {"level": "high", "reason": "Estado final sem entrega confirmada", "action": "Rever o estado e confirmar a entrega apenas se efetuada."}
         for item in order.get("items", []):
             item.setdefault("supplier_id", order.get("supplier_id"))
             item["supplier_name"] = suppliers.get(item.get("supplier_id"), item.get("supplier_name", ""))
@@ -195,6 +211,13 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
             not_found("Responsável")
     else:  # quem não pode atribuir fica com as suas encomendas e não muda as dos outros
         assignee_id = old.get("assignee_id") if old else p.user_id
+    if old is None and p.can_assign() and not body.assignee_id and rules(tenant)["auto_assign"] and members:
+        opened = await p.repo("orders").find({"is_closed": False}, limit=10000)
+        loads = {uid: 0.0 for uid in members}
+        for order in opened:
+            if order.get("assignee_id") in loads:
+                loads[order["assignee_id"]] += workload(order, day(tenant.get("timezone", "Europe/Lisbon")))
+        assignee_id = min(loads, key=lambda uid: (loads[uid], members[uid].casefold(), uid))
     items = [i.model_dump() for i in body.items] if enabled.get("items", True) else (old or {}).get("items", [])
     item_suppliers = await _names(p, "suppliers", (i.get("supplier_id") for i in items))
     for index, item in enumerate(items, 1):
@@ -206,6 +229,36 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         item["supplier_name"] = item_suppliers.get(item.get("supplier_id"), "")
         if item.get("product_id") and not await p.repo("products").find_one({"id": item["product_id"]}, projection={"id": 1}):
             not_found("Produto")
+    previous = progress((old or {}).get("items", []), (old or {}).get("delivery_completed", False))
+    by_line = {i["line_id"]: i for i in previous if i.get("line_id")}
+    used = set()
+    for index, item in enumerate(items):
+        prior = by_line.get(item.get("line_id"))
+        if prior is None and not item.get("line_id") and index < len(previous):
+            candidate = previous[index]
+            if all(candidate.get(k) == item.get(k) for k in ("name", "sku", "ean13", "product_id", "supplier_id")):
+                prior = candidate
+        if item.get("line_id") and not prior:
+            raise HTTPException(422, "Artigo desconhecido. Atualize a ficha.")
+        if prior and prior.get("line_id") in used:
+            raise HTTPException(422, "Artigo repetido na edição.")
+        if prior and prior.get("line_id"):
+            used.add(prior["line_id"])
+        if prior and prior["received_qty"] and any(prior.get(k) != item.get(k) for k in ("name", "sku", "ean13", "product_id", "supplier_id")):
+            raise HTTPException(422, "Não é possível substituir um artigo já recebido.")
+        item["line_id"] = (prior or {}).get("line_id") or new_id()
+        if item.get("supplier_due") and not valid_date(item["supplier_due"]):
+            raise HTTPException(422, "Prazo do fornecedor inválido.")
+        item["received_at"] = (prior or {}).get("received_at")
+        item["received_on"] = (prior or {}).get("received_on")
+        item["received_qty"] = (prior or {}).get("received_qty", 0)
+        item["delivered_qty"] = (prior or {}).get("delivered_qty", 0)
+        try:
+            validate_progress(item["qty"], item["received_qty"], item["delivered_qty"])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+    if any(i.get("line_id") and i["received_qty"] and i["line_id"] not in used for i in previous):
+        raise HTTPException(422, "Não pode remover artigos já recebidos. Corrija primeiro as quantidades na ficha.")
     amount = sum((Decimal(str(i["qty"])) * Decimal(str(i["unit_price"])) for i in items), Decimal(0)) if items else Decimal(str(body.total or 0))
     total = float(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     if total > 10_000_000_000:
@@ -215,6 +268,15 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     delivery_address = body.delivery_address.strip() if delivery_required else ""
     if delivery_required and not delivery_address:
         raise HTTPException(422, "Indique a morada para a entrega ao cliente.")
+    if delivery_completed:
+        for item in items:
+            item["received_qty"] = item["delivered_qty"] = item["qty"]
+    if success_status(status) and not delivery_completed:
+        raise HTTPException(422, "Confirme a entrega ou levantamento antes de escolher este estado.")
+    if not delivery_completed and items and all(i["delivered_qty"] == i["qty"] for i in items):
+        raise HTTPException(422, "Corrija primeiro as quantidades entregues na ficha da encomenda.")
+    if old is None and rules(tenant)["auto_priority"] and body.due_date and body.due_date <= day(tenant.get("timezone", "Europe/Lisbon"), rules(tenant)["risk_days"]) and not delivery_completed and not status["closed"]:
+        priority = tenant["priorities"][-1]
     delivered_at = ((old or {}).get("delivered_at") or now_iso()) if delivery_completed else None
     fields = {
         "title": body.title.strip(), "customer_id": customer["id"] if customer else None,
@@ -356,7 +418,16 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     order = await load_order(p, order_id)
     history = await p.repo("order_events").find({"order_id": order_id}, sort=[("at", -1)], limit=300)
     files = await p.repo("documents").find({"order_id": order_id}, sort=[("created_at", -1)])
-    return {"order": (await decorate(p, [order]))[0],
+    decorated = (await decorate(p, [order]))[0]
+    from operational import supplier_statistics
+    supplier_ids = {i.get("supplier_id") for i in decorated.get("items", []) if i.get("supplier_id")}
+    if supplier_ids:
+        history = await p.repo("orders").find({**p.order_scope(), "items.supplier_id": {"$in": list(supplier_ids)}}, limit=1000, sort=[("updated_at", -1)])
+        stats = supplier_statistics(history, supplier_ids)
+        decorated["supplier_performance"] = stats
+        if not decorated.get("is_closed"):
+            decorated["operational"] = risk(decorated, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant), stats)
+    return {"order": decorated,
             "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at")} for e in history],
             "documents": [_document_view(d) for d in files]}
 
@@ -366,9 +437,9 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
     if old.get("is_closed") != fields["is_closed"]:
         update["closed_at"] = now_iso() if fields["is_closed"] else None
-    result = await p.repo("orders").update_one({"id": old["id"], **p.edit_scope()}, {"$set": update})
+    result = await p.repo("orders").update_one({"id": old["id"], "updated_at": old.get("updated_at"), **p.edit_scope()}, {"$set": update})
     if not result.matched_count:
-        forbid("A encomenda já não está disponível para edição. Atualize a página para consultar os dados atuais.")
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página antes de guardar.")
     text = " · ".join(changes) or "Ficha atualizada"
     await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""))
     label = f"{old['number']} · {fields['title']}"
@@ -386,6 +457,8 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
 @router.put("/orders/{order_id}")
 async def update_order(order_id: str, body: OrderIn, p: Principal = Depends(require("order:update"))):
     old = await editable_order(p, order_id)
+    if body.expected_updated_at and body.expected_updated_at != old.get("updated_at"):
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página antes de guardar.")
     fields, names = await order_fields(p, body, old)
     return await _apply(p, old, fields, names, body.followup.strip())
 
@@ -396,6 +469,10 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
     status = _by_id(p.tenant["statuses"], body.status_id)
     if not status:
         raise HTTPException(422, "Estado inválido.")
+    if body.expected_updated_at and body.expected_updated_at != old.get("updated_at"):
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página.")
+    if success_status(status) and not old.get("delivery_completed"):
+        raise HTTPException(422, "Confirme a entrega ou levantamento antes de mudar para este estado.")
     keep = ("title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
             "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at")
     fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
@@ -405,6 +482,33 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
     names = {"status": status["name"], "priority": "", "assignee": "",
              "customer": customers.get(old.get("customer_id"), ""), "supplier": suppliers.get(old.get("supplier_id"), "")}
     return await _apply(p, old, fields, names)
+
+
+@router.post("/orders/{order_id}/progress")
+async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depends(require("order:update"))):
+    order = await editable_order(p, order_id)
+    if order.get("is_closed") or body.expected_updated_at != order.get("updated_at"):
+        raise HTTPException(409, "Encomenda fechada ou alterada entretanto. Atualize a ficha.")
+    items = progress(order.get("items", []), order.get("delivery_completed", False))
+    if body.index >= len(items):
+        not_found("Artigo")
+    item = items[body.index]
+    try:
+        validate_progress(item["qty"], body.received_qty, body.delivered_qty)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    item["received_qty"], item["delivered_qty"] = body.received_qty, body.delivered_qty
+    item["received_at"] = (item.get("received_at") or now_iso()) if body.received_qty == item["qty"] else None
+    item["received_on"] = (item.get("received_on") or day(p.tenant.get("timezone", "Europe/Lisbon"))) if body.received_qty == item["qty"] else None
+    for line in items:
+        line["line_id"] = line.get("line_id") or new_id()
+    completed = all(line["delivered_qty"] == line["qty"] for line in items)
+    result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
+        {"$set": {"items": items, "delivery_completed": completed, "delivered_at": (order.get("delivered_at") or now_iso()) if completed else None, "updated_at": now_iso()}})
+    if not result.matched_count:
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
+    await add_event(p, order_id, "progress", f"{item['name']}: {body.received_qty:g} recebidas · {body.delivered_qty:g} entregues de {item['qty']:g}")
+    return {"ok": True}
 
 
 @router.delete("/orders/{order_id}")
@@ -419,8 +523,10 @@ async def delete_order(order_id: str, p: Principal = Depends(require("order:dele
 @router.post("/orders/{order_id}/notes", status_code=201)
 async def add_note(order_id: str, body: NoteIn, p: Principal = Depends(require("order:note"))):
     order = await editable_order(p, order_id)
+    result = await p.repo("orders").update_one({"id": order_id, "updated_at": order.get("updated_at"), **p.edit_scope()}, {"$set": {"updated_at": now_iso()}})
+    if not result.matched_count:
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
     await add_event(p, order_id, "note", body.text.strip())
-    await p.repo("orders").update_one({"id": order_id}, {"$set": {"updated_at": now_iso()}})
     await notify(p, {order.get("assignee_id"), order.get("created_by")}, "notes",
                  f"{p.name} deixou uma nota em {order['number']} · {order['title']}", order)
     return {"ok": True}
@@ -430,7 +536,7 @@ async def add_note(order_id: str, body: NoteIn, p: Principal = Depends(require("
 async def upload_document(order_id: str, file: UploadFile = File(...),
                           p: Principal = Depends(require("document:write"))):
     order = await editable_order(p, order_id)
-    data = await file.read()
+    data = await file.read(MAX_DOCUMENT + 1)
     if len(data) > MAX_DOCUMENT:
         raise HTTPException(413, "O ficheiro não pode ter mais de 15 MB.")
     if not data:
@@ -446,9 +552,11 @@ async def upload_document(order_id: str, file: UploadFile = File(...),
     record = {"id": new_id(), "order_id": order_id, "storage_path": result["path"], "filename": filename,
               "content_type": content_type, "size": len(data), "uploaded_by": p.user_id,
               "uploaded_by_name": p.name, "is_deleted": False, "created_at": now_iso()}
+    result_guard = await p.repo("orders").update_one({"id": order_id, "updated_at": order.get("updated_at"), **p.edit_scope()}, {"$set": {"updated_at": now_iso()}})
+    if not result_guard.matched_count:
+        raise HTTPException(409, "A encomenda foi alterada enquanto o ficheiro era enviado. Tente novamente.")
     await p.repo("documents").insert(record)
     await add_event(p, order_id, "document", f"Documento adicionado: {filename}")
-    await p.repo("orders").update_one({"id": order["id"]}, {"$set": {"updated_at": now_iso()}})
     return _document_view(record)
 
 
@@ -475,6 +583,9 @@ async def delete_document(document_id: str, p: Principal = Depends(require("docu
     record, order = await _document(p, document_id)
     if not p.can_edit(order):
         forbid("Só pode alterar as encomendas que lhe estão atribuídas.")
+    result = await p.repo("orders").update_one({"id": order["id"], "updated_at": order.get("updated_at"), **p.edit_scope()}, {"$set": {"updated_at": now_iso()}})
+    if not result.matched_count:
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
     await p.repo("documents").remove({"id": document_id}, p.user_id)
     await add_event(p, order["id"], "document", f"Documento removido: {record['filename']}")
     return {"ok": True}

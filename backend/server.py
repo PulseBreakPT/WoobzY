@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 
@@ -7,7 +8,7 @@ from starlette.middleware.cors import CORSMiddleware
 from clerk_auth import clerk_router
 from core import client, db
 from routes_catalog import router as catalog_router
-from routes_insights import router as insights_router
+from routes_insights import router as insights_router, scheduled_alerts
 from routes_orders import router as orders_router
 from routes_order_assistance import router as order_assistance_router
 from routes_workspace import router as workspace_router
@@ -65,6 +66,24 @@ async def create_indexes():
         partialFilterExpression={"key": {"$type": "string"}})
 
 
+async def alert_loop():
+    while True:
+        try:
+            await scheduled_alerts()
+        except Exception:
+            logging.exception("Operational alert cycle failed")
+        await asyncio.sleep(300)
+
+
+@app.on_event("startup")
+async def start_alerts():
+    app.state.alert_task = asyncio.create_task(alert_loop())
+
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
+    task = getattr(app.state, "alert_task", None)
+    if task:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
     client.close()

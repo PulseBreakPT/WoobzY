@@ -26,7 +26,7 @@ export function capture(app, form) {
   if (w.step === 1 && app.session.tenant.fields.items) {
     w.draft.items = [...form.querySelectorAll('[data-item]')].map(row => {
       const value = key => values[`item_${row.dataset.item}_${key}`];
-      return {product_id:value('product_id') || null,name:value('name') || '',sku:value('sku') || '',ean13:value('ean13') || '',supplier_id:value('supplier_id') || null,qty:value('qty'),unit_price:value('unit_price')};
+      return {line_id:w.draft.items[Number(row.dataset.item)]?.line_id || null,product_id:value('product_id') || null,name:value('name') || '',sku:value('sku') || '',ean13:value('ean13') || '',supplier_id:value('supplier_id') || null,supplier_due:value('supplier_due') || null,qty:value('qty'),unit_price:value('unit_price')};
     });
   }
   if (w.step === 2) {
@@ -44,6 +44,7 @@ export function warnings(app) {
   if (!d.delivery_completed && !d.due_date) result.push(['amber','Sem prazo de entrega ou levantamento','A encomenda não aparecerá no calendário de entregas.']);
   else if (!d.delivery_completed && d.due_date < app.clock.date) result.push(['red','A data prevista já passou','A encomenda ficará assinalada como atrasada se estiver em aberto.']);
   if (w.assistance.can_assign && !d.assignee_id) result.push(['amber','Sem responsável','Ninguém fica diretamente responsável por acompanhar este pedido.']);
+  if (app.status(d.status_id)?.closed && ['entregue','levantada','levantado'].includes(app.status(d.status_id)?.name?.toLowerCase()) && !d.delivery_completed) result.push(['red','Confirmação de entrega em falta','Confirme a entrega ou levantamento antes de guardar.']);
   if (app.status(d.status_id)?.closed) result.push(['blue','Está selecionado um estado final','A encomenda ficará fechada e não contará nos pedidos em aberto.']);
   return result;
 }

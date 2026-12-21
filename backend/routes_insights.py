@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from authz import Principal, current_principal, require, tenant_members
-from core import day, new_id, now_iso, text_query
+from authz import Principal, current_principal, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
+from core import day, new_id, now_iso, text_query, db
+from operational import risk, rules
 from routes_catalog import SPECS
 from routes_orders import SORTS, decorate, order_query
 
@@ -59,7 +60,14 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
     refs = await orders.find({"id": {"$in": [e["order_id"] for e in events]}},
                              projection={"id": 1, "number": 1, "title": 1})
     labels = {o["id"]: o for o in refs}
+    candidates = await orders.find(pending_delivery, sort=[("due_sort", 1), ("priority_rank", -1)], limit=100)
+    risk_rows = []
+    for order in candidates:
+        r = risk(order, today, rules(p.tenant))
+        if r["level"] == "high":
+            risk_rows.append({"id": order["id"], "number": order["number"], "title": order["title"], **r})
     return {
+        "risk_orders": risk_rows[:5],
         "today": today, "counts": counts, "open_value": round(value[0]["sum"], 2) if value else 0,
         "by_status": {s["_id"]: s["count"] for s in by_status},
         "by_priority": {s["_id"]: s["count"] for s in by_priority},
@@ -94,9 +102,11 @@ async def search(q: str = Query("", max_length=120), p: Principal = Depends(curr
 async def _deadline_alerts(p: Principal):
     """Cria, uma única vez por prazo, os avisos das encomendas atribuídas a quem pede."""
     today, tomorrow = day(_tz(p)), day(_tz(p), 1)
-    due = await p.repo("orders").find({"assignee_id": p.user_id, "is_closed": False, "delivery_completed": {"$ne": True},
-                                       "due_sort": {"$lte": tomorrow}}, limit=100)
-    for order in due:
+    due = db.orders.find({"tenant_id": p.tenant_id, "is_deleted": {"$ne": True}, "assignee_id": p.user_id, "is_closed": False, "delivery_completed": {"$ne": True},
+                          "due_sort": {"$lte": tomorrow}}, {"_id": 0})
+    async for order in due:
+        if not order.get("due_date"):
+            continue
         when = "late" if order["due_date"] < today else "today" if order["due_date"] == today else "tomorrow"
         phrase = {"late": "está em atraso", "today": "termina hoje", "tomorrow": "termina amanhã"}[when]
         key = f"due:{order['id']}:{order['due_date']}:{when}"
@@ -106,6 +116,31 @@ async def _deadline_alerts(p: Principal):
                 "order_id": order["id"], "read": False, "created_at": now_iso()}}, upsert=True)
         except DuplicateKeyError:
             pass
+
+
+async def scheduled_alerts():
+    """Called periodically by the server, independently of open browser sessions."""
+    async for user in db.users.find({"tenant_id": {"$ne": None}, **in_env()}, {"_id": 0}):
+        preferences = {**DEFAULT_NOTIFY, **(user.get("notify") or {})}
+        if not preferences.get("deadlines"):
+            continue
+        tenant = await db.tenants.find_one({"id": user["tenant_id"]}, {"_id": 0})
+        if not tenant:
+            continue
+        p = Principal(user["user_id"], user.get("email", ""), user.get("name", ""), effective_role(user.get("role")), user.get("team_id"), preferences, tenant)
+        await _deadline_alerts(p)
+        if p.role not in ("admin", "manager"):
+            continue
+        cutoff = day(_tz(p), -rules(tenant)["escalation_days"])
+        query = {"is_closed": False, "delivery_completed": {"$ne": True}, "due_sort": {"$lte": cutoff}}
+        async for order in db.orders.find({**query, "tenant_id": p.tenant_id, "is_deleted": {"$ne": True}}, {"_id": 0}):
+            key = f"escalation:{order['id']}:{order.get('due_date')}"
+            try:
+                await p.repo("notifications").update_one({"user_id": p.user_id, "key": key}, {"$setOnInsert": {
+                    "id": new_id(), "kind": "deadlines", "text": f"{order['number']} · {order['title']} requer seguimento do gestor",
+                    "order_id": order["id"], "read": False, "created_at": now_iso()}}, upsert=True)
+            except DuplicateKeyError:
+                pass
 
 
 @router.get("/notifications")
