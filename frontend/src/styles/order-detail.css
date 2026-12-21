@@ -274,3 +274,9 @@
 .dossier-state-band > .decision-states {margin:0}
 .dossier-state-band .state-control {min-height:44px}
 .dossier-state-band .state-control .badge {white-space:normal;overflow-wrap:anywhere}
+
+/* Section headings make the existing overflow menu easier to scan on a phone. */
+.tool-choices .order-tool-group {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;grid-column:1/-1}
+.order-tool-group + .order-tool-group {border-block-start:1px solid var(--rule);padding-block-start:8px;margin-block-start:6px}
+.order-tool-group h3 {margin:0 0 2px;padding-inline:8px;color:var(--muted);font-size:.8125rem;font-weight:700}
+.order-tool-group .btn {justify-content:flex-start;max-width:100%;text-align:start}

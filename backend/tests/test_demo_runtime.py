@@ -142,8 +142,16 @@ def run(root):
     assert a.send(route + "/pdf").startswith(b"%PDF")
     movement = {"amount_cents": 100, "kind": "payment", "method": "card",
                 "expected_updated_at": order["updated_at"], "request_id": "test-payment-id-12345"}
-    a.send(route + "/payments", "POST", movement)
-    a.send(route + "/payments", "POST", movement)
+    a.send(route + "/payments", "POST", {**movement,"purpose":"deposit","amount_cents":order["payment"]["outstanding_cents"]}, error=422)
+    a.send(route + "/payments", "POST", {**movement,"purpose":"deposit","kind":"refund"}, error=422)
+    a.send(route + "/payments", "POST", {**movement,"purpose":"deposit"})
+    a.send(route + "/payments", "POST", {**movement,"purpose":"deposit"})
+    a.send(route + "/payments", "POST", movement, error=409)
+    paid_detail = a.send(route)
+    assert paid_detail["payment_movements"][0]["purpose"] == "deposit"
+    assert any("Sinal registado" in event["text"] for event in paid_detail["events"])
+    a.send(route + "/payments", "POST", {**movement,"purpose":"deposit",
+        "expected_updated_at":paid_detail["order"]["updated_at"],"request_id":"test-deposit-second-001"}, error=422)
     a.send(route + "/notes", "POST", {"text": "Demonstração de persistência"})
     assert b.send("/dashboard")["counts"]["total"] == 14
     # Fresh ASGI app, no cached database, same browser cookie and sealed copy.
