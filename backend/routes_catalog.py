@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
-from authz import Principal, not_found, require
+from authz import Principal, forbid, not_found, require
 from core import fold, new_id, now_iso
 from contact_search import catalog_query
+from contact_attempts import ATTEMPT_FILTER, attempt_channel
 from catalog_codes import validate_ean13
 
 router = APIRouter(prefix="/api")
@@ -19,6 +20,30 @@ SPECS = {
     "products": {"label": "Produto", "create": "catalog:write", "order_field": None,
                  "text": {"name": 120, "sku": 40, "ean13": 13, "unit": 20, "notes": 1000}},
 }
+
+
+@router.get("/customers/{customer_id}/contact-attempts")
+async def customer_contact_attempts(customer_id: str, p: Principal = Depends(require("catalog:read"))):
+    if not p.can("order:read"):
+        forbid()
+    if not await p.repo("customers").find_one({"id": customer_id}, projection={"id": 1}):
+        not_found("Cliente")
+    recent_orders = await p.repo("orders").find(
+        {"$and": [p.order_scope(), {"customer_id": customer_id}]},
+        sort=[("updated_at", -1), ("id", -1)], limit=101,
+        projection={"id": 1, "number": 1},
+    )
+    visible = {order["id"]: order["number"] for order in recent_orders[:100]}
+    if not visible:
+        return {"items": [], "limited": False}
+    events = await p.repo("order_events").find({
+        "order_id": {"$in": list(visible)}, "kind": "note", "text": {"$regex": ATTEMPT_FILTER},
+    }, sort=[("at", -1), ("id", -1)], limit=41,
+       projection={"id": 1, "order_id": 1, "text": 1, "at": 1, "user_name": 1})
+    return {"items": [{
+        "id": event["id"], "order_id": event["order_id"], "number": visible[event["order_id"]],
+        "at": event.get("at"), "user_name": event.get("user_name"), "channel": attempt_channel(event["text"]),
+    } for event in events[:40]], "limited": len(recent_orders)>100 or len(events)>40}
 
 
 async def _clean(p: Principal, kind: str, body: dict) -> dict:
