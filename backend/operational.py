@@ -1,8 +1,9 @@
 """Deterministic operational rules; no external AI or inferred inventory."""
-from datetime import date
+from datetime import date, datetime, timezone
 from difflib import SequenceMatcher
 from math import isfinite
 from statistics import median
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import re
 import unicodedata
 
@@ -83,25 +84,45 @@ def workload(order, today):
         weight += 1
     return weight
 
-def supplier_statistics(orders, supplier_ids, *, include_distribution=False):
+def _business_date(value, tz):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        # Dates without a time are already calendar dates, not UTC instants.
+        if len(value) == 10:
+            return date.fromisoformat(value)
+        timestamp = datetime.fromisoformat(value)
+        return (timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=timezone.utc)).astimezone(tz).date()
+    except (ValueError, OverflowError):
+        return None
+
+
+def supplier_statistics(orders, supplier_ids, *, include_distribution=False, time_zone="Europe/Lisbon"):
+    try:
+        tz = ZoneInfo(time_zone)
+    except (ZoneInfoNotFoundError, TypeError, ValueError):
+        tz = ZoneInfo("Europe/Lisbon")
     result = {sid: {"sample": 0, "late": 0, "lead_days_total": 0, "lead_sample": 0} for sid in supplier_ids}
     lead_samples = {sid: [] for sid in supplier_ids}
     for order in orders:
+        created = _business_date(order.get("created_at"), tz)
         for i in order.get("items", []):
-            sid, due, received = i.get("supplier_id"), i.get("supplier_due"), i.get("received_at")
-            if sid in result and due and received and i.get("received_qty", 0) == i["qty"]:
+            sid = i.get("supplier_id")
+            if sid not in result or (i.get("qty") or 0) <= 0 or i.get("received_qty", 0) != i["qty"]:
+                continue
+            received = _business_date(i.get("received_on"), tz) or _business_date(i.get("received_at"), tz)
+            if received is None or (created is not None and received < created):
+                continue
+            due = _business_date(i.get("supplier_due"), tz)
+            if due is not None:
                 result[sid]["sample"] += 1
-                result[sid]["late"] += int((i.get("received_on") or received[:10]) > due)
-            if sid in result and received and i.get("received_qty", 0) == i["qty"] and order.get("created_at"):
-                try:
-                    days = (date.fromisoformat(i.get("received_on") or received[:10]) - date.fromisoformat(order["created_at"][:10])).days
-                    if days >= 0:
-                        result[sid]["lead_days_total"] += days
-                        result[sid]["lead_sample"] += 1
-                        if include_distribution:
-                            lead_samples[sid].append(days)
-                except (TypeError, ValueError):
-                    pass
+                result[sid]["late"] += int(received > due)
+            if created is not None:
+                days = (received-created).days
+                result[sid]["lead_days_total"] += days
+                result[sid]["lead_sample"] += 1
+                if include_distribution:
+                    lead_samples[sid].append(days)
     if include_distribution:
         for sid, stats in result.items():
             leads = lead_samples[sid]

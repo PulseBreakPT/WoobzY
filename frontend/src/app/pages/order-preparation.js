@@ -1,5 +1,5 @@
 import {html} from '../ui.js';
-import {quantity} from '../model.js';
+import {localDate,quantity,validDate} from '../model.js';
 
 function units(value) {
   if (typeof value !== 'number' && (typeof value !== 'string' || value.trim()==='')) return null;
@@ -19,7 +19,8 @@ export function preparationLines(order) {
       continue;
     }
     if (received>done) available.push({...row,amount:(received-done)/1000});
-    if (ordered>received) waiting.push({...row,amount:(ordered-received)/1000});
+    if (ordered>received) waiting.push({...row,amount:(ordered-received)/1000,
+      supplier:line.supplier_name || '', due:validDate(line.supplier_due)?line.supplier_due:''});
   }
   return {available,waiting,inconsistent};
 }
@@ -27,16 +28,45 @@ export function preparationLines(order) {
 export const hasPreparation = ({available,waiting,inconsistent}) => Boolean(available.length || waiting.length || inconsistent.length);
 const itemName = ({name,code}) => `<strong>${html(name)}</strong>${code ? ' <small>· '+html(code)+'</small>' : ''}`;
 
-export function preparationDialog(order, lines=preparationLines(order)) {
+const receiptStages={
+  overdue:['Receção atrasada','red'], late_for_customer:['Receção prevista depois do prazo do cliente','red'],
+  today:['Receção prevista para hoje','amber'], same_day:['Receção prevista no dia da entrega ou levantamento','amber'],
+  scheduled:['Receção com data','neutral'], unknown:['Sem data de receção registada','neutral']
+};
+export function receiptQueue(rows,today,customerDue) {
+  const validToday=validDate(today), validCustomerDue=validDate(customerDue);
+  const groups=new Map(Object.keys(receiptStages).map(key=>[key,[]]));
+  for (const row of rows) {
+    const due=validDate(row.due)?row.due:'';
+    const stage = !due?'unknown':validToday && due<today?'overdue':
+      validCustomerDue && due>customerDue?'late_for_customer':
+      validToday && due===today?'today':validCustomerDue && due===customerDue?'same_day':'scheduled';
+    groups.get(stage).push({...row,due});
+  }
+  return [...groups].flatMap(([key,items])=>items.length?[
+    {key, label:receiptStages[key][0],tone:receiptStages[key][1],items:items.sort((a,b)=>a.due.localeCompare(b.due)||a.index-b.index)}
+  ]:[]);
+}
+
+export function preparationDialog(order, lines=preparationLines(order), today='') {
   const {available,waiting,inconsistent}=lines;
+  const receipts=receiptQueue(waiting,today,order.due_date);
   return `<div data-preparation data-testid="order-preparation-dialog">
     <p class="state-caption"><b>${html(order.number)}</b> · ${order.delivery_required===false?'Levantamento':order.delivery_required===true?'Entrega':'Preparação'}</p>
     <p>As marcas duram até fechar esta lista. Não alteram stock, quantidades nem estado da encomenda.</p>
+    ${order.blocked?'<p data-testid="prep-blocked"><strong>Encomenda bloqueada.</strong> Confirma o motivo com o responsável antes de avançar.</p>':''}
     <h3>Disponível para preparar</h3>
     ${available.length ? `<p role="status" data-preparation-count data-testid="preparation-count">0 / ${available.length} linhas conferidas</p>
     <ul class="quantity-preview">${available.map(row=>`<li><label><input type="checkbox" autocomplete="off" data-change="preparation-check" data-testid="prep-check-${row.index}"> ${itemName(row)} <b>· ${quantity(row.amount)}</b></label></li>`).join('')}</ul>` :
     '<p class="muted">Não há unidades recebidas por entregar ou levantar.</p>'}
-    ${waiting.length ? `<h3>Ainda por receber</h3><ul class="quantity-preview">${waiting.map(row=>`<li data-testid="prep-pending-${row.index}">${itemName(row)} <b>· ${quantity(row.amount)}</b></li>`).join('')}</ul>` : ''}
+    ${receipts.length ? `<h3>Ainda por receber</h3>
+      <p class="muted">Os prazos abaixo são os registados na encomenda. Não são estimativas de entrega.</p>
+      ${receipts.map(group=>`<section data-testid="prep-receipt-${group.key}">
+        <h4>${group.label} · ${group.items.length}</h4>
+        <ul class="quantity-preview">${group.items.map(row=>`<li data-testid="prep-pending-${row.index}">
+          ${itemName(row)} <b>· ${quantity(row.amount)}</b>
+          <div><small>${html(row.supplier || 'Fornecedor por definir')}${row.due?` · <time datetime="${row.due}">${localDate(row.due)}</time>`:''}</small></div>
+        </li>`).join('')}</ul></section>`).join('')}` : ''}
     ${inconsistent.length ? `<h3>Quantidades a rever</h3><p>Estas linhas não são apresentadas como disponíveis.</p><ul class="quantity-preview">${inconsistent.map(row=>`<li>${itemName(row)}</li>`).join('')}</ul>` : ''}
   </div>`;
 }

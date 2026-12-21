@@ -499,7 +499,7 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     supplier_ids = {i.get("supplier_id") for i in decorated.get("items", []) if i.get("supplier_id")}
     if supplier_ids:
         supplier_history = await p.repo("orders").find({**p.order_scope(), "items.supplier_id": {"$in": list(supplier_ids)}}, limit=1000, sort=[("updated_at", -1)])
-        stats = supplier_statistics(supplier_history, supplier_ids, include_distribution=True)
+        stats = supplier_statistics(supplier_history, supplier_ids, include_distribution=True, time_zone=p.tenant.get("timezone", "Europe/Lisbon"))
         decorated["supplier_performance"] = stats
         if not decorated.get("is_closed"):
             decorated["operational"] = risk(decorated, day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant), stats)

@@ -41,7 +41,7 @@ export default {
       const order=app.orderDetail?.order;
       if (!order || order.id!==el.dataset.value || order.id!==app.ui.params[0] || !order.can_edit || !app.can('order:update')) return;
       const lines=preparationLines(order);
-      if (hasPreparation(lines)) app.pop('Lista de preparação',preparationDialog(order,lines),'state-dialog');
+      if (hasPreparation(lines)) app.pop('Lista de preparação',preparationDialog(order,lines,app.clock?.date),'state-dialog');
     },
     'order-inspect'(app,el) {
       const order=app.orderList?.items.find(order=>order.id===el.dataset.value);
