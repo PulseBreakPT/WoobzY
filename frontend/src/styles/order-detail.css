@@ -199,3 +199,73 @@
 }
 
 .order-dossier .order-jumps-documents {display:flex}
+
+/* A ficha adapta cada secção à largura que recebe, inclusive na coluna lateral. */
+.order-dossier .dossier-stage {container:dossier-stage / inline-size}
+.order-dossier .order-toolbar,
+.order-dossier :is(.heading-actions,.item-move-actions,.actions) {flex-wrap:wrap;max-width:100%}
+.order-dossier :is(.order-toolbar,.heading-actions,.item-move-actions,.actions) > .btn {
+  min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+}
+.order-dossier :is(.section-heading,.dossier-focus-tools,.order-client,.order-tags) {min-width:0;max-width:100%}
+.order-dossier :is(.section-heading > h2,.dossier-focus-tools > *, .order-tags > *, .order-tags .badge,.dossier-client > span) {
+  min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
+.order-dossier :is(#items,#payments,#attachments,#history,#data,#context) :is(dt,dd,strong,small,p,summary,.record-row > span) {
+  min-width:0;overflow-wrap:anywhere;
+}
+.order-dossier :is(.item-counts,.item-progress,.item-balances,.item-move-actions,.payment-balance,.record-row) {min-width:0}
+.order-dossier :is(.item-counts,.payment-balance) progress {min-width:0;max-width:100%}
+.order-dossier .item-counts > span {min-width:0;overflow-wrap:anywhere}
+.order-dossier .item-balances {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7.5rem,100%),1fr));align-items:stretch;
+}
+.order-dossier :is(#history,#attachments) form {min-width:0;max-width:100%}
+.order-dossier :is(#history textarea,#attachments input[type=file]) {min-width:0;max-width:100%;width:100%}
+.order-dossier :is(#attachments,#payments) .record-row > span:first-child {overflow-wrap:anywhere}
+.order-dossier #history .record-row strong {white-space:pre-wrap}
+.order-dossier .dossier-data .detail-grid {grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr))}
+.order-dossier .dossier-data .detail-grid > div {min-width:0}
+.order-dossier .dossier-commitment-label {min-width:0;overflow-wrap:anywhere}
+.order-dossier .dossier-client {align-items:baseline}
+.order-dossier .dossier-facts dt {min-width:0;overflow-wrap:anywhere}
+.order-dossier .dossier-facts dd {min-width:0;max-width:100%}
+
+@container dossier-stage (max-width:31rem) {
+  .order-dossier #attachments .record-row {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start;
+  }
+  .order-dossier #attachments .record-row > span:first-child {grid-column:1/-1}
+  .order-dossier #attachments .record-row > .btn {min-height:44px;min-width:0;white-space:normal}
+  .order-dossier #payments .section-heading > .heading-actions {flex-basis:100%}
+  .order-dossier #payments .section-heading .btn {flex:1 1 11rem;min-width:0}
+}
+@container dossier-stage (max-width:24rem) {
+  .workspace .order-dossier .dossier-work .record-list .item-row {
+    grid-template-columns:minmax(0,1fr);padding-inline:10px;
+  }
+  .order-dossier .dossier-work .item-price {grid-column:1;grid-row:auto}
+  .order-dossier .item-move-actions > .btn {flex:1 1 9rem}
+  .workspace .order-dossier #payments .payment-balance .detail-grid {
+    grid-template-columns:minmax(0,1fr);gap:0;
+  }
+  .order-dossier #payments .payment-balance .detail-grid > div {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);
+    gap:4px 10px;align-items:baseline;padding:7px 0;
+  }
+  .order-dossier #payments .payment-balance .detail-grid > div + div {border-top:1px solid var(--rule)}
+  .workspace .order-dossier #payments .payment-balance .detail-grid dd {
+    font-size:1.15rem;line-height:1.25;margin:0;text-align:end;
+  }
+  .order-dossier #payments .record-row {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-items:start;
+  }
+  .order-dossier #payments .record-row > strong {justify-self:start}
+}
+@container workspace (max-width:420px) {
+  .order-dossier .dossier-facts > div {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:baseline;
+  }
+  .order-dossier .dossier-facts dd {text-align:start}
+  .order-dossier .dossier-focus-tools {gap:6px;max-width:100%}
+}
