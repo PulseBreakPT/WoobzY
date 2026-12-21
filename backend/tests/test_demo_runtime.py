@@ -115,11 +115,17 @@ def run(root):
         a.send(route, error=404)
     a.send("/team/invites", "POST", {}, error=404)
     a.send("/../me", error=400)
-    quote = a.send("/quotes")["items"][0]
+    quote = a.send("/quotes?state=draft")["items"][0]
+    assert a.send("/quotes?state=converted")["total"] == 0
+    assert a.send("/quotes?state=xyz", error=422) is None
     convert = "/quotes/" + quote["id"] + "/convert"
     action = {"expected_updated_at": quote["updated_at"]}
     order = a.send(convert, "POST", action)
     assert a.send(convert, "POST", action)["id"] == order["id"]
+    found = a.send("/quotes?state=converted&q=" + quote["number"])
+    assert found["total"] == 1 and found["items"][0]["id"] == quote["id"]
+    assert a.send("/quotes?state=draft&q=" + quote["number"])["total"] == 0
+    assert b.send("/quotes?state=converted")["total"] == 0
     route = "/orders/" + order["id"]
     b.send(route, error=404)
     assert set(order["decision"]["dimensions"]) == {"operational", "logistics", "finance", "risk", "block"}

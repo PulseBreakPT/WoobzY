@@ -111,9 +111,16 @@ def proposal_body(body, p):
 
 
 @router.get("/quotes")
-async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_length=120), p: Principal = Depends(require("order:read"))):
-    query = {"$and": [p.order_scope(), *text_query(q)]} if q.strip() else p.order_scope()
-    rows = await p.repo("quotes").find(query, sort=[("updated_at", -1)], skip=offset, limit=30)
+async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_length=120),
+                      state: Literal["", "draft", "converting", "converted", "cancelled"] = "",
+                      p: Principal = Depends(require("order:read"))):
+    parts = [p.order_scope()]
+    if q.strip():
+        parts.extend(text_query(q))
+    if state:
+        parts.append({"state": state})
+    query = {"$and": parts} if len(parts) > 1 else parts[0]
+    rows = await p.repo("quotes").find(query, sort=[("updated_at", -1), ("id", 1)], skip=offset, limit=30)
     return {"items": await decorate(p, rows), "total": await p.repo("quotes").count(query)}
 
 
