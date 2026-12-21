@@ -46,7 +46,7 @@ async def _clean(p: Principal, kind: str, body: dict) -> dict:
 
 
 def _view(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k not in ("search", "tenant_id")}
+    return {k: v for k, v in doc.items() if k not in ("search", "tenant_id", "consent_history")}
 
 
 def register(kind: str):
@@ -79,6 +79,8 @@ def register(kind: str):
     async def delete_item(item_id: str, p: Principal = Depends(require("catalog:delete"))):
         if not await p.repo(kind).find_one({"id": item_id}):
             not_found(spec["label"])
+        if await p.repo("quotes").count({"$or": [{"customer_id": item_id}, {"supplier_id": item_id}, {"items.supplier_id": item_id}, {"items.product_id": item_id}]}):
+            raise HTTPException(409, "Existem orçamentos associados. Conserve o registo para preservar o histórico.")
         if spec["order_field"]:
             usage = {"$or": [{"supplier_id": item_id}, {"items.supplier_id": item_id}]} if kind == "suppliers" else {spec["order_field"]: item_id}
             used = await p.repo("orders").count(usage)

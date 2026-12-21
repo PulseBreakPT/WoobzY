@@ -1,0 +1,46 @@
+import {api,download,query} from '../api.js';
+import {badge,button,field,html,pageHeading,select,submit} from '../ui.js';
+import {dateTime,money,quantity} from '../model.js';
+import {checkbox,form,pager,recordList,textarea,textField} from './shared.js';
+import {openOrderEditor} from './order-editor.js';
+
+const states={draft:'Em preparação',converting:'Conversão pendente',converted:'Convertido',cancelled:'Cancelado'};
+const tones={draft:'blue',converting:'amber',converted:'green',cancelled:'neutral'};
+const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro'};
+export function quoteList(app) {
+  const d=app.quoteList, f=app.quoteFilters || {};
+  return pageHeading('Orçamentos','Propostas antes da confirmação do cliente.',button('go','Encomendas','ArrowLeft','secondary','encomendas')+(app.can('order:create')?button('quote-new','Novo orçamento','Plus','primary'):'')) +
+    `<form id="quote-search" class="filter-line">${field('q','Pesquisar orçamento',f.q||'','type="search" maxlength="120"')}${submit('Pesquisar','Search')}</form>` +
+    recordList(d.items,q=>`<button class="record-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}"><span class="record-main"><strong>${html(q.number)} · ${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>${badge(states[q.state],tones[q.state])}<strong>${money(q.total)}</strong></button>`,'orçamentos')+
+    pager('quote-page',f.offset||0,d.total);
+}
+export function quoteDetail(app) {
+  const q=app.quoteDetail, editable=q.can_edit && q.state==='draft';
+  return pageHeading(html(q.number),html(q.title),button('go','Orçamentos','ArrowLeft','secondary','encomendas/orcamentos')+button('quote-pdf','PDF','Download','secondary',q.id)+(editable?button('quote-edit','Editar','Pencil','secondary'):'')+((editable || (q.can_edit && q.state==='converting'))?button('quote-convert','Converter em encomenda','Check','primary'):'')+(editable?button('quote-cancel','Cancelar orçamento','X','text-btn'):'')+(q.order_id?button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id):''))+
+    `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div><div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(q.due_date||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
+}
+export function paymentSection(app) {
+  const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
+  if (!p) return '';
+  const writable=app.can('payment:manage') && order.can_edit;
+  return `<section class="page-section"><div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}${writable && p.paid_cents>0 ? button('payment-new','Registar reembolso','RotateCcw','secondary','refund'):''}</div></div><dl class="detail-grid"><div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div><div><dt>Recebido</dt><dd>${money(p.paid_cents/100)}</dd></div><div><dt>Por receber</dt><dd>${money(p.outstanding_cents/100)}</dd></div></dl><p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>${app.can('payment:manage')?recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}</section>`;
+}
+export const commercialActions={
+  'quote-new':app=>openOrderEditor(app,{},true),
+  'quote-edit':app=>openOrderEditor(app,app.quoteDetail,true),
+  'quote-pdf':(app,el)=>download('/quotes/'+el.dataset.value+'/pdf','orcamento.pdf'),
+  'order-pdf':(app,el)=>download('/orders/'+el.dataset.value+'/pdf','encomenda.pdf'),
+  'quote-page':(app,el)=>{app.quoteFilters={...app.quoteFilters,offset:Number(el.dataset.value)};return app.reload();},
+  'quote-cancel'(app){const q=app.quoteDetail;app.confirm({title:'Cancelar orçamento',text:'O orçamento ficará cancelado e disponível no histórico.',label:'Cancelar orçamento',run:async()=>{await api('/quotes/'+q.id+'/cancel',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.reload();}});},
+  'quote-convert'(app){const q=app.quoteDetail;app.confirm({title:'Confirmar orçamento',text:'Confirme que o cliente aceitou a proposta. Será criada uma encomenda com os dados do orçamento.',label:'Converter',run:async()=>{const order=await api('/quotes/'+q.id+'/convert',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.go('encomendas/'+order.id);}});},
+  'order-block'(app){const o=app.orderDetail.order;app.blockEdit={id:o.id,version:o.updated_at,blocked:!o.blocked};app.pop(o.blocked?'Resolver bloqueio':'Bloquear encomenda',form('block-save',o.blocked?'<p>Confirma que o impedimento foi resolvido?</p>':textField('reason','Motivo do bloqueio','',300,true),'Confirmar'));},
+  'payment-new'(app,el){const o=app.orderDetail.order,kind=el.dataset.value;app.paymentEdit={id:o.id,version:o.updated_at,kind,request_id:crypto.randomUUID()};
+    const limit=kind==='payment'?o.payment.outstanding_cents:o.payment.paid_cents;
+    app.pop(kind==='payment'?'Registar pagamento':'Registar reembolso',form('payment-save',field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required')+select('method','Método',Object.entries(methods),'transfer')+textField('reference','Referência / comprovativo','',120)+'<p class="field-help">Confirme apenas movimentos que já ocorreram fora do Cais.</p>','Confirmar registo'));
+  }
+};
+export const commercialForms={
+  'quote-search':(app,el,data)=>{app.quoteFilters={q:data.q,offset:0};return app.reload();},
+  async 'block-save'(app,el,data){const b=app.blockEdit;await api('/orders/'+b.id+'/block',{method:'POST',body:{blocked:b.blocked,reason:data.reason||'',expected_updated_at:b.version}});app.dismiss();await app.reload();app.toast('Bloqueio atualizado.');},
+  async 'payment-save'(app,el,data){const b=app.paymentEdit;await api('/orders/'+b.id+'/payments',{method:'POST',body:{kind:b.kind,method:data.method,amount_cents:Math.round(Number(data.amount)*100),reference:data.reference||'',request_id:b.request_id,expected_updated_at:b.version}});app.dismiss();await app.reload();app.toast('Movimento registado.');}
+};

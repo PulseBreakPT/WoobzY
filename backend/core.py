@@ -91,6 +91,7 @@ def public_tenant(tenant: dict) -> dict:
         **{k: tenant.get(k) for k in ("id", "name", "sector", "prefix", "contact", "statuses", "priorities",
                                       "custom_fields", "fields", "member_access", "has_demo", "created_at")},
         "operational_rules": rules(tenant),
+        "locations": tenant.get("locations", []),
         "brand": {"primary": brand.get("primary"), "accent": brand.get("accent"),
                   "has_logo": bool(brand.get("logo_path")), "logo_rev": brand.get("logo_rev", 0)},
     }

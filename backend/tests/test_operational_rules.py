@@ -29,7 +29,7 @@ class OperationalTests(unittest.TestCase):
 
     def test_supplier_and_load(self):
         line = {"qty": 2, "received_qty": 2, "supplier_id": "s", "supplier_due": "2026-12-20", "received_at": "2026-12-21T12:00:00Z"}
-        self.assertEqual(supplier_statistics([{"items": [line]}], {"s"}), {"s":{"sample":1,"late":1}})
+        self.assertEqual(supplier_statistics([{"items": [line]}], {"s"}), {"s":{"sample":1,"late":1,"lead_days_total":0,"lead_sample":0}})
         self.assertGreater(workload({"due_date":"2026-12-20", "items":[line]}, "2026-12-21"), workload({}, "2026-12-21"))
 
 if __name__ == "__main__":
