@@ -1,0 +1,60 @@
+/* Espaço disponível e escala de texto, sem bloquear o zoom do navegador. */
+:is(.workspace,dialog,.setup-page,.portal-shell,.auth-form) :is(form,fieldset,.form-grid,.filter-grid) {
+  min-inline-size:0;max-inline-size:100%;
+}
+:is(.workspace,dialog,.setup-page,.portal-shell,.auth-form) :is(label,legend,.field-help,.form-error) {
+  min-inline-size:0;overflow-wrap:anywhere;
+}
+:is(.workspace,dialog,.setup-page,.portal-shell,.auth-form) :is(input,textarea,select):not([type=checkbox],[type=radio],[type=color]) {
+  min-inline-size:0;max-inline-size:100%;
+}
+:is(.workspace,dialog,.setup-page,.portal-shell) :is(.record-search,.ui-select,.ui-select-trigger,.ui-date-trigger,.ui-time-trigger) {
+  min-inline-size:0;max-inline-size:100%;
+}
+:is(.workspace,dialog,.setup-page,.portal-shell) :is(.ui-select-trigger,.ui-date-trigger,.ui-time-trigger) > span {
+  min-inline-size:0;overflow-wrap:anywhere;
+}
+:is(.workspace,dialog,.setup-page,.portal-shell) :is(.form-grid,.filter-grid) > * {min-width:0}
+:is(.workspace,dialog,.setup-page,.portal-shell) :is(.heading-actions,.actions,.record-actions) {
+  min-inline-size:0;max-inline-size:100%;flex-wrap:wrap;
+}
+:is(.workspace,dialog,.setup-page,.portal-shell) :is(.heading-actions,.actions,.record-actions) > .btn {
+  max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+.workspace :is(.settings-layout,.settings-panel,.queue-tools,.order-book,.directory-heading,.catalog-lookup) {
+  min-inline-size:0;max-inline-size:100%;
+}
+.workspace .settings-panel :is(.page-section,.detail-grid, .detail-grid > div) {min-inline-size:0}
+.workspace .settings-panel :is(.page-section,.detail-grid,.settings-links) :is(dt,dd,label) {overflow-wrap:anywhere}
+.workspace .operations-indicator {white-space:normal;overflow-wrap:anywhere}
+.workspace .operations-indicator-label {min-inline-size:0;white-space:normal}
+.auth-form :is(.demo-welcome,.auth-logo,.auth-access-note,.cl-rootBox,.cl-cardBox,.cl-card) {
+  min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;
+}
+.auth-form .auth-access-note {flex-wrap:wrap;justify-content:center;text-align:center}
+.auth-form .demo-welcome {width:100%}
+.auth-form .demo-welcome .btn {max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
+@container workspace (max-width:640px) {
+  .workspace .operations-strip {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
+  }
+  .workspace :is(.settings-links,.settings-panel .form-grid,.settings-panel #operational-save) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
+  }
+}
+@media (max-width:430px) {
+  dialog .modal-body :is(.form-grid,.filter-grid),
+  .workspace :is(.form-grid,.filter-grid),
+  .setup-page .form-grid,.portal-card .detail-grid {grid-template-columns:minmax(0,1fr)}
+  .workspace .settings-panel #operational-save > .detail-grid {padding:clamp(8px,3vw,16px)}
+  .workspace .operations-strip .operations-indicator {min-height:44px}
+  .auth-form .demo-welcome {padding-inline:clamp(9px,3vw,18px)}
+}
+@media (max-height:420px) {
+  dialog:not(.drawer) {max-height:calc(100dvh - env(safe-area-inset-top) - 6px)}
+  dialog .modal-body {padding-block-end:max(16px,env(safe-area-inset-bottom))}
+  .auth .auth-form {min-height:0;justify-content:start;padding-block:12px 18px}
+}
+.workspace :is(.attention-link,.risk-list summary) {max-inline-size:100%;min-inline-size:0}
+.workspace :is(.attention-link,.risk-list summary) > span {min-inline-size:0;overflow-wrap:anywhere;white-space:normal}
+.workspace :is(.attention-link,.risk-list summary) > :is(b,.icon) {flex:none}
