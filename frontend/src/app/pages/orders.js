@@ -1,13 +1,12 @@
 import {api, download, query} from '../api.js';
-import {field, html} from '../ui.js';
 import {orderList,removeFilter} from './order-list.js';
-import {form} from './shared.js';
 import {editorActions, editorChanges, editorInputs, saveOrder} from './order-editor.js';
 import {saveStatus, statusChooser} from './order-workflow.js';
 import {previewItems} from './fulfilment.js';
 import {orderDetail} from './order-detail.js';
 import {countPrepared, hasPreparation, preparationDialog, preparationLines} from './order-preparation.js';
 import {changeLineFilter} from './order-line-filter.js';
+import {fillProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
 import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
 
@@ -66,7 +65,16 @@ export default {
     'order-reset': app => { delete app.orderFilters; delete app.orderParty; return app.reload(); },
     'order-page': (app, el) => { state(app).offset = Number(el.dataset.value); return app.reload(); },
     'order-export': app => download('/export/orders.csv' + query(state(app)), 'encomendas.csv'),
-    'order-progress'(app,el) { const i=Number(el.dataset.value), order=app.orderDetail.order, item=order.items[i]; app.progressEdit={index:i,version:order.updated_at,id:order.id}; app.pop('Receção e entrega',form('progress-save',`<p>${html(item.name)} · ${item.qty} encomendadas</p>${field('received_qty','Quantidade recebida',item.received_qty || 0,`type="number" min="0" max="${item.qty}" step="any" required`)}${field('delivered_qty','Quantidade entregue',item.delivered_qty || 0,`type="number" min="0" max="${item.qty}" step="any" required`)}`)); },
+    'order-progress'(app,el) {
+      const index=Number(el.dataset.value), order=app.orderDetail?.order, item=order?.items?.[index];
+      if (!item || order.id!==app.ui.params[0] || !order.can_edit || order.is_closed || !app.can('order:update')) return;
+      const total=Number(item.qty);
+      app.progressEdit={id:order.id,index,version:order.updated_at,total,
+        shortcuts:progressShortcuts(total,Number(item.received_qty ?? 0),Number(item.delivered_qty ?? 0))};
+      const pickup=order.delivery_required===false;
+      app.pop(pickup?'Receção e levantamento':'Receção e entrega',progressForm(item,pickup));
+    },
+    'order-progress-fill': fillProgress,
     'document-remove'(app,el) { app.confirm({title:'Remover documento',text:'Remover este ficheiro da encomenda?',label:'Remover',run:async()=>{await api('/documents/'+el.dataset.id,{method:'DELETE'}); await app.reload();}}); },
     'document-download': (app, el) => download('/documents/' + el.dataset.id + '/download', el.dataset.value),
     'order-delete'(app, el) { app.confirm({title: 'Eliminar encomenda', text: 'A encomenda deixará de aparecer nas listas. Confirmar?', label: 'Eliminar', run: async () => { await api('/orders/' + el.dataset.id, {method: 'DELETE'}); await app.go('encomendas'); }}); }
@@ -90,7 +98,15 @@ export default {
     },
     'status-save': saveStatus,
     'order-save': saveOrder,
-    async 'progress-save'(app,el,data) { const p=app.progressEdit; await api(`/orders/${p.id}/progress`,{method:'POST',body:{index:p.index,received_qty:Number(data.received_qty),delivered_qty:Number(data.delivered_qty),expected_updated_at:p.version}}); app.dismiss(); await app.reload(); app.toast('Quantidades atualizadas.'); },
+    async 'progress-save'(app,el,data) {
+      const p=app.progressEdit;
+      if (!p || p.id!==app.ui.params[0] || p.id!==app.orderDetail?.order.id)
+        throw new Error('Abre novamente o artigo para confirmar as quantidades.');
+      const values=validateProgressDraft(p.total,data);
+      await api(`/orders/${encodeURIComponent(p.id)}/progress`, {method:'POST',
+        body:{index:p.index,...values,expected_updated_at:p.version}});
+      app.dismiss(); await app.reload(); app.toast('Quantidades atualizadas.');
+    },
     async 'document-upload'(app,el) { const data=new FormData(el); await api(`/orders/${app.orderDetail.order.id}/documents`,{method:'POST',form:data}); await app.reload(); app.toast('Documento carregado.'); },
     async 'order-note'(app, el, data) { if (!data.text.trim()) throw new Error('Escreva uma nota.'); await api(`/orders/${app.orderDetail.order.id}/notes`, {method: 'POST', body: {text: data.text}}); await app.reload(); app.toast('Nota adicionada.'); }
   }
