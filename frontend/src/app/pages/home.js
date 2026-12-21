@@ -1,5 +1,5 @@
 import {api, download, query} from '../api.js';
-import {badge, button, createButton, html, icon, moreActions} from '../ui.js';
+import {badge, button, createButton, html, icon, moreActions, pageHeading} from '../ui.js';
 import {ago, duePeriod, dueText, initials, label, money} from '../model.js';
 import {deadlineChart, statusChart, workload} from './dashboard-charts.js';
 import {guidance} from './dashboard-guidance.js';
@@ -131,11 +131,8 @@ export default {
         (app.can('order:export') ? button('dashboard-export','Exportar em aberto','Download') : ''), 'Ações do painel');
     const expanded=app.ui.dashboardOverview===true;
     const queue=guidance(app,data) || '<section class="attention operations-quiet" data-testid="daily-guidance"><h2>Sem outras pendências</h2><p>Consulta a agenda para preparar as próximas entregas e levantamentos.</p></section>';
-    return `<div class="page-heading shift-heading expedition-heading operations-heading">
-        <div class="page-title"><h1 data-testid="page-title">Painel</h1>
-          <time datetime="${data.today}" data-testid="dashboard-date">${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time></div>
-        <div class="heading-actions">${actions}</div>
-      </div>
+    const dateMeta=`<time datetime="${data.today}" data-testid="dashboard-date">${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time>`;
+    return `${pageHeading('Painel','',actions,{variant:'shift-heading operations-heading',noContext:true,meta:dateMeta})}
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
       ${metrics(data)}
       <div class="operations-today" data-testid="operations-today">
