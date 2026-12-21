@@ -28,6 +28,8 @@ def payment_balance(total, paid, amount, kind):
 def payment_summary(order):
     total = cents(order.get("total"))
     paid = order.get("paid_cents", 0)
+    if order.get("cancellation"):
+        return {"total_cents": total, "paid_cents": paid, "outstanding_cents": 0, "status": "cancelled"}
     return {"total_cents": total, "paid_cents": paid, "outstanding_cents": max(0, total-paid),
             "status": "paid" if total and paid >= total else "partial" if paid else "unpaid"}
 

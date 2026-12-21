@@ -18,7 +18,7 @@ from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_
 from core import NO_DUE, db, day, fold, new_id, now_iso, text_query, valid_date
 from storage import APP_NAME, MIME_TYPES, extension, get_object, put_object, storage_error
 from catalog_codes import validate_ean13
-from operational import progress, validate_progress, risk, rules, success_status, workload
+from operational import progress, validate_progress, risk, rules, success_status, cancellation_status, workload
 
 router = APIRouter(prefix="/api")
 MAX_DOCUMENT = 15 * 1024 * 1024
@@ -81,6 +81,11 @@ class StatusChange(BaseModel):
     expected_updated_at: Optional[str] = Field(None, max_length=64)
 
 
+class CancelOrderIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=400)
+    expected_updated_at: str = Field(min_length=1, max_length=64)
+
+
 class ProgressIn(BaseModel):
     index: int = Field(ge=0, le=99)
     received_qty: float = Field(ge=0, allow_inf_nan=False)
@@ -127,6 +132,8 @@ async def decorate(p: Principal, orders: list) -> list:
         order["assignee_name"] = members.get(order.get("assignee_id"), "")
         order["created_by_name"] = members.get(order.get("created_by"), "")
         order["can_edit"] = p.can_edit(order)
+        if order.get("cancellation"):
+            order["cancellation"] = {key: order["cancellation"][key] for key in ("at", "by", "reason")}
         order["location_name"] = location_name(p.tenant, order.get("location_id"))
         order["payment"] = payment_summary(order)
         order["items"] = progress(order.get("items", []), order.get("delivery_completed", False))
@@ -218,6 +225,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     priority = _by_id(tenant["priorities"], body.priority_id)
     if not status or not priority:
         raise HTTPException(422, "Estado ou prioridade inválidos.")
+    if cancellation_status(status) and (not old or old.get("status_id") != status["id"]):
+        raise HTTPException(422, "Use a ação Cancelar encomenda para indicar o motivo.")
     if body.due_date and not valid_date(body.due_date):
         raise HTTPException(422, "Indique um prazo válido.")
     customer = await p.repo("customers").find_one({"id": body.customer_id}) if body.customer_id else None
@@ -416,7 +425,12 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
         "no_due": {"is_closed": False, "delivery_completed": {"$ne": True}, "due_date": None},
         "closed_month": {"is_closed": True, "closed_at": {"$gte": today[:8] + "01"}},
     }
-    if period == "unpaid_open":
+    if period == "cancelled":
+        parts.append({"is_closed": True, "$or": [
+            {"cancellation.at": {"$exists": True}},
+            {"status_id": {"$in": [s["id"] for s in p.tenant["statuses"] if cancellation_status(s)]}}
+        ]})
+    elif period == "unpaid_open":
         if not p.can("payment:manage"):
             forbid()
         parts.append(outstanding_orders_filter())
@@ -495,10 +509,19 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
 async def get_order(order_id: str, p: Principal = Depends(require("order:read"))):
     order = await load_order(p, order_id)
     history = await p.repo("order_events").find({"order_id": order_id}, sort=[("at", -1)], limit=300)
+    # The canonical cancellation and its audit metadata are written together.
+    cancellation = order.get("cancellation")
+    if cancellation:
+        history.append({"id": "cancel-" + order_id, "kind": "cancelled",
+                        "text": "Encomenda cancelada: " + cancellation["reason"],
+                        "user_name": cancellation["by"], "at": cancellation["at"],
+                        "reason": cancellation["reason"], "origin": "order_cancellation",
+                        "changes": {"status_id": {"before": cancellation["previous_status_id"], "after": order["status_id"]}}})
+        history.sort(key=lambda event: event["at"], reverse=True)
     files = await p.repo("documents").find({"order_id": order_id}, sort=[("created_at", -1)])
     movements = list(order.get("payment_movements", []))
     returns = list(order.get("return_movements", []))
-    decorated = (await decorate(p, [order]))[0]
+    decorated = (await decorate(p, [{**order}]))[0]
     from operational import supplier_statistics
     supplier_ids = {i.get("supplier_id") for i in decorated.get("items", []) if i.get("supplier_id")}
     if supplier_ids:
@@ -519,6 +542,8 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
 
 
 async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str = "", *, origin="order_edit"):
+    if old.get("cancellation"):
+        raise HTTPException(409, "Uma encomenda cancelada mantém-se no arquivo. Pode criar uma nova a partir dela.")
     release_stock = await validate_stock_links(p, old, fields, _by_id(p.tenant["statuses"], fields["status_id"]))
     changes = await _changes(p, old, fields, names)
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
@@ -568,6 +593,8 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
         raise HTTPException(422, "Estado inválido.")
     if body.expected_updated_at and body.expected_updated_at != old.get("updated_at"):
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página.")
+    if cancellation_status(status):
+        raise HTTPException(422, "Use a ação Cancelar encomenda para indicar o motivo.")
     if success_status(status) and old.get("blocked"):
         raise HTTPException(422, "Resolva o bloqueio antes de concluir a encomenda.")
     if success_status(status) and not old.get("delivery_completed"):
@@ -581,6 +608,46 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
     names = {"status": status["name"], "priority": "", "assignee": "",
              "customer": customers.get(old.get("customer_id"), ""), "supplier": suppliers.get(old.get("supplier_id"), "")}
     return await _apply(p, old, fields, names, origin="order_status")
+
+
+@router.post("/orders/{order_id}/cancel")
+async def cancel_order(order_id: str, body: CancelOrderIn, p: Principal = Depends(require("order:cancel"))):
+    order = await editable_order(p, order_id)
+    reason = body.reason.strip()
+    if not reason:
+        raise HTTPException(422, "Indique o motivo do cancelamento.")
+    previous = order.get("cancellation")
+    if previous:
+        if previous["by_id"] == p.user_id and previous["reason"] == reason and previous["from_version"] == body.expected_updated_at:
+            return {"ok": True}
+        raise HTTPException(409, "A encomenda já foi cancelada.")
+    if order.get("is_closed") or order.get("updated_at") != body.expected_updated_at:
+        raise HTTPException(409, "Encomenda fechada ou alterada entretanto. Atualize a ficha.")
+    status = next((s for s in p.tenant["statuses"] if cancellation_status(s)), None)
+    if not status:
+        raise HTTPException(409, "Configure um estado final chamado Cancelada ou Cancelado.")
+    if order.get("paid_cents", 0):
+        raise HTTPException(409, "Há pagamentos registados. Regularize o valor manualmente antes de cancelar.")
+    if order.get("delivery_completed") or any(
+        item.get("received_qty", 0) or item.get("delivered_qty", 0) or item.get("reserved_qty", 0)
+        for item in order.get("items", [])
+    ):
+        raise HTTPException(409, "Há quantidades recebidas, entregues ou reservadas nesta ficha. Trate a ocorrência antes de cancelar.")
+    if await p.repo("recurrences").find_one({"source_id": order_id, "active": True}):
+        raise HTTPException(409, "Pause primeiro a rotina ativa associada a esta encomenda.")
+    stock = await order_holds(p, order_id)
+    now = now_iso()
+    cancellation = {"reason": reason, "at": now, "by": p.name, "by_id": p.user_id,
+                    "from_version": body.expected_updated_at, "previous_status_id": order["status_id"]}
+    result = await p.repo("orders").update_one({
+        "id": order_id, "updated_at": body.expected_updated_at, "is_closed": False, **p.edit_scope(),
+    }, {"$set": {"status_id": status["id"], "is_closed": True, "closed_at": now, "stage_entered_at": now,
+                "updated_at": now, "cancellation": cancellation}})
+    if not result.matched_count:
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
+    # Only the isolated demo uses shared holds; a stock error rejects its full snapshot.
+    await release_cancelled_stock(p, order_id, stock)
+    return {"ok": True}
 
 
 @router.post("/orders/{order_id}/progress")
@@ -625,9 +692,9 @@ async def delete_order(order_id: str, p: Principal = Depends(require("order:dele
     order = await load_order(p, order_id)
     if await order_holds(p, order_id):
         raise HTTPException(409, "Liberte as reservas de stock antes de eliminar a encomenda.")
-    if order.get("payment_movements") or order.get("quote_id") or order.get("return_movements"):
+    if order.get("cancellation") or order.get("payment_movements") or order.get("quote_id") or order.get("return_movements"):
         raise HTTPException(409, "Esta encomenda tem histórico comercial. Conserve o registo e utilize um estado final.")
-    deleted = await p.repo("orders").update_one({"id": order["id"], "updated_at": order.get("updated_at"), "payment_movements.0": {"$exists": False}, "quote_id": {"$exists": False}}, {"$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": p.user_id}})
+    deleted = await p.repo("orders").update_one({"id": order["id"], "updated_at": order.get("updated_at"), "payment_movements.0": {"$exists": False}, "quote_id": {"$exists": False}, "cancellation": {"$exists": False}}, {"$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": p.user_id}})
     if not deleted.matched_count:
         raise HTTPException(409, "A encomenda mudou ou tem histórico comercial. Atualize a ficha.")
     for name in ("order_events", "documents", "notifications"):

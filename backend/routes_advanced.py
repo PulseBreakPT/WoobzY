@@ -220,6 +220,8 @@ class RecurrenceIn(BaseModel):
 async def recurring_create(order_id: str, body: RecurrenceIn, p: Principal=Depends(require("order:assign"))):
     check_module(p.tenant,"recurrences")
     order=await editable_order(p,order_id)
+    if order.get("cancellation"):
+        raise HTTPException(409,"Não pode criar uma rotina a partir de uma encomenda cancelada.")
     if not valid_date(body.next_on) or body.next_on < day(p.tenant.get("timezone","Europe/Lisbon")):
         raise HTTPException(422,"Indique uma data inicial futura ou de hoje.")
     if await p.repo("recurrences").count({"active":True})>=100:

@@ -8,7 +8,7 @@ dados fictícios e não está pronta para guardar dados reais.
 | # · Módulo | Disponível no código ou na demonstração | Falta implementar ou validar |
 |---|---|---|
 | 1 · Dashboard | Atrasos, bloqueios, atividade, agenda, equipa e valores. **Novo:** «Por receber em aberto» abre a lista exata que origina o saldo. | Indicador separado de cancelamentos; cobertura das recomendações para além do conjunto analisado. |
-| 2 · Encomendas | Criação, edição, referência, cópias, estados, responsáveis, pesquisa e lote. | Etiquetas próprias; cancelamento explícito com motivo e percurso de arquivo. Eliminar não é cancelar. |
+| 2 · Encomendas | Criação, edição, referência, cópias, estados, responsáveis, pesquisa e lote. **Novo:** cancelamento com motivo no histórico e filtro de arquivo. | Etiquetas próprias; tratamento integrado de cancelamentos com mercadoria ou pagamentos pendentes. |
 | 3 · Ficha | Cliente, artigos, fornecedores, prazos, pagamentos, observações, histórico, risco e próxima ação; anexos quando configurados. | Descontos, IVA e tarefas ligadas; testar anexos num ambiente autorizado. |
 | 4 · Clientes | Contactos, moradas, encomendas e consentimentos. **Novo:** abrir encomendas com saldo diretamente da ficha do cliente. | Segmentação, preferências por canal, documentos e deduplicação de clientes. |
 | 5 · Fornecedores | Contactos, encomendas, média, mediana e pontualidade com amostra. | Ordem de compra externa por fornecedor; histórico de danos e ocorrências. |
@@ -30,7 +30,7 @@ dados fictícios e não está pronta para guardar dados reais.
 
 ## Ordem e critérios
 
-- **P0:** fecho/cancelamento com histórico e reservas consistentes; quantidades e
+- **P0:** testar o fecho e o cancelamento com histórico e reservas em staging; quantidades e
   pagamentos sujeitos a validação do servidor; isolamento de duas empresas,
   teste de concorrência e restauro antes de alojar dados reais.
 - **P1:** tarefas e ocorrências como registos próprios, relacionados com

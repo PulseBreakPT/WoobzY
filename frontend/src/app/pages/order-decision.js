@@ -8,7 +8,7 @@ const dimensions = [
 const valueLabels = {
   logistics:{delivered:'Entregue ou levantada',not_tracked:'Sem artigos controlados',partial_delivery:'Entrega ou levantamento parcial',
     available:'Disponível',partial_receipt:'Receção parcial',awaiting_receipt:'A aguardar receção'},
-  finance:{not_due:'Sem valor a cobrar',paid:'Pago',partial:'Pagamento parcial',unpaid:'Por pagar',refunded:'Reembolsado'},
+  finance:{not_due:'Sem valor a cobrar',paid:'Pago',partial:'Pagamento parcial',unpaid:'Por pagar',refunded:'Reembolsado',cancelled:'Sem valor a cobrar'},
   risk:{none:'Normal',normal:'Normal',low:'Baixo',attention:'Atenção',medium:'Moderado',high:'Elevado',critical:'Crítico',urgent:'Elevado',watch:'A acompanhar'},
   block:{blocked:'Bloqueada',third_party:'Depende de terceiros',clear:'Livre'}
 };

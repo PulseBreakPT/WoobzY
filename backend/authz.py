@@ -23,7 +23,7 @@ DEFAULT_NOTIFY = {"assigned": True, "status": True, "notes": True, "deadlines": 
 _MEMBER = {"order:read", "order:create", "order:update", "order:note", "document:write",
            "catalog:read", "customer:create", "team:read", "dashboard:read"}
 _MANAGER = _MEMBER | {"order:delete", "order:assign", "order:export", "catalog:write", "catalog:delete",
-                      "catalog:export", "payment:manage"}
+                      "catalog:export", "payment:manage", "order:cancel"}
 _ADMIN = _MANAGER | {"team:manage", "settings:manage"}
 PERMS = {"admin": _ADMIN, "manager": _MANAGER, "member": _MEMBER}
 

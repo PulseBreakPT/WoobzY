@@ -32,7 +32,7 @@ export function quoteDetail(app) {
 export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
   const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
   if (!p) return '';
-  const writable=app.can('payment:manage') && order.can_edit;
+  const writable=app.can('payment:manage') && order.can_edit && !order.cancellation;
   const showMovements = app.can('payment:manage') && movements.length;
   const singlePayment = compactLedger && showMovements && movements.length===1 && movements[0].kind==='payment' && movements[0].amount_cents===p.paid_cents;
   const progress = p.total_cents > 0 && p.paid_cents >= 0 && p.paid_cents <= p.total_cents

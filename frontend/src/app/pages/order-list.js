@@ -6,7 +6,7 @@ import {decisionSummary} from './order-decision.js';
 
 const periods = [['','Todas'],['open','Em aberto'],['pending','Por entregar / levantar'],['today','Hoje'],
   ['late','Em atraso'],['week','Próximos 7 dias'],['no_due','Em aberto sem prazo'],['closed','Fechadas'],
-  ['blocked','Bloqueadas'],['stale','Sem atividade'],['closed_month','Fechadas este mês'],['unpaid_open','Saldo por receber']];
+  ['blocked','Bloqueadas'],['stale','Sem atividade'],['closed_month','Fechadas este mês'],['cancelled','Canceladas'],['unpaid_open','Saldo por receber']];
 const sorts = [['due','Prazo'], ['updated','Última alteração'], ['priority','Prioridade'], ['created','Criação'], ['number','Número']];
 export const orderQuickTabs = [['','Todas'],['open','Abertas'],['today','Hoje'],['late','Atraso']];
 
