@@ -34,6 +34,7 @@ async def add_location(body: LocationIn, p: Principal = Depends(require("setting
 
 class MovementIn(BaseModel):
     kind: Literal["payment", "refund"]
+    purpose: Literal["standard", "deposit"] = "standard"
     amount_cents: int = Field(gt=0, le=1_000_000_000_000)
     method: Literal["cash", "card", "transfer", "other"]
     reference: str = Field("", max_length=120)
@@ -46,9 +47,12 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
     order = await editable_order(p, order_id)
     previous = next((m for m in order.get("payment_movements", []) if m["id"] == body.request_id), None)
     if previous:
-        if any(previous[k] != getattr(body, k) for k in ("kind", "amount_cents", "method")) or previous["reference"] != body.reference.strip():
+        if any(previous[k] != getattr(body, k) for k in ("kind", "amount_cents", "method")) or previous["reference"] != body.reference.strip() or previous.get("purpose", "standard") != body.purpose:
             raise HTTPException(409, "Este identificador já foi utilizado para outro movimento.")
         return payment_summary(order)
+    if body.purpose == "deposit" and (body.kind != "payment" or order.get("is_closed") or order.get("paid_cents", 0)
+            or body.amount_cents >= payment_summary(order)["outstanding_cents"]):
+        raise HTTPException(422, "O sinal tem de ser o primeiro pagamento parcial de uma encomenda em aberto.")
     if order.get("cancellation"):
         raise HTTPException(409, "Não pode registar movimentos numa encomenda cancelada.")
     if body.expected_updated_at != order.get("updated_at"):
@@ -59,13 +63,14 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
         paid = payment_balance(order["total"], order.get("paid_cents", 0), body.amount_cents, body.kind)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
-    move = {"id": body.request_id, "kind": body.kind, "amount_cents": body.amount_cents,
+    move = {"id": body.request_id, "kind": body.kind, "purpose": body.purpose, "amount_cents": body.amount_cents,
             "method": body.method, "reference": body.reference.strip(), "at": now_iso(), "by": p.name}
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
         {"$set": {"paid_cents": paid, "updated_at": now_iso()}, "$push": {"payment_movements": move}})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda mudou. Atualize e confirme o movimento.")
-    await add_event(p, order_id, "payment", f"{'Pagamento' if body.kind == 'payment' else 'Reembolso'} registado: {body.amount_cents / 100:.2f} EUR")
+    label = "Sinal" if body.purpose == "deposit" else "Pagamento" if body.kind == "payment" else "Reembolso"
+    await add_event(p, order_id, "payment", f"{label} registado: {body.amount_cents / 100:.2f} EUR")
     return payment_summary({**order, "paid_cents": paid})
 
 

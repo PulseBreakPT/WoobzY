@@ -73,6 +73,11 @@ export const editorActions = {
   },
   'order-new': app => openOrderEditor(app),
   'order-edit': app => openOrderEditor(app,app.orderDetail.order),
+  'order-edit-items'(app) {
+    const order=app.orderDetail?.order;
+    if (order?.can_edit && !order.is_closed && !order.cancellation && !order.delivery_completed && app.can('order:update') && app.session.tenant.fields?.items)
+      return openOrderEditor(app,order,false,1);
+  },
   'order-schedule'(app) {
     const {order} = app.orderDetail;
     if (order.can_edit && !order.is_closed) return openOrderEditor(app,order,false,2);

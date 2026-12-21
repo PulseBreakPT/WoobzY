@@ -29,6 +29,14 @@ export function quoteDetail(app) {
     pageHeading(q.title || q.number,q.number,'',{section:'Orçamentos',variant:'quote-detail-heading'}) +
     `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div><div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
 }
+export function paymentOptions(order,rawKind) {
+  const values = order.payment;
+  if (!values || order.cancellation || !['payment','refund'].includes(rawKind)) return null;
+  const limit=rawKind==='payment'?values.outstanding_cents:values.paid_cents;
+  if (!Number.isSafeInteger(limit) || limit<=0) return null;
+  return {limit, deposit:rawKind==='payment' && !order.is_closed && values.paid_cents===0 && limit>1};
+}
+
 export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
   const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
   if (!p) return '';
@@ -48,7 +56,7 @@ export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
       ${showSummary ? `<div data-ink="${p.outstanding_cents>0 ? 'amber' : p.outstanding_cents===0 ? 'green' : 'blue'}"><dt>${p.outstanding_cents<0?'Crédito':'Por receber'}</dt><dd>${money(Math.abs(p.outstanding_cents)/100)}</dd></div>` : ''}
     </dl>${progress}</div>` : ''}
     <p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>
-    ${showMovements ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?'Pagamento':'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}
+    ${showMovements ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?(m.purpose==='deposit'?'Sinal':'Pagamento'):'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}
   </section>`;
 }
 export const commercialActions={
@@ -60,13 +68,43 @@ export const commercialActions={
   'quote-cancel'(app){const q=app.quoteDetail;app.confirm({title:'Cancelar orçamento',text:'O orçamento ficará cancelado e disponível no histórico.',label:'Cancelar orçamento',run:async()=>{await api('/quotes/'+q.id+'/cancel',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.reload();}});},
   'quote-convert'(app){const q=app.quoteDetail;app.confirm({title:'Confirmar orçamento',text:'Confirme que o cliente aceitou a proposta. Será criada uma encomenda com os dados do orçamento.',label:'Converter',run:async()=>{const order=await api('/quotes/'+q.id+'/convert',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.go('encomendas/'+order.id);}});},
   'order-block'(app){const o=app.orderDetail.order;app.blockEdit={id:o.id,version:o.updated_at,blocked:!o.blocked};app.pop(o.blocked?'Resolver bloqueio':'Bloquear encomenda',form('block-save',o.blocked?'<p>Confirma que o impedimento foi resolvido?</p>':textField('reason','Motivo do bloqueio','',300,true),'Confirmar'));},
-  'payment-new'(app,el){const o=app.orderDetail.order,kind=el.dataset.value;app.paymentEdit={id:o.id,version:o.updated_at,kind,request_id:crypto.randomUUID()};
-    const limit=kind==='payment'?o.payment.outstanding_cents:o.payment.paid_cents;
-    app.pop(kind==='payment'?'Registar pagamento':'Registar reembolso',form('payment-save',field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required')+select('method','Método',Object.entries(methods),'transfer')+textField('reference','Referência / comprovativo','',120)+'<p class="field-help">Confirme apenas movimentos que já ocorreram fora do Cais.</p>','Confirmar registo'));
+  'payment-new'(app,el) {
+    const o=app.orderDetail?.order,kind=el.dataset.value;
+    if (!o?.can_edit || !app.can('payment:manage') || app.ui.params[0]!==o.id) return;
+    const options=paymentOptions(o,kind);
+    if (!options) return;
+    const {limit,deposit}=options;
+    app.paymentEdit={id:o.id,version:o.updated_at,kind,limit,deposit,request_id:crypto.randomUUID()};
+    const choices=deposit ? select('purpose','Tipo de registo',[['standard','Pagamento'],['deposit','Sinal (adiantamento)']],'standard') : '';
+    const settle=kind==='payment' ? button('payment-fill-balance','Preencher saldo total','Check','text-btn') : '';
+    app.pop(kind==='payment'?'Registar pagamento':'Registar reembolso',form('payment-save',
+      choices+field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required')+
+      settle+select('method','Método',Object.entries(methods),'transfer')+textField('reference','Referência / comprovativo','',120)+
+      '<p class="field-help">Confirme apenas movimentos que já ocorreram fora do Cais.</p>','Confirmar registo'));
+  },
+  'payment-fill-balance'(app,el) {
+    const p=app.paymentEdit,form=el.closest('#payment-save');
+    if (!form || p?.kind!=='payment' || p.id!==app.ui.params[0] || !app.can('payment:manage')) return;
+    if (form.elements.purpose) {
+      form.elements.purpose.value='standard';
+      form.elements.purpose.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    form.elements.amount.value=(p.limit/100).toFixed(2);
+    form.elements.amount.dispatchEvent(new Event('input',{bubbles:true}));
+    form.elements.amount.focus();
   }
 };
 export const commercialForms={
   'quote-search':(app,el,data)=>{app.quoteFilters={q:data.q,offset:0};return app.reload();},
   async 'block-save'(app,el,data){const b=app.blockEdit;await api('/orders/'+b.id+'/block',{method:'POST',body:{blocked:b.blocked,reason:data.reason||'',expected_updated_at:b.version}});app.dismiss();await app.reload();app.toast('Bloqueio atualizado.');},
-  async 'payment-save'(app,el,data){const b=app.paymentEdit;await api('/orders/'+b.id+'/payments',{method:'POST',body:{kind:b.kind,method:data.method,amount_cents:Math.round(Number(data.amount)*100),reference:data.reference||'',request_id:b.request_id,expected_updated_at:b.version}});app.dismiss();await app.reload();app.toast('Movimento registado.');}
+  async 'payment-save'(app,el,data) {
+    const b=app.paymentEdit;
+    if (!b || b.id!==app.ui.params[0] || !app.can('payment:manage')) return;
+    const amount=Math.round(Number(data.amount)*100), purpose=data.purpose || 'standard';
+    if (!Number.isSafeInteger(amount) || amount<=0 || amount>b.limit) throw new Error('Indique um valor dentro do saldo disponível.');
+    if (purpose==='deposit' && (!b.deposit || amount>=b.limit)) throw new Error('O sinal deve ser inferior ao saldo por receber.');
+    await api('/orders/'+encodeURIComponent(b.id)+'/payments',{method:'POST',body:{kind:b.kind,purpose,method:data.method,amount_cents:amount,
+      reference:data.reference||'',request_id:b.request_id,expected_updated_at:b.version}});
+    app.dismiss(); await app.reload(); app.toast('Movimento registado.');
+  }
 };

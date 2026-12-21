@@ -1,3 +1,4 @@
+import {contactAttemptButton} from './order-contact-attempt.js';
 import {canCancelOrder} from './order-cancellation.js';
 import {badge, button, html, icon, moreActions} from '../ui.js';
 import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity, validDate} from '../model.js';
@@ -150,24 +151,38 @@ export function orderDetail(app) {
     ...(order.delivered_at && duePeriod(order,app.clock.date)!=='delivered' ? [['Confirmação',dateTime(order.delivered_at)]] : []),
     ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
   ];
+  const attemptButton=contactAttemptButton(app,order);
+  const toolGroup = (label, actions) => {
+    const contents=actions.filter(Boolean).join('');
+    return contents ? `<section class="order-tool-group" aria-label="${label}"><h3>${label}</h3>${contents}</section>` : '';
+  };
   const tools = [
-    canCancelOrder(app,order) ? button('order-cancel-open','Cancelar encomenda','X','text-btn',order.id,'','aria-haspopup="dialog"') : '',
-    app.can('order:read') ? button('order-message-open','Preparar mensagem','Mail','secondary',order.id,'','aria-haspopup="dialog"') : '',
-    canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
-    order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : '',
-    app.can('order:create') ? button('order-template','Reutilizar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
-    app.can('order:assign') && order.can_edit && !order.cancellation && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : '',
-    app.can('order:delete') && !order.cancellation ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
+    toolGroup('Organizar encomenda',[
+      canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
+      app.can('order:create') ? button('order-template','Duplicar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
+      !app.demo && app.can('order:assign') && canAct && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : ''
+    ]),
+    toolGroup('Comunicação e resumo',[
+      app.can('order:read') ? button('order-message-open','Preparar mensagem','Mail','secondary',order.id,'','aria-haspopup="dialog"') : '',
+      app.can('order:read') ? button('order-summary-open','Gerar resumo','FileText','secondary',order.id,'','aria-haspopup="dialog"') : '',
+      !app.demo && order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : ''
+    ]),
+    toolGroup('Encerrar ou remover',[
+      canCancelOrder(app,order) ? button('order-cancel-open','Cancelar encomenda','X','text-btn',order.id,'','aria-haspopup="dialog"') : '',
+      app.can('order:delete') && !order.cancellation ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
+    ])
   ].join('');
   const back = app.orderOrigin?.page==='inicio'?'Painel':'Voltar';
   const preparation=preparationLines(order);
   const prep = canAct && app.can('order:update') && hasPreparation(preparation);
   const filtered=filterOrderLines(order,preparation,app.orderLineFilter);
-  const articles = order.items?.length ? `<section class="page-section dossier-section" tabindex="-1" id="items">
-    <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items.length} ${order.items.length===1?'linha':'linhas'}</span></div>
+  const itemEditor = canAct && !order.delivery_completed && app.can('order:update') && app.session.tenant.fields?.items ?
+    button('order-edit-items','Adicionar artigo','Plus','secondary') : '';
+  const articles = order.items?.length || itemEditor ? `<section class="page-section dossier-section" tabindex="-1" id="items">
+    <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items?.length || 0} ${order.items?.length===1?'linha':'linhas'}</span>${itemEditor}</div>
     ${prep ? `<div class="actions">${button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"')}</div>` : ''}
     ${lineFilterBar(order,filtered)}
-    <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || '<p class="muted">Nenhum artigo nesta situação. Escolhe «Todos» para voltar à lista completa.</p>'}</div>
+    <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || `<p class="muted">${order.items?.length ? 'Nenhum artigo nesta situação. Escolhe «Todos» para voltar à lista completa.' : 'Ainda não há artigos detalhados nesta encomenda.'}</p>`}</div>
   </section>` : '';
   const attachments = app.demo ? '' : `<section class="page-section dossier-section" tabindex="-1" id="attachments">
     <div class="section-heading"><h2>Documentos</h2><span class="dossier-section-count">${documents.length} ${documents.length===1?'ficheiro':'ficheiros'}</span></div>
@@ -185,6 +200,7 @@ export function orderDetail(app) {
     history:`<section class="page-section dossier-section" tabindex="-1" id="history">
       <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span></div>
       ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600), 'Adicionar nota') : ''}
+      ${attemptButton ? `<div class="actions">${attemptButton}</div>` : ''}
       ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
@@ -197,7 +213,7 @@ export function orderDetail(app) {
     <div class="record-actions order-toolbar">
       ${button('order-return',back,'ArrowLeft','text-btn','','',`aria-label="Voltar a ${back==='Painel'?'Painel':'Encomendas'}"`)}
       ${neighbours(app,order)}
-      ${button('order-pdf','PDF','Download','secondary',order.id,'','aria-label="Descarregar PDF" title="Descarregar PDF"')}
+      ${button('order-pdf','PDF','Download','secondary',order.id,'','aria-label="Descarregar PDF para imprimir" title="Descarregar PDF para imprimir"')}
       ${order.can_edit && !order.cancellation ? button('order-edit','Editar','Pencil','primary','','','aria-label="Editar encomenda"') : ''}${moreActions(tools,'Ações da encomenda')}
     </div>
     <section class="order-summary dossier-cover" aria-labelledby="dossier-title">

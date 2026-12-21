@@ -1,0 +1,19 @@
+# Ações na interface do Cais
+
+A ação principal continua a ser **Nova encomenda** na lista e **Editar** na
+ficha. A próxima ação operacional é destacada sem duplicar menus. As opções
+dependem de permissões e do estado da encomenda. Cancelar mantém a ficha no
+arquivo; eliminar é uma ação distinta, protegida pelo servidor.
+
+| Área | Onde encontrar ações disponíveis | Por completar |
+|---|---|---|
+| Lista | Pesquisa e filtros; ordenação nos filtros avançados; importação e exportação em **Mais**, conforme permissões. | Selecionar/desmarcar todas as linhas em lote sem abranger outras páginas implicitamente. |
+| Ficha | Estado na dimensão Operacional, prioridade/responsável no editor, **Duplicar encomenda** e **Cancelar encomenda** em **Mais**, documentos e histórico nas respetivas secções. O PDF pode ser impresso. Encomendas fechadas ficam no arquivo. | Uma ação de conclusão mais direta, dependente da configuração do estado final; não criar atalhos duplicados para as secções. |
+| Artigos | **Adicionar artigo** abre o passo Artigos; pesquisa por EAN/SKU no editor; **Atualizar quantidades** para receções/entregas totais ou parciais. Substituição e devolução dependem da linha, prazo no editor. | Leitura pela câmara, localização por posição, danos e agendamento com janelas. |
+| Pagamentos | **Registar pagamento** deixa indicar sinal e preencher o saldo por receber. Referência/comprovativo pode ser anotada; reembolso é um registo separado. | Ligação entre ficheiro comprovativo e movimento. Não são efetuadas transações monetárias. |
+| Comunicação | **Preparar mensagem** em **Mais**; **Registar tentativa sem resposta** no Histórico; telefone e email no diretório; acesso externo quando a instalação oferece esse módulo. | Envio integrado de SMS, WhatsApp e email; notificações externas dependem de serviços autorizados. |
+| Acompanhamento | Próxima ação no topo; risco, fundamentação e indicadores na ficha; **Gerar resumo** em **Mais** para uso interno. Regras nas Definições. | Escalamento manual e validação operacional dedicada; as regras atuais não são uma IA validada. |
+| Botões gerais | Guardar, voltar, fechar, cancelar formulários, limpar filtros e eliminar com confirmação quando permitido. | Guardar e criar outra, recuperação explícita de eliminação e desfazer transversal. |
+
+Sem compras, permissões novas ou alterações ao WoobzY privado. Ver também
+[os 20 módulos](MODULOS-CAIS.md).
