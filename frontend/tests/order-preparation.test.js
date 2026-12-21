@@ -64,3 +64,14 @@ test('expõe prazos reais e não promove uma receção sem data',()=>{
   assert.match(text,/&lt;Fornecedor&gt;/);
   assert.doesNotMatch(text,/2026-02-31/);
 });
+
+
+test('a posição interna aparece só nas linhas disponíveis e é apresentada como texto',()=>{
+  const order={items:[
+    {name:'Peça recebida',qty:3,received_qty:2,delivered_qty:0,storage_position:'A2 <prateleira 3>'},
+    {name:'Peça por receber',qty:1,received_qty:0,delivered_qty:0,storage_position:'NÃO MOSTRAR'}
+  ]};
+  const result=preparationDialog(order);
+  assert.match(result,/Localização: A2 &lt;prateleira 3&gt;/);
+  assert.doesNotMatch(result,/NÃO MOSTRAR/);
+});

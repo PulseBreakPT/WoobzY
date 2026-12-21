@@ -1,3 +1,5 @@
+import {html} from '../ui.js';
+import {form,textField} from './shared.js';
 import {orderCompletionActions,orderCompletionForms} from './order-completion.js';
 import {orderContactActions,orderContactForms} from './order-contact-attempt.js';
 import {orderSummaryActions} from './order-summary.js';
@@ -84,6 +86,15 @@ export default {
       const pickup=order.delivery_required===false;
       app.pop(pickup?'Receção e levantamento':'Receção e entrega',progressForm(item,pickup));
     },
+    'order-storage-position'(app,el) {
+      const index=Number(el.dataset.value), order=app.orderDetail?.order, item=order?.items?.[index];
+      if (!item || order.id!==app.ui.params[0] || !order.can_edit || order.is_closed || order.cancellation || !app.can('order:update')) return;
+      if (!(Number(item.received_qty)>Number(item.delivered_qty)) && !item.storage_position) return;
+      app.storagePositionEdit={id:order.id,index,version:order.updated_at};
+      app.pop('Localização interna do artigo',form('storage-position-save',
+        `<p><strong>${html(item.name)}</strong></p>`+textField('position','Corredor, estante ou posição',item.storage_position || '',100)+
+        '<p class="field-help">Usa uma referência que a equipa reconheça. Deixa em branco para remover. Não altera stock nem reservas.</p>'));
+    },
     'order-progress-fill': fillProgress,
     'document-remove'(app,el) { app.confirm({title:'Remover documento',text:'Remover este ficheiro da encomenda?',label:'Remover',run:async()=>{await api('/documents/'+el.dataset.id,{method:'DELETE'}); await app.reload();}}); },
     'document-download': (app, el) => download('/documents/' + el.dataset.id + '/download', el.dataset.value),
@@ -112,6 +123,13 @@ export default {
     },
     'status-save': saveStatus,
     'order-save': saveOrder,
+    async 'storage-position-save'(app,el,data) {
+      const edit=app.storagePositionEdit;
+      if (!edit || edit.id!==app.ui.params[0] || !app.orderDetail?.order.can_edit || !app.can('order:update')) return;
+      await api('/orders/'+encodeURIComponent(edit.id)+'/storage-position',{method:'POST',
+        body:{index:edit.index,position:data.position || '',expected_updated_at:edit.version}});
+      app.dismiss(); await app.reload(); app.toast('Localização interna atualizada.');
+    },
     async 'progress-save'(app,el,data) {
       const p=app.progressEdit;
       if (!p || p.id!==app.ui.params[0] || p.id!==app.orderDetail?.order.id)

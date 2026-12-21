@@ -45,6 +45,9 @@ function itemDetails(app, item, i, stats) {
         `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
       <details class="supplier-info"><summary>Fornecedor e opções do artigo ${icon('ChevronDown',16)}</summary>
         <div class="order-item-context">${info.map(label=>`<small>${html(label)}</small>`).join('')}
+          ${item.storage_position ? `<small><strong>Localização interna:</strong> ${html(item.storage_position)}</small>` : ''}
+          ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && (received>done || item.storage_position) ?
+            button('order-storage-position',item.storage_position?'Alterar localização':'Localizar artigo','MapPin','secondary',i) : ''}
           ${lineControls(app,item,i)}</div>
       </details>
     </div>
