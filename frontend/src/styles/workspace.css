@@ -377,7 +377,7 @@ summary::-webkit-details-marker {display:none}
   .workspace .catalog-lookup > span {margin-bottom:-6px;font-size:.8125rem}
   .workspace .team-person {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
   .workspace .team-person .badge {grid-column:2;width:fit-content}
-  .workspace .team-person .btn {grid-column:3;grid-row:1/span 2}
+  .workspace .team-person > .team-row-actions {grid-column:3;grid-row:1/span 2}
   .workspace .quote-row {
     grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"key total" "text text" "state date";
     gap:10px 6px;padding-block:17px
@@ -431,7 +431,7 @@ summary::-webkit-details-marker {display:none}
   .workspace .team-person {grid-template-columns:minmax(0,1fr) auto}
   .workspace .team-person .record-symbol {display:none}
   .workspace .team-person .badge {grid-column:1}
-  .workspace .team-person .btn {grid-column:2}
+  .workspace .team-person > .team-row-actions {grid-column:2}
   .filter-options {padding-inline:10px;gap:5px}
 }
 @media(min-width:1001px) {

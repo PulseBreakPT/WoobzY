@@ -87,6 +87,18 @@ def run(root):
     assert len(a.send("/quotes")["items"]) == 2
     sample_orders = a.send("/orders")["items"]
     assert len(sample_orders) == 14
+    roster = a.send("/team")
+    for group in roster["teams"]:
+        names = {m["user_id"] for m in roster["members"] if m.get("team_id") == group["id"]}
+        limited = a.send("/orders?period=open&team=" + group["id"])
+        expected = {o["id"] for o in sample_orders if not o["is_closed"] and o.get("assignee_id") in names}
+        assert {o["id"] for o in limited["items"]} == expected
+        assert limited["total"] == len(expected)
+    member_id = roster["members"][0]["user_id"]
+    assert {o["id"] for o in a.send("/orders?period=open&assignee=" + member_id)["items"]} == {
+        o["id"] for o in sample_orders if not o["is_closed"] and o.get("assignee_id") == member_id
+    }
+
     due = a.send("/orders?period=unpaid_open")
     financial = a.send("/dashboard")["financial"]
     assert due["total"] == financial["open_balance_count"]
