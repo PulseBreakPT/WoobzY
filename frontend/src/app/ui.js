@@ -17,8 +17,15 @@ export const select = (name,title,entries,value,attrs='') =>
 export const field = (name,title,value='',attrs='') =>
   `<label>${title}<input name="${name}" value="${html(value)}" data-testid="${tid('input',name)}" ${attrs}></label>`;
 export const cardTitle = (text,right='') => `<div class="card-title"><h2>${text}</h2>${right}</div>`;
-export const pageHeading = (title,note='',actions='') =>
-  `<div class="page-heading"><div class="page-title"><h1 data-testid="page-title">${title}</h1>${note?`<p>${note}</p>`:''}</div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`;
+const headingContext = {
+  'Equipa': ['Users', 'Pessoas e colaboração'],
+  'Definições': ['Settings', 'O Cais à sua medida'],
+  'Orçamentos': ['FileText', 'Do primeiro contacto ao pedido'],
+};
+export const pageHeading = (title,note='',actions='') => {
+  const context = headingContext[title] || ['FileText','Gestão de encomendas'];
+  return `<header class="page-heading editorial-heading"><div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon(context[0],15)}${context[1]}</span><h1 data-testid="page-title">${title}</h1>${note?`<p data-testid="page-description">${note}</p>`:''}</div>${actions?`<div class="heading-actions">${actions}</div>`:''}</header>`;
+};
 export const segments = (label,act,current,items) =>
   `<div class="segments" role="group" aria-label="${label}">${items.map(([value,title,ic])=>
     button(act,title,ic,'segment'+(value===current?' active':''),value,'',`aria-pressed="${value===current}"`)).join('')}</div>`;

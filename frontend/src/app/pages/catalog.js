@@ -8,6 +8,11 @@ const specs = {
   fornecedores: {kind: 'suppliers', title: 'Fornecedores', singular: 'fornecedor', icon: 'Truck', create: 'catalog:write'},
   produtos: {kind: 'products', title: 'Produtos', singular: 'produto', icon: 'Tag', create: 'catalog:write'}
 };
+const descriptions = {
+  clientes: 'Contactos organizados. Cada cliente, mais perto da próxima encomenda.',
+  fornecedores: 'Parceiros, contactos e encomendas num único diretório.',
+  produtos: 'Artigos, referências e preços prontos para o próximo pedido.'
+};
 const state = (app, key) => (app.catalog ??= {})[key] ??= {q: '', offset: 0, items: [], total: 0};
 async function editor(app, page, id = '') {
   const spec = specs[page], row = state(app, page).items.find(r => r.id === id) || {};
@@ -53,13 +58,13 @@ function makePage(page) {
       const add = app.can(spec.create) ? createButton('catalog-new', spec.singular, page) : '';
       const download = app.can('catalog:export') ? glyph('catalog-export', 'Exportar ' + spec.title.toLowerCase(), 'Download', 'secondary', '', page) : '';
       return `<header class="page-heading expedition-heading directory-heading">
-        <div class="page-title"><span class="expedition-kicker">${icon(spec.icon,14)} Registos</span><h1 data-testid="page-title">${spec.title}</h1></div>
+        <div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon(spec.icon,14)} Diretório da empresa</span><h1 data-testid="page-title">${spec.title}</h1><p data-testid="page-description">${descriptions[page]}</p></div>
         ${add || download ? `<div class="heading-actions">${add}${download}</div>` : ''}
       </header>` +
         `<form id="catalog-search" class="catalog-lookup" data-testid="catalog-search">
           ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,page==='produtos'?'Nome ou referência':'Nome ou contacto','catalog-search-submit')}
           <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
-        </form>` +
+        </form>` + (current.items.length ? `<div class="directory-table-head" data-testid="catalog-table-heading"><span data-testid="catalog-name-heading">${page==='produtos'?'Artigo e referência':'Nome e identificação'}</span><span data-testid="catalog-contact-heading">${page==='produtos'?'Preço por unidade':'Contactos'}</span><span data-testid="catalog-actions-heading">Ações</span></div>` : '') +
         recordList(current.items, row => `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${page === 'produtos' ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${page === 'produtos' ? icon('Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong><small>${html(page === 'produtos' ? row.sku || 'Sem referência' : row.address || (row.tax_id ? 'NIF ' + row.tax_id : 'Sem morada definida'))}</small></button>${page === 'produtos' ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`, spec.title.toLowerCase()) + pager('catalog-page', current.offset, current.total);
     }
   };

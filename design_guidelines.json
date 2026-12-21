@@ -1,44 +1,71 @@
 {
   "project_name": "Cais · Gestão de Encomendas para PMEs",
   "design_tier": "SSS",
-  "design_archetype": "ARCHETYPE 2: THE PERFORMANCE PRO & SWISS ACCESSIBILITY (18-65 ANOS)",
+  "design_archetype": "ARCHETYPE 2: THE PERFORMANCE PRO & SWISS EDITORIAL TACTICAL PRECISION",
+  "identity_evolution": "Evolução profunda da identidade atual (Cais). Preserva o vermelho industrial característico (#c7102e), o grafite obsidiana (#252122/#181617) e o acento amarelo sinalizador (#ffda08), elevando todo o ecossistema para padrão SSS Tier com refinamento suíço, acabamentos táteis de 1px, tipografia condensada de alto impacto e ergonomia operacional de topo de mercado para faixas etárias de 18 a 65 anos.",
   "target_audience_accessibility_18_65": {
-    "principle": "Universal usability for ages 18 to 65 across desktop and mobile. Balances youthful speed and modern visual punch with mature clarity, large touch targets, high-contrast typography, and intuitive operational logic ('QI').",
-    "core_accessibility_rules": [
-      "Minimum touch target of 44x44px for all mobile buttons, tabs, links, and quick-actions.",
-      "Primary body font size never drops below 14px (0.875rem), captions minimum 12px (0.75rem) with crisp weights.",
-      "High contrast ratios (WCAG AA and APCA compliant): pure dark carbon text (#242122 or #181617) on light surfaces, signal yellow (#ffda08) with high legibility on dark headers, crimson (#c7102e) for urgent badges.",
-      "Explicit label over iconography: never display icon-only actions for critical business steps; always pair with descriptive Portuguese text or clear aria-labels and title tooltips.",
-      "Contextual Decision Support ('QI Operacional'): provide human-understandable guidance explaining what numbers mean (e.g., '3 encomendas atrasadas requerem contacto imediato com o cliente').",
-      "No transparent backgrounds on sticky topbars, mobile navigation bars, modals, or popups to prevent visual refraction and text overlapping."
+    "principle": "Ergonomia operacional universal e alta legibilidade. Conecta velocidade e impacto visual contemporâneo com clareza cristalina para veteranos de armazém e operadores de escritório, sem texto minúsculo, sem opacidades lamacentas e sem ambiguidades de interface.",
+    "core_rules": [
+      "Alvo tátil mínimo de 44x44px em todos os botões, abas, links e seletores no mobile e desktop.",
+      "O corpo de texto principal nunca desce abaixo de 14px (0.875rem / 15px recomendado), e legendas no mínimo 12px com peso e contraste reforçados.",
+      "Rácio de contraste estrito WCAG AA / APCA: texto grafite profundo (#242122 ou #faf9f7 no tema escuro) sobre superfícies com contraste superior a 7:1.",
+      "Proibido deixar fundos transparentes em barras de navegação superior, gavetas laterais, menus desdobráveis, cabeçalhos de tabelas ou diálogos modais.",
+      "Apoio explícito de texto a ícones: ações críticas operacionais nunca são apresentadas como ícones mudos isolados.",
+      "Feedback contextual imediato: estados de foco (outline com offset), hover com definição explícita de cor de fundo E cor de texto, e indicadores ativos com marcas físicas."
     ]
   },
   "colors": {
+    "theme_modes": ["light", "dark"],
     "palette": {
       "brand_primary": "#c7102e",
-      "red_anchor": "#b50926",
-      "red_tint": "#fff0f1",
-      "yellow_accent": "#ffda08",
-      "carbon_surface": "#252122",
-      "carbon_deep": "#181617",
+      "brand_crimson_ink": "#b50926",
+      "brand_scarlet_glow": "#e21f26",
+      "yellow_kinetic": "#ffda08",
+      "carbon_obsidian": "#252122",
+      "carbon_deep_wash": "#181617",
       "ink_text": "#242122",
       "secondary_text": "#433f40",
       "muted_text": "#625e5e",
+      "faint_text": "#706b6b",
       "paper_surface": "#ffffff",
       "wash_background": "#f8f8f6",
+      "stripe_subtle": "#faf8f0",
       "hover_surface": "#f1efeb",
       "edge_border": "#e6e3df",
       "rule_separator": "#eeece9",
+      "warm_tint": "#fff0f1",
       "success_green": "#096847",
       "positive_bg": "#e5f6ed",
       "warning_amber": "#805000",
-      "warning_bg": "#fff4cf"
+      "warning_bg": "#fff4cf",
+      "focus_ring": "#ab0023",
+      "blue_badge": "#1257a6",
+      "blue_tint": "#e9f1fb"
+    },
+    "dark_palette": {
+      "ink_text": "#faf9f7",
+      "secondary_text": "#e8e5e1",
+      "muted_text": "#c0bbb6",
+      "faint_text": "#b4afab",
+      "paper_surface": "#252223",
+      "wash_background": "#181617",
+      "stripe_subtle": "#302d27",
+      "hover_surface": "#393536",
+      "edge_border": "#494344",
+      "rule_separator": "#3b3737",
+      "warm_tint": "#49242c",
+      "brand_crimson_ink": "#ff9daa",
+      "focus_ring": "#ffda08",
+      "success_green": "#8fe8bd",
+      "positive_bg": "#17392c",
+      "warning_amber": "#ffda79",
+      "warning_bg": "#49371d"
     },
     "rules": [
-      "Never use pure black (#000000). Use carbon obsidian (#252122) for tactile depth.",
-      "Ensure all hover and active states explicitly define background AND text color.",
-      "Headers and overlays must use solid or high-opacity backdrop glass with border (bg-paper or bg-carbon with 1px edge).",
-      "Color blind safety: status pills combine distinct background colors, text labels, and dot indicators."
+      "Nunca usar preto absoluto #000000. Utilizar carvão grafite #252122 ou #181617 para profundidade autêntica.",
+      "Em transições de hover, NUNCA depender de herança: definir explicitamente background-color E color.",
+      "As superfícies ativas utilizam cantos concentricamente proporcionais (--radius-sm: 8px, --radius-md: 12px, --r: 16px) e contorno nítido de 1px.",
+      "A cor de marca vermelha (--brand / --red) é reservada para gatilhos operacionais cruciais, estados urgentes e botões primários; não usar como gradientes difusos."
     ]
   },
   "typography": {
@@ -48,92 +75,275 @@
       "body": "\"DM Sans\", system-ui, sans-serif",
       "mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
     },
-    "scales": {
-      "h1": "clamp(1.75rem, 2.8vw, 2.5rem) - Barlow Condensed 700",
-      "h2": "1.125rem to 1.25rem - Manrope 700 with letter-spacing -0.01em",
-      "h3": "1rem to 1.05rem - Manrope 600",
-      "metric_number": "clamp(2.2rem, 3.2vw, 3rem) - Barlow Condensed 700 tabular-nums",
-      "body": "0.9375rem (15px) - DM Sans 400 with line-height 1.5",
-      "body_small": "0.8125rem (13px) - DM Sans 400 with line-height 1.4",
-      "label": "0.75rem (12px) - DM Sans 700 uppercase tracking-[0.05em]"
+    "hierarchy": {
+      "h1": {
+        "scale": "clamp(1.75rem, 2.5vw, 2.5rem)",
+        "font": "var(--display)",
+        "weight": "700",
+        "case": "uppercase",
+        "tracking": "0.01em",
+        "line_height": "1.08"
+      },
+      "h2": {
+        "scale": "clamp(1.15rem, 1.4vw, 1.35rem)",
+        "font": "var(--big)",
+        "weight": "700",
+        "tracking": "-0.02em",
+        "line_height": "1.25"
+      },
+      "h3": {
+        "scale": "1.05rem",
+        "font": "var(--big)",
+        "weight": "700",
+        "tracking": "-0.015em",
+        "line_height": "1.3"
+      },
+      "metric_hero": {
+        "scale": "clamp(2.2rem, 3.2vw, 3rem)",
+        "font": "var(--display)",
+        "weight": "700",
+        "features": "tabular-nums",
+        "line_height": "1"
+      },
+      "body_regular": {
+        "scale": "0.9375rem (15px)",
+        "font": "var(--body)",
+        "weight": "400",
+        "line_height": "1.48"
+      },
+      "body_small": {
+        "scale": "0.8125rem (13px)",
+        "font": "var(--body)",
+        "weight": "400",
+        "line_height": "1.4"
+      },
+      "section_kicker": {
+        "scale": "0.75rem (12px)",
+        "font": "var(--display)",
+        "weight": "700",
+        "case": "uppercase",
+        "tracking": "0.08em"
+      }
+    }
+  },
+  "visual_enhancers": {
+    "borders_and_depth": "Contornos táteis nítidos de 1px com 'var(--edge)' ou 'var(--rule)', substituindo sombras lamacentas por sombreamento em camadas discretas (0 1px 2px #25212205, 0 4px 12px -8px #2521221a).",
+    "surface_treatment": "Painéis e cartões com fundo sólido cristalino ('var(--paper)') e fundo geral 'var(--wash)'. Em modais e painéis flutuantes, utilizar backdrop blur de 12px sobreposto a 'bg-paper/95' com contorno nítido.",
+    "badges_and_indicators": "Todos os pills de estado combinam fundo com matiz suave (--tint), texto de alto contraste (--mark) e indicador pontual de 7px (--dot) para garantir discernibilidade mesmo para utilizadores daltónicos.",
+    "motion_and_transitions": "Transições curtas e tácteis de 160ms com curva 'cubic-bezier(.2,.8,.2,1)'. Proibido 'transition: all'. Aplicar transições cirúrgicas em 'background-color', 'color', 'border-color' e 'box-shadow'."
+  },
+  "routes_and_component_blueprints": {
+    "shell_and_navigation": {
+      "path": "/app/frontend/src/app/shell.js",
+      "css_files": ["/app/frontend/src/styles/styles.css", "/app/frontend/src/styles/workspace.css"],
+      "enhancements": [
+        "A barra lateral (aside.sidebar) organiza links em secções 'OPERAÇÃO', 'REGISTOS', 'EMPRESA' e utilitários com rótulos em 'Barlow Condensed' 0.75rem tracking-[0.08em].",
+        "Links ativos recebem pill com fundo 'var(--warm)', cor 'var(--red-ink)', peso 700 e contorno subtil, sem artefactos de desalinhamento.",
+        "A barra superior (header.topbar) consolida o caminho de migalhas ('breadcrumb-home' com ícone de armazém/prédio e nome da empresa), atalho de pesquisa rápida com kbd 'Ctrl K' e badge de conta de alto contraste.",
+        "A barra móvel inferior (nav.mobile) tem botões com 48px de área de toque, ícones centrados opticamente e botão de ação rápida destacado 'quick-order'."
+      ]
+    },
+    "dashboard_and_calendar": {
+      "path": "/app/frontend/src/app/pages/home.js",
+      "supporting_modules": ["/app/frontend/src/app/pages/dashboard-charts.js", "/app/frontend/src/app/pages/dashboard-guidance.js", "/app/frontend/src/app/pages/parcels.js"],
+      "css_files": ["/app/frontend/src/styles/dispatch.css", "/app/frontend/src/styles/styles.css"],
+      "enhancements": [
+        "Faixa de pulso diário com contadores de encomendas abertas, para hoje, em atraso e bloqueadas. Cada bloco funciona como atalho com affordance visual elevada para a lista filtrada correspondente.",
+        "Agenda dos próximos 7 dias com gráfico de barras de prazos e seleção interativa de data. Ao clicar num dia, a tabela de entregas/levantamentos isola imediatamente os pedidos previstos.",
+        "Painel de orientação inteligente ('guidance') que diagnostica pedidos sem responsável, prazos vencidos e bloqueios com linguagem direta e acionável em português europeu.",
+        "Distribuição de carga de trabalho ('workload') com barras de capacidade por colaborador para prevenção instantânea de estrangulamentos."
+      ]
+    },
+    "orders_list_and_filters": {
+      "path": "/app/frontend/src/app/pages/orders.js",
+      "supporting_modules": ["/app/frontend/src/app/pages/order-list.js", "/app/frontend/src/app/pages/order-workflow.js"],
+      "css_files": ["/app/frontend/src/styles/orders.css", "/app/frontend/src/styles/workspace.css"],
+      "enhancements": [
+        "Seletor de período em abas (Todas em aberto, Para hoje, Em atraso, Bloqueadas, Concluídas) com contadores em tempo real.",
+        "Pesquisa de encomendas com suporte a número, cliente e referências com debounce refinado.",
+        "Alternador de densidade (normal / compacta) para operadores que preferem scan rápido em listas densas com dezenas de encomendas.",
+        "Linhas de encomenda com matriz de colunas clara: N.º + badge de prioridade, designação do pedido, cliente associado, colaborador responsável com avatar de iniciais, prazo com temporizador humano e valor total tabulado."
+      ]
+    },
+    "order_dossier_detail": {
+      "path": "/app/frontend/src/app/pages/order-detail.js",
+      "supporting_modules": ["/app/frontend/src/app/pages/order-decision.js", "/app/frontend/src/app/pages/order-focus.js", "/app/frontend/src/app/pages/order-workflow.js"],
+      "css_files": ["/app/frontend/src/styles/order-detail.css", "/app/frontend/src/styles/workspace.css"],
+      "enhancements": [
+        "Cabeçalho de dossiê industrial: Número de encomenda proeminente, cliente, badges de estado e prioridade, e prazo de entrega/levantamento destacado com ícone de modalidade.",
+        "Banda de Decisão e Próxima Ação ('dossier-focus'): realça a ação que a equipa deve tomar agora (e.g. 'Rever prazo', 'Resolver bloqueio', 'Atribuir responsável') com botão de atalho direto.",
+        "Tabela de artigos com indicadores de progresso tátil (quantidades recebidas vs entregues), saldos de stock e histórico de fornecedor.",
+        "Navegador de encomendas vizinhas ('order-neighbours') permitindo percorrer a lista sem regressar à página anterior."
+      ]
+    },
+    "order_creation_wizard": {
+      "path": "/app/frontend/src/app/pages/order-wizard-views.js",
+      "supporting_modules": ["/app/frontend/src/app/pages/order-wizard-model.js", "/app/frontend/src/app/pages/order-wizard-review.js"],
+      "css_files": ["/app/frontend/src/styles/order-wizard.css"],
+      "enhancements": [
+        "Fluxo em 4 etapas lineares: 1. Pedido e Cliente, 2. Artigos e Valor, 3. Entrega e Responsável, 4. Revisão Geral.",
+        "Barra de progresso de passos com números claros, ícones táteis e indicação de etapa ativa com cores semânticas.",
+        "Criação rápida de cliente inline sem perder o rascunho da encomenda atual.",
+        "Sugestão inteligente de responsável baseada em menor carga de trabalho e sugestão de prioridade em caso de prazos curtos.",
+        "Painel lateral de resumo sempre visível em desktop e expansível em mobile antes da confirmação final."
+      ]
+    },
+    "commercial_quotes_and_payments": {
+      "path": "/app/frontend/src/app/pages/commercial.js",
+      "css_files": ["/app/frontend/src/styles/workspace.css", "/app/frontend/src/styles/app.css"],
+      "enhancements": [
+        "Lista e detalhe de orçamentos com indicação visual de estado ('Em preparação', 'Conversão pendente', 'Convertido').",
+        "Ação de um clique para converter orçamento aprovado em encomenda de produção.",
+        "Secção de pagamentos com barra de progresso visual de recebimento vs saldo em aberto e registo explícito de movimentos bancários."
+      ]
+    },
+    "catalog_customers_suppliers_products": {
+      "path": "/app/frontend/src/app/pages/catalog.js",
+      "css_files": ["/app/frontend/src/styles/workspace.css", "/app/frontend/src/styles/app.css"],
+      "enhancements": [
+        "Diretório unificado de Clientes, Fornecedores e Produtos com avatares visuais de iniciais e pesquisa instantânea.",
+        "Acesso direto a 'Ver encomendas' deste parceiro a partir de cada linha do catálogo.",
+        "Ficha de produto com campos para SKU, EAN13, preço unitário e fornecedor predefinido.",
+        "Painel de desempenho de fornecedor com métricas reais de lead time e taxa de cumprimento de prazos."
+      ]
+    },
+    "team_and_permissions": {
+      "path": "/app/frontend/src/app/pages/team.js",
+      "css_files": ["/app/frontend/src/styles/app.css", "/app/frontend/src/styles/workspace.css"],
+      "enhancements": [
+        "Grelha de membros com identificação de função (Administrador, Gestor, Colaborador) através de badges de alta clareza.",
+        "Gestão de equipas e restrição de acesso por estabelecimento operacional.",
+        "Fluxo de convites pendentes com notas de orientação de entrega de credenciais."
+      ]
+    },
+    "settings_and_system": {
+      "path": "/app/frontend/src/app/pages/settings.js",
+      "css_files": ["/app/frontend/src/styles/app.css", "/app/frontend/src/styles/workspace.css"],
+      "enhancements": [
+        "Navegação lateral de categorias de definições: Conta, Empresa, Operação, Módulos, Dados e Plataforma.",
+        "Definições de regras operacionais com ajuste de limites de dias de risco, escalamento e pesos de prioridade algorítmica.",
+        "Gestão de campos personalizados para adaptação a setores verticais (têxtil, mecânica, distribuição, construção)."
+      ]
+    },
+    "global_search_and_notifications": {
+      "path": "/app/frontend/src/app/overlays.js",
+      "css_files": ["/app/frontend/src/styles/styles.css"],
+      "enhancements": [
+        "Diálogo de pesquisa global (Ctrl K) com categorização instantânea de Encomendas, Clientes, Fornecedores, Produtos e Páginas de navegação rápida.",
+        "Apoio para teclado com navegação por setas (ArrowUp, ArrowDown, Enter para abrir e Esc para fechar).",
+        "Gaveta de notificações com agrupamento de alertas por ler e marcação global de leitura."
+      ]
+    },
+    "onboarding_and_auth": {
+      "path": "/app/frontend/src/app/pages/onboarding.js",
+      "auth_layout": "/app/frontend/src/auth/AuthLayout.jsx",
+      "css_files": ["/app/frontend/src/styles/app.css"],
+      "enhancements": [
+        "Fluxo de boas-vindas claro para criação da empresa e escolha do setor de atividade com opção de dados de demonstração.",
+        "Layout de autenticação em ecrã duplo com imagem de logística de alta resolução, mensagem de marca confiável e cartão de login/registo acessível."
+      ]
+    },
+    "public_portal": {
+      "path": "/app/frontend/src/Portal.jsx",
+      "css_files": ["/app/frontend/src/styles/app.css"],
+      "enhancements": [
+        "Portal externo limpo para clientes acompanharem o estado da encomenda e fornecedores confirmarem disponibilidade e prazos de artigos sem necessidade de login de sistema.",
+        "Design centrado no telemóvel com botões de confirmação imediatos e feedback de expiração de acesso seguro."
+      ]
     }
   },
   "operational_qi_and_decision_support": {
-    "concept": "Empowers SME business owners, managers, and operators (ages 18-65) with instant situational intelligence derived from actual backend data without manual calculation.",
-    "features": [
-      {
-        "component": "Operational IQ Banner / Pulso do Dia",
-        "description": "Smart banner in carbon background with dynamic actionable tips: e.g., if counts.late > 0, shows alert pill 'Atenção prioritária: X encomendas com entrega ultrapassada'; if counts.today > 0, shows 'X entregas agendadas para hoje'.",
-        "data_source": "app.dashboard.counts and app.dashboard.upcoming"
-      },
-      {
-        "component": "Click-Through Filter Logic",
-        "description": "Every metric card (Em aberto, Para hoje, Em atraso) acts as a high-affordance button with hover elevation and 'Filtrar encomendas' badge, navigating directly to the pre-filtered orders view.",
-        "data_testid": "dashboard-open, dashboard-today, dashboard-late, dashboard-closed_month"
-      },
-      {
-        "component": "Workload Balance Intelligence",
-        "description": "Assignee distribution table identifies capacity distribution and displays visual percentage progress bars so managers spot bottlenecks in one glance.",
-        "data_source": "app.dashboard.by_assignee"
-      },
-      {
-        "component": "Deadline Urgency Countdown",
-        "description": "Próximos Prazos highlights overdue orders in high-contrast red badge with relative humanized time ('Atrasada há 2 dias' or 'Hoje às 17h').",
-        "data_source": "app.dashboard.upcoming and dueText()"
-      }
-    ]
-  },
-  "usability_and_mobile_enhancements": {
-    "shell_and_navigation": [
-      "Top navigation breadcrumbs include company name and current page with clear chevron separators.",
-      "Search button (Ctrl K) has prominent visual border, clear icon, and hint text for users unfamiliar with shortcuts.",
-      "Mobile bottom bar (mobileBar in shell.js) has 48px touch targets with active indicators and high contrast icons.",
-      "Sidebar links have distinct active background tint (--warm) and bold text for immediate spatial orientation."
-    ],
-    "forms_and_onboarding": [
-      "Labels placed explicitly above input fields for easy scanning.",
-      "Inputs have minimum 42px height, 1px border, and prominent focus ring.",
-      "Onboarding page (onboarding.js) presents clear descriptive step-by-step guidance for setting up new company workspaces or accepting staff invitations."
+    "concept": "Inteligência operacional em tempo real ('QI SSS Tier') concebida para que gestores e operadores compreendam a situação da empresa em menos de 3 segundos, eliminando cálculos mentais e hesitações.",
+    "rules": [
+      "Priorização automática: O sistema cruza data de entrega, bloqueios, histórico do fornecedor e inatividade para atribuir pontuação de prioridade (0 a 100) transparente.",
+      "Banda de 'Próxima Ação': Na ficha de cada encomenda, uma chamada proeminente indica a ação prioritária imediata com botão direto (e.g. se estiver bloqueada, o botão aciona 'Tratar bloqueio').",
+      "Avisos antecipados: O painel principal destaca visualmente encomendas com risco de incumprimento antes que a data de entrega seja ultrapassada.",
+      "Comunicação empática: Mensagens de erro e estado explicam a causa concreta e a forma de resolução em bom português europeu."
     ]
   },
   "testing_and_data_testids": {
-    "rule": "Every interactive button, filter, row, modal, and metric must retain or include its data-testid attribute.",
-    "mandatory_testids": [
+    "mandatory_rule": "Todos os elementos interativos, botões, links de navegação, cabeçalhos, formulários e métricas essenciais DEVEM incluir o atributo 'data-testid' com convenção kebab-case para estabilidade de testes automatizados.",
+    "core_testids": [
       "page-title",
-      "dashboard-open",
-      "dashboard-today",
-      "dashboard-late",
-      "dashboard-closed_month",
-      "dashboard-value",
-      "dashboard-week",
-      "dashboard-company",
-      "dashboard-date",
-      "upcoming-${order.id}",
-      "activity-${event.id}",
+      "brand-link",
+      "breadcrumb-home",
+      "search-button",
+      "search-input",
+      "search-results",
+      "notifications-button",
+      "notifications-count",
+      "notifications-list",
+      "account-button",
+      "text-size-button",
       "nav-inicio",
       "nav-encomendas",
+      "nav-orcamentos",
       "nav-clientes",
       "nav-fornecedores",
       "nav-produtos",
       "nav-equipa",
       "nav-definicoes",
-      "search-button",
-      "account-button"
+      "mobile-inicio",
+      "mobile-encomendas",
+      "mobile-clientes",
+      "mobile-menu",
+      "dashboard-open",
+      "dashboard-today",
+      "dashboard-late",
+      "dashboard-blocked",
+      "dashboard-closed_month",
+      "dashboard-value",
+      "dashboard-week",
+      "dashboard-date",
+      "dashboard-company",
+      "upcoming-${order.id}",
+      "activity-${event.id}",
+      "order-dossier",
+      "order-decision",
+      "order-commitment",
+      "order-details",
+      "order-status",
+      "order-notes",
+      "order-save",
+      "wizard-step-0",
+      "wizard-step-1",
+      "wizard-step-2",
+      "wizard-step-3",
+      "wizard-summary",
+      "wizard-saving",
+      "settings-panel"
     ]
   },
+  "media_and_image_assets": {
+    "warehouse_hero": {
+      "category": "auth_and_welcome",
+      "image_url": "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1920&q=85",
+      "description": "Armazém logístico moderno com estantes industriais e iluminação profissional, ideal para o ecrã de entrada e painel de acolhimento"
+    },
+    "warehouse_operations": {
+      "category": "logistics_stock",
+      "image_url": "https://images.unsplash.com/photo-1553413077-190dd305871c?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Corredor de expedição e paletes industriais com grande profundidade de campo"
+    },
+    "packaging_and_boxes": {
+      "category": "inventory_parcels",
+      "image_url": "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Caixas de envio organizadas prontas para expedição e distribuição"
+    }
+  },
   "instructions_to_main_agent": [
-    "Preserve all existing Vanilla JS + Vite .js file architecture in /app/frontend/src/app (do not convert to .tsx).",
-    "Keep the SSS-tier visual density, Swiss tactical cards, and high information hierarchy in home.js and dashboard-charts.js.",
-    "Ensure all text copy is natural, polite European Portuguese suitable for business owners aged 18 to 65.",
-    "Add explicit explanatory subtitles and helpful status cues so that no user feels confused about operational data.",
-    "Ensure touch targets are at least 44x44px and focus rings are distinct for accessibility.",
-    "Verify that yarn build in /app/frontend compiles cleanly without warnings or errors."
+    "Manter estritamente a arquitetura de ficheiros .js existente do Cais (/app/frontend/src/app) com Vite + React wrapper (não converter ficheiros de páginas em .tsx).",
+    "Garantir compatibilidade total com os testes em /app/frontend/tests/ (preservar classes semânticas, data-testid e data-act nos ficheiros correspondentes).",
+    "Todas as strings de texto visíveis devem estar em português europeu impecável, profissional, conciso e orientado à ação operacional para PMEs.",
+    "Nunca usar opacidades transparentes sem filtro ou proteção que causem colisão visual de texto ao fazer scroll.",
+    "Para qualquer elemento interativo novo ou revisto, atribuir sempre 'data-testid' inequívoco.",
+    "Garantir que a compilação 'yarn build' em /app/frontend executa sem erros nem quebras de sintaxe."
   ],
   "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
-    "anti_ai_slop": "Avoid generic empty layouts, low-contrast pastel grey text, and meaningless decorative illustrations. Use structured data cards, tactile 1px borders, and purposeful typography.",
-    "transitions": "Never use transition: all. Use specific properties: transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease.",
-    "alignment": "Never center-align the main app layout. Maintain clean left-to-right reading flow.",
-    "contrast": "Always explicitly define hover text colors along with hover backgrounds.",
-    "surface_integrity": "Never leave headers, modals, or dropdown menus transparent."
+    "anti_ai_slop": "Evitar designs genéricos de gradientes lilases ou cartas vazias com espaçamentos desproporcionados. O Cais é uma ferramenta profissional tátil suíça inspirada em centros de controlo e estúdios de precisão.",
+    "transitions": "Proibido 'transition: all'. Definir apenas propriedades concretas: 'transition: transform 160ms ease, background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease'.",
+    "alignment": "Nunca centralizar o contentor principal da aplicação (.App ou main { text-align: center }). Manter o fluxo de leitura natural da esquerda para a direita.",
+    "toasts": "Utilizar o sistema de feedback e toasts existente (app.toast('...')) com contraste acessível e permanência adequada para leitura de utilizadores de todas as idades.",
+    "accessibility_apca": "Garantir contraste de texto superior a 4.5:1 em corpos normais e 3:1 em títulos expressivos, respeitando as diretrizes de APCA e WCAG AA."
   }
 }

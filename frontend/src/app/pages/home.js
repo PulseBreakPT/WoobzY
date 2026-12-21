@@ -11,18 +11,18 @@ function calendarDate(iso) {
   if (!iso) return ['—',''];
   return [iso.slice(8,10), months[Number(iso.slice(5,7))-1] || ''];
 }
-const sectionHead = (title, action = '') => `<div class="section-heading"><h2>${title}</h2>${action}</div>`;
+const sectionHead = (title, action = '') => `<div class="section-heading"><h2 data-testid="section-${title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}">${title}</h2>${action}</div>`;
 function metrics(data) {
-  const items = [['today','Para hoje','CalendarDays','amber'], ['late','Em atraso','Clock3','red'], ['blocked','Bloqueadas','Lock','red']];
+  const items = [['today','Para hoje','CalendarDays','amber','Entregas e levantamentos'], ['late','Em atraso','Clock3','red','Prazos que precisam de atenção'], ['blocked','Bloqueadas','Lock','red','Pedidos à espera de resolução']];
   return `<section class="dispatch-totals" aria-label="Encomendas">
     <button class="dispatch-open" data-act="dashboard-filter" data-filter="period" data-value="open" data-testid="dashboard-open">
-      <span>Encomendas em aberto</span><strong>${data.counts.open}</strong>
+      <span data-testid="dashboard-open-label">Encomendas em aberto</span><strong data-testid="dashboard-open-count">${data.counts.open}</strong>
       <span data-testid="dashboard-value">${money(data.open_value)} ${icon('ArrowUpRight',18)}</span>
       ${parcels}
     </button>
-    ${items.map(([period,title,symbol,tone])=>`<button type="button" class="dispatch-count ${period}" data-act="dashboard-filter" data-filter="period" data-value="${period}" data-testid="dashboard-${period}" data-ink="${data.counts[period] > 0 ? tone : 'neutral'}">
+    ${items.map(([period,title,symbol,tone,caption])=>`<button type="button" class="dispatch-count ${period}" data-act="dashboard-filter" data-filter="period" data-value="${period}" data-testid="dashboard-${period}" data-ink="${data.counts[period] > 0 ? tone : 'neutral'}">
       <span class="metric-icon">${icon(symbol,19)}</span><span class="metric-title">${title}</span>
-      <strong>${data.counts[period] ?? 0}</strong>${icon('ArrowUpRight',18)}
+      <strong data-testid="dashboard-${period}-count">${data.counts[period] ?? 0}</strong>${icon('ArrowUpRight',18)}<small class="metric-caption" data-testid="dashboard-${period}-caption">${caption}</small>
     </button>`).join('')}
   </section>`;
 }
@@ -129,7 +129,7 @@ export default {
         (app.can('order:export') ? button('dashboard-export','Exportar em aberto','Download') : ''), 'Ações do painel');
     const date = label(data.today,{weekday:'long'}).split('-')[0];
     return `<div class="page-heading shift-heading expedition-heading">
-        <div class="page-title"><span class="expedition-kicker">${icon("LayoutGrid",14)} Operação do dia</span><h1 data-testid="page-title">Painel</h1>
+        <div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon("LayoutGrid",14)} Tudo ligado. Tudo à vista.</span><h1 data-testid="page-title">Painel <b>da operação</b></h1>
           <time datetime="${data.today}" data-testid="dashboard-date"><span>${date}, ${calendarDate(data.today).join(' ')}</span><span>${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</span></time>
           <span data-testid="dashboard-company">${html(app.session.tenant.name)}</span></div>
         <div class="heading-actions">${actions}</div>

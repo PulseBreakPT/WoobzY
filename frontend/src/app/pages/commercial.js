@@ -9,7 +9,7 @@ const tones={draft:'blue',converting:'amber',converted:'green',cancelled:'neutra
 const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro'};
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
-  return pageHeading('Orçamentos','',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
+  return pageHeading('Orçamentos','Prepare propostas, acompanhe decisões e dê seguimento aos pedidos.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
     `<form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>` +
     recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
       <span class="quote-key">${icon('FileText',16)}${html(q.number)}</span>

@@ -1,4 +1,3 @@
-import "./styles/expedition.css";
 import { useEffect, useRef } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/react";
 import { mountApp } from "./app/core.js";
