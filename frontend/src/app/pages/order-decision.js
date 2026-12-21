@@ -1,4 +1,5 @@
 import {badge, html, icon} from '../ui.js';
+import {fold} from '../model.js';
 
 const dimensions = [
   ['operational','Operacional'],['logistics','Logística'],['finance','Financeiro'],
@@ -36,12 +37,12 @@ export function decisionSummary(order) {
   return {action:decision.next_action, reason:decision.reason, priority:decisionPriority(decision)};
 }
 
-export function orderDecision(order, shortcut = '') {
+export function orderDecision(order, shortcut = '', context = false) {
   const summary = decisionSummary(order);
-  if (!summary) return '';
-  const d = order.decision, {priority} = summary;
+  if (!summary && !context) return '';
+  const d = order.decision || {}, priority = summary?.priority;
   const tone = order.blocked ? 'red' : priority?.tone || 'neutral';
-  const labels = dimensions.map(([key,label])=>{
+  const labels = dimensions.filter(([key])=>!(context && order.is_closed && ['risk','block'].includes(key))).map(([key,label])=>{
     const value = d.dimensions?.[key];
     return [label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
   })
@@ -55,18 +56,22 @@ export function orderDecision(order, shortcut = '') {
   }).filter(value=>typeof value === 'string' && value.trim());
   const factors = Object.entries(factorLabels).filter(([key])=>Number.isFinite(d.factors?.[key]) && d.factors[key]>0);
 
-  return `<section class="decision-panel" data-ink="${tone}" aria-labelledby="order-decision-title" data-testid="order-decision">
-    <div class="decision-action">
+  const mentioned = new Set([d.focus?.title,d.focus?.reason,summary?.reason].map(fold).filter(Boolean));
+  const evidence = Array.isArray(d.justification) ? [...new Set(d.justification.filter(reason=>
+    typeof reason==='string' && reason.trim() && !mentioned.has(fold(reason))))] : [];
+  if (context && !labels.length && !blockers.length && !evidence.length && !factors.length && !d.if_ignored) return '';
+  return `<section class="decision-panel${context?' decision-context-panel':''}" data-ink="${tone}" aria-labelledby="order-decision-title"${context?'':' data-testid="order-decision"'}>
+    ${context ? '<h2 id="order-decision-title">Estado e fundamentação</h2>' : `<div class="decision-action">
       <div><h2 id="order-decision-title">${icon('ListChecks',18)}Próxima ação</h2>
         <p><strong>${html(summary.action)}</strong></p>
         ${summary.reason && summary.reason !== summary.action ? `<p class="decision-reason">${html(summary.reason)}</p>` : ''}
       </div>
       ${priority && !order.is_closed ? `<div class="decision-priority"><small>Prioridade automática</small>${badge(priority.label+' · '+priority.score+'/100',priority.tone)}</div>` : ''}
       ${shortcut}
-    </div>
+    </div>`}
     ${labels.length ? `<dl class="decision-dimensions" aria-label="Estados independentes">${labels.map(([label,value,stateTone])=>`<div data-ink="${stateTone}"><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>` : ''}
-    ${(blockers.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
-      ${blockers.length ? `<ul>${blockers.map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
+    ${(blockers.length || evidence.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
+      ${blockers.length || evidence.length ? `<ul>${[...blockers,...evidence].map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
       ${d.if_ignored ? `<p><strong>Se ninguém agir:</strong> ${html(d.if_ignored)}</p>` : ''}
       ${factors.length ? `<dl class="decision-dimensions" aria-label="Fatores de prioridade">${factors.map(([key,label])=>
         `<div><dt>${label}</dt><dd>+${html(d.factors[key])} pontos</dd></div>`).join('')}</dl>` : ''}

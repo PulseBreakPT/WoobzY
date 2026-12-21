@@ -37,3 +37,40 @@ test('ações de artigos, documentos e histórico sobrevivem à nova estrutura d
   assert.match(text,/Fornecedor e opções do artigo/);
   for (const id of ['items','attachments','history']) assert.match(text,new RegExp('tabindex="-1" id="'+id+'"'));
 });
+
+test('a ação vem antes dos dados fixos e a execução segue a sequência do servidor',()=>{
+  const text=orderDetail(appFor({
+    can_edit:true, delivery_completed:true, payment:{outstanding_cents:6500,paid_cents:3500,total_cents:10000},
+    items:[{name:'Peça',qty:1,unit_price:2,received_qty:1,delivered_qty:1}],
+    decision:{next_action:'Ação duplicada antiga',priority_score:45,
+      focus:{code:'settle',section:'payments',tone:'amber',title:'Regularizar saldo pendente',reason:'A entrega foi confirmada.'},
+      section_order:['payments','payments','context','attachments','history','items','data'],dimensions:{finance:'partial'},
+      justification:['A entrega foi confirmada.','O pagamento foi parcial.']}
+  },()=>true));
+  assert.ok(text.indexOf('data-testid="page-title"') < text.indexOf('Próxima ação'));
+  assert.ok(text.indexOf('Próxima ação') < text.indexOf('data-testid="order-commitment"'));
+  assert.ok(text.indexOf('data-testid="order-commitment"') < text.indexOf('data-testid="order-details"'));
+  assert.deepEqual([...text.matchAll(/class="dossier-stage[^"]*" data-section="([^"]+)"/g)].map(match=>match[1]),
+    ['payments','context','history','items','data']);
+  assert.deepEqual([...text.matchAll(/data-testid="section-jump-([a-z]+)"/g)].map(match=>match[1]),
+    ['payments','context','history','items','data']);
+  assert.equal(text.match(/A entrega foi confirmada\./g)?.length,1);
+  assert.match(text,/O pagamento foi parcial/);
+  assert.doesNotMatch(text,/Ação duplicada antiga/);
+});
+
+test('encomenda arquivada nunca mostra próximas ações, alertas ou pontuação em curso',()=>{
+  const text=orderDetail(appFor({is_closed:true,blocked:true,delivery_completed:true,
+    payment:{outstanding_cents:200,paid_cents:100,total_cents:300},
+    decision:{next_action:'Resolver bloqueio',priority_score:99,focus:{title:'Urgente'} ,dimensions:{risk:'critical',block:'blocked'}},
+    attention:[{kind:'deadline',reason:'Alerta antigo',action:'Rever prazo'}]}));
+  assert.doesNotMatch(text,/Próxima ação|99\/100|Alerta antigo|Resolver bloqueio|>Crítico<|>Bloqueada</);
+  assert.match(text,/data-section="payments" data-first="true"/);
+});
+
+test('a API antiga põe pagamentos primeiro quando já houve entrega com saldo',()=>{
+  const text=orderDetail(appFor({delivery_completed:true,payment:{outstanding_cents:6500,paid_cents:3500,total_cents:10000},
+    items:[{name:'Peça',qty:1,unit_price:2,received_qty:1,delivered_qty:1}]}));
+  assert.match(text,/Regularizar saldo pendente/);
+  assert.match(text,/data-section="payments" data-first="true"/);
+});

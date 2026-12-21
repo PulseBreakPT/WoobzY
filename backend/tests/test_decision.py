@@ -79,3 +79,69 @@ def test_supplier_distribution_discloses_empty_and_historical_samples():
     assert history["s"]["lead_median_days"] == 4 and history["s"]["sample"] == 3
     assert history["s"]["on_time_rate"] == pytest.approx(2 / 3)
     assert history["empty"]["lead_median_days"] is None and history["empty"]["on_time_rate"] is None
+
+
+def test_blocker_precedes_deadline_and_owner_but_never_revives_closed():
+    result = decision(blocked=True, blocked_reason="Falta confirmação", assignee_id=None)
+    assert result["focus"] == {"code":"unblock", "title":"Resolver o bloqueio", "reason":"Falta confirmação",
+                               "tone":"red", "section":"context"}
+    assert result["section_order"] == ["context", "items", "payments", "data", "attachments", "history"]
+    closed_result = decision(is_closed=True, blocked=True, assignee_id=None)
+    assert closed_result["focus"] is None and not closed_result["next_action"]
+    assert closed_result["section_order"][0] == "history"
+    assert closed_result["justification"] == []
+
+
+def test_confirmed_delivery_prioritizes_actual_balance_before_attribution():
+    result = decision(delivery_completed=True, items=[], paid_cents=500, assignee_id=None)
+    assert result["focus"]["code"] == "settle" and result["section_order"][0] == "payments"
+    assert result["days_overdue"] == 0
+    assert decision(delivery_completed=True, items=[], assignee_id=None)["focus"]["code"] == "close"
+
+
+def test_even_confirmed_delivery_requires_review_when_line_data_disagrees():
+    assert decision(delivery_completed=True)["focus"]["code"] == "review_quantities"
+
+
+def test_supplier_delay_or_client_commitment_gets_attention_before_owner():
+    late_supplier = decision(assignee_id=None)
+    assert late_supplier["focus"]["code"] == "supplier"
+    assert late_supplier["section_order"][0] == "items"
+    assert late_supplier["work"]["supplier_overdue_lines"] == 1
+    late_client = decision(assignee_id=None, due_date="2026-12-20",
+                           items=[{"qty": 2, "received_qty": 0}])
+    assert late_client["focus"]["code"] == "reschedule"
+    assert late_client["focus"]["reason"] == "Prazo ultrapassado há 1 dia."
+
+
+def test_never_suggest_partial_delivery_when_all_received_units_have_already_left():
+    result = decision(due_date="2026-12-29",
+                      items=[{"qty": 3, "received_qty": 1, "delivered_qty": 1, "supplier_id": "s"}])
+    assert result["focus"]["code"] == "supplier"
+    assert result["work"]["available_lines"] == 0
+    assert decision(due_date="2026-12-29",
+                    items=[{"qty": 3, "received_qty": 2, "delivered_qty": 1}])["focus"]["code"] == "evaluate_partial"
+    assert decision(due_date="2026-12-29",
+                    items=[{"qty": 3, "received_qty": 1, "delivered_qty": 1}])["focus"]["code"] == "confirm_receipt"
+
+
+def test_handover_state_and_data_gaps_are_distinct():
+    ready = order(due_date=TODAY, delivery_required=False,
+                  items=[{"qty": 1, "received_qty": 1, "delivered_qty": 0}])
+    result = decide(ready, TODAY, rules({}), status={"name":"Pronta"})
+    assert result["focus"] == {"code":"confirm_handover", "title":"Confirmar o levantamento com o cliente",
+                               "reason":"Os artigos estão recebidos e a saída ainda não está concluída.",
+                               "tone":"amber", "section":"items"}
+    assert decision(items=ready["items"], due_date=None)["focus"]["code"] == "set_due"
+    for status in ("Nova", "Pronta", "Em preparação"):
+        selected = decide(ready, TODAY, rules({}), status={"name":status})
+        assert set(selected["section_order"]) == {"items", "payments", "data", "context", "attachments", "history"}
+        assert len(selected["section_order"]) == 6
+        assert selected["focus"]["section"] == selected["section_order"][0]
+
+
+def test_overdue_but_ready_prioritizes_handover_instead_of_waiting_for_new_date():
+    result = decision(due_date="2026-12-20", items=[{"qty": 2, "received_qty": 2, "delivered_qty": 0}])
+    assert result["focus"]["code"] == "confirm_handover"
+    assert result["focus"]["tone"] == "red"
+    assert result["section_order"][0] == "items"

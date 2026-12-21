@@ -70,7 +70,14 @@ def run(root):
     assert a.send("/products")["total"] == 10
     assert len(a.send("/workspace")["members"]) == 3
     assert len(a.send("/quotes")["items"]) == 2
-    assert len(a.send("/orders")["items"]) == 14
+    sample_orders = a.send("/orders")["items"]
+    assert len(sample_orders) == 14
+    blocked_sample = next(o for o in sample_orders if o.get("blocked"))
+    completed_sample = next(o for o in sample_orders if o["is_closed"])
+    assert blocked_sample["decision"]["focus"]["code"] == "unblock"
+    assert blocked_sample["decision"]["section_order"][0] == "context"
+    assert completed_sample["decision"]["focus"] is None
+    assert a.send("/orders/" + blocked_sample["id"])["order"]["decision"]["focus"]["section"] == "context"
     assert a.send("/dashboard")["counts"]["blocked"] == 1
     original = b.state
     b.state = a.state
