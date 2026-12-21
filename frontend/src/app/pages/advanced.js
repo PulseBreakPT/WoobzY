@@ -1,3 +1,4 @@
+import {isCancellationStatus} from './order-cancellation.js';
 import {api,download,query} from '../api.js';
 import {badge,button,field,html,select} from '../ui.js';
 import {form,recordList,textField,textarea,checkbox} from './shared.js';
@@ -65,7 +66,7 @@ export const advancedActions={
   async 'recurrence-stop'(app,el){await api('/recurrences/'+el.dataset.value,{method:'DELETE'});app.dismiss();app.toast('Rotina pausada.');},
   'order-import'(app){app.importBatch=null;showImport(app);},
   async 'import-confirm'(app,el){const b=app.importBatch;if(!b)return;el.disabled=true;try{const f=new FormData();f.append('file',b.file);f.append('confirm','true');f.append('digest',b.digest);f.append('batch',b.batch);const d=await api('/import/orders',{method:'POST',form:f});app.importBatch=null;await app.reload();app.pop('Resultado da importação',recordList(d.results,r=>`<div class="record-row"><span>Linha ${r.row} · ${html(r.number||r.reason)}</span>${badge(r.ok?'Criada':'Erro',r.ok?'green':'red')}</div>`,'linhas'));}finally{el.disabled=false;}},
-  'order-bulk'(app){const items=app.orderList.items;app.pop('Alterar estados em massa',form('bulk-save',select('status_id','Novo estado',app.session.tenant.statuses.map(s=>[s.id,s.name]),app.session.tenant.statuses[0].id)+items.map(o=>checkbox('order_'+o.id,o.number+' · '+o.title,false)).join(''),'Aplicar aos selecionados'));},
+  'order-bulk'(app){const items=app.orderList.items.filter(o=>!o.cancellation), statuses=app.session.tenant.statuses.filter(s=>!isCancellationStatus(s));app.pop('Alterar estados em massa',form('bulk-save',select('status_id','Novo estado',statuses.map(s=>[s.id,s.name]),statuses[0]?.id || '')+items.map(o=>checkbox('order_'+o.id,o.number+' · '+o.title,false)).join(''),'Aplicar aos selecionados'));},
   async 'shift-summary'(app){const data=await api('/shift-summary');app.pop('Passagem de turno',`<label>Resumo<textarea rows="14" readonly>${html(data.text)}</textarea></label>`);},
   'custom-report'(app){const fields=[['number','Número'],['title','Título'],['customer_name','Cliente'],['location_name','Estabelecimento'],['status_name','Estado'],['due_date','Prazo'],['total','Valor'],['assignee_name','Responsável'],['paid','Recebido']];app.pop('Relatório personalizado',form('report-save',fields.map(([id,label])=>checkbox('col_'+id,label,true)).join('')+select('period','Filtro',[['','Todas'],['open','Em aberto'],['late','Em atraso'],['stale','Sem atividade'],['blocked','Bloqueadas']],'')+select('location','Estabelecimento',[['','Todos'],...app.session.tenant.locations.map(l=>[l.id,l.name])],'')+'<p class="field-help">Exporta até 5 000 encomendas, segundo os filtros.</p>','Exportar CSV'));},
   'workspace-backup':()=>download('/workspace/backup','cais-export.json'),

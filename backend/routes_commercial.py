@@ -49,6 +49,8 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
         if any(previous[k] != getattr(body, k) for k in ("kind", "amount_cents", "method")) or previous["reference"] != body.reference.strip():
             raise HTTPException(409, "Este identificador já foi utilizado para outro movimento.")
         return payment_summary(order)
+    if order.get("cancellation"):
+        raise HTTPException(409, "Não pode registar movimentos numa encomenda cancelada.")
     if body.expected_updated_at != order.get("updated_at"):
         raise HTTPException(409, "A encomenda mudou. Atualize antes de registar o movimento.")
     if len(order.get("payment_movements", [])) >= 500:

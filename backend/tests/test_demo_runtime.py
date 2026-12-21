@@ -60,7 +60,7 @@ def run(root):
         def send(self, path, method="GET", body=None, error=None):
             response = self.browser.post("/api/demo", headers={"X-Cais-Demo": "1"},
                     json={"method": method, "path": path, "state": self.state, "body": body})
-            assert response.status_code == (error or 200), (path, response.status_code)
+            assert response.status_code == (error or 200), (path, response.status_code, response.text)
             if error:
                 return
             data = response.json()
@@ -165,8 +165,13 @@ def run(root):
         for line in entry["items"]:
             if line["quantity_state"]["to_receive"] >= 1:
                 item_orders.setdefault(line["product_id"], []).append((entry, line))
-    product, partners = next((pid, group) for pid, group in item_orders.items() if len({o["id"] for o,l in group}) >= 2)
-    order_a, line_a = partners[0]
+    def cancellable(entry):
+        return not entry["payment"]["paid_cents"] and all(
+            not any(line.get(k) for k in ("received_qty", "delivered_qty", "reserved_qty")) for line in entry["items"]
+        )
+    product, partners = next((pid, group) for pid, group in item_orders.items()
+        if len({o["id"] for o,l in group}) >= 2 and any(cancellable(o) for o,l in group))
+    order_a, line_a = next((o,l) for o,l in partners if cancellable(o))
     order_b, line_b = next((o,l) for o,l in partners if o["id"] != order_a["id"])
     stock = "/inventory/" + product
     query = "?location_id=" + location
@@ -185,7 +190,34 @@ def run(root):
     second = {**first, "order_id": order_b["id"], "line_id": line_b["line_id"], "request_id": "reserved-f1123456789"}
     a.send(move, "POST", second, error=409)
     cancelled = next(s["id"] for s in me["tenant"]["statuses"] if s["name"] == "Cancelada")
-    a.send("/orders/" + order_a["id"] + "/status", "POST", {"status_id": cancelled})
+    cancel_base = "/orders/" + order_a["id"]
+    a.send(cancel_base + "/status", "POST", {"status_id": cancelled}, error=422)
+    before_cancel = a.send(cancel_base)["order"]
+    cancel = {"reason": "Pedido retirado pelo cliente", "expected_updated_at": before_cancel["updated_at"]}
+    b.send(cancel_base + "/cancel", "POST", cancel, error=404)
+    a.send(cancel_base + "/cancel", "POST", {**cancel, "reason": "   "}, error=422)
+    a.send(cancel_base + "/cancel", "POST", {**cancel, "expected_updated_at": "old"}, error=409)
+    assert a.send(cancel_base + "/cancel", "POST", cancel)["ok"]
+    assert a.send(cancel_base + "/cancel", "POST", cancel)["ok"]
+    info = a.send(cancel_base)
+    assert info["order"]["is_closed"] is True
+    assert info["order"]["number"] == before_cancel["number"]
+    assert info["order"]["items"] == before_cancel["items"]
+    assert info["order"]["payment"]["outstanding_cents"] == 0
+    assert [event["reason"] for event in info["events"] if event["kind"] == "cancelled"] == [cancel["reason"]]
+    assert order_a["id"] in {o["id"] for o in a.send("/orders?period=cancelled")["items"]}
+    assert order_a["id"] not in {o["id"] for o in a.send("/orders?period=open")["items"]}
+    a.send(cancel_base, "DELETE", error=409)
+    a.send(cancel_base + "/status", "POST", {"status_id": me["tenant"]["statuses"][0]["id"]}, error=409)
+    a.send(cancel_base + "/payments", "POST", {"kind":"payment","method":"cash","amount_cents":1,
+        "request_id":"no-payment-after-cancel-0001","expected_updated_at":info["order"]["updated_at"]}, error=409)
+    paid = next(o for o in sample_orders if not o["is_closed"] and o["payment"]["paid_cents"] > 0)
+    a.send("/orders/" + paid["id"] + "/cancel", "POST",
+           {"reason":"Com pagamento","expected_updated_at":paid["updated_at"]}, error=409)
+    received = next(o for o in sample_orders if not o["is_closed"] and not o["payment"]["paid_cents"] and
+                    any(line["received_qty"] for line in o["items"]))
+    a.send("/orders/" + received["id"] + "/cancel", "POST",
+           {"reason":"Com receção","expected_updated_at":received["updated_at"]}, error=409)
     assert a.send(stock + query)["available"] == 1
     assert a.send(move, "POST", second)["line_reserved"] == 1
     a.send(move, "POST", {**second, "kind": "release", "request_id": "released-f1123456789"})

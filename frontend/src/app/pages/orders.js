@@ -1,3 +1,4 @@
+import {orderCancellationActions,orderCancellationForms} from './order-cancellation.js';
 import {orderCommunicationActions} from './order-communication.js';
 import {api, download, query} from '../api.js';
 import {orderList,removeFilter,submittedPeriod} from './order-list.js';
@@ -37,6 +38,7 @@ export default {
     ...commercialActions,
     ...advancedActions,
     ...orderCommunicationActions,
+    ...orderCancellationActions,
     'status-choose': statusChooser,
     'order-line-filter': changeLineFilter,
     'order-preparation'(app,el) {
@@ -90,6 +92,7 @@ export default {
   forms: {
     ...commercialForms,
     ...advancedForms,
+    ...orderCancellationForms,
     'order-filter': (app, el, data) => {
       if (data.due_from && data.due_to && data.due_from > data.due_to) {
         el.querySelector('#order-fields').hidden = false;

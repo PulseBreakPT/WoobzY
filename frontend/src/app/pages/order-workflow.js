@@ -1,6 +1,7 @@
 import {api} from '../api.js';
 import {badge, button, html, icon, submit} from '../ui.js';
 import {fold} from '../model.js';
+import {isCancellationStatus} from './order-cancellation.js';
 import {errorBox} from './shared.js';
 
 export function transitionHint(order, status) {
@@ -14,7 +15,7 @@ export function transitionHint(order, status) {
 }
 
 function canChange(app, order) {
-  return order.can_edit && app.can('order:update') && app.session.tenant.statuses.length > 1;
+  return order.can_edit && !order.cancellation && app.can('order:update') && app.session.tenant.statuses.some(status=>status.id!==order.status_id && !isCancellationStatus(status));
 }
 
 export function statusControl(app, order, status) {
@@ -28,7 +29,7 @@ export function statusControl(app, order, status) {
 export function statusChooser(app) {
   const {order} = app.orderDetail;
   if (!canChange(app,order)) return;
-  const options = app.session.tenant.statuses.map(status=>{
+  const options = app.session.tenant.statuses.filter(status=>status.id===order.status_id || !isCancellationStatus(status)).map(status=>{
     const {text,disabled} = transitionHint(order,status);
     const current = status.id === order.status_id;
     return `<label class="state-option${current?' is-current':''}">

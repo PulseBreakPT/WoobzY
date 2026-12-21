@@ -1,3 +1,4 @@
+import {canCancelOrder} from './order-cancellation.js';
 import {badge, button, html, icon, moreActions} from '../ui.js';
 import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity, validDate} from '../model.js';
 import {form, recordList, textarea} from './shared.js';
@@ -73,6 +74,10 @@ function commitment(order, today, focus) {
   const phase = duePeriod(order,today);
   const title = order.delivery_required ? 'Entrega ao cliente' : order.delivery_required === false ? 'Levantamento' : 'Prazo previsto';
   const date = validDate(order.due_date) ? order.due_date : null;
+  if (order.cancellation) return `<div class="dossier-commitment" data-phase="closed" data-testid="order-commitment">
+    <span class="dossier-commitment-label">${icon(order.delivery_required?'Truck':'CalendarDays',19)}${title}</span>
+    ${date ? `<small>Prazo original: <time datetime="${date}">${html(localDate(date))}</time></small>` : ''}
+  </div>`;
   const [main,secondary] = dueText({...order,due_date:date},today).split(' · ');
   const primaryDeadlineIssue = focus?.code==='reschedule' || focus?.code==='set_due';
   const confirmedInState = phase==='delivered' && order.decision?.dimensions?.logistics==='delivered';
@@ -92,7 +97,7 @@ function orderFacts(order) {
   const amount = Number.isFinite(order.payment?.total_cents) ? order.payment.total_cents : null;
   const moneyKnown = Number.isFinite(payment);
   const sameTotal = moneyKnown && payment>0 && amount===payment;
-  const financial = moneyKnown ? sameTotal || (payment===0 && ['paid','not_due'].includes(order.decision?.dimensions?.finance)) ? null :
+  const financial = moneyKnown ? sameTotal || (payment===0 && ['paid','not_due','cancelled'].includes(order.decision?.dimensions?.finance)) ? null :
     [payment<0?'Crédito':payment>0?'Saldo por receber':'Saldo liquidado',money(Math.abs(payment)/100),payment>0?'amber':payment===0?'green':'blue','Tag'] :
     (order.items?.length ? null : ['Artigos na encomenda','Sem artigos detalhados','neutral','Package']);
   const facts = [
@@ -146,12 +151,13 @@ export function orderDetail(app) {
     ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
   ];
   const tools = [
+    canCancelOrder(app,order) ? button('order-cancel-open','Cancelar encomenda','X','text-btn',order.id,'','aria-haspopup="dialog"') : '',
     app.can('order:read') ? button('order-message-open','Preparar mensagem','Mail','secondary',order.id,'','aria-haspopup="dialog"') : '',
     canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
     order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : '',
     app.can('order:create') ? button('order-template','Reutilizar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
-    app.can('order:assign') && order.can_edit && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : '',
-    app.can('order:delete') ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
+    app.can('order:assign') && order.can_edit && !order.cancellation && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : '',
+    app.can('order:delete') && !order.cancellation ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
   ].join('');
   const back = app.orderOrigin?.page==='inicio'?'Painel':'Voltar';
   const preparation=preparationLines(order);
@@ -192,7 +198,7 @@ export function orderDetail(app) {
       ${button('order-return',back,'ArrowLeft','text-btn','','',`aria-label="Voltar a ${back==='Painel'?'Painel':'Encomendas'}"`)}
       ${neighbours(app,order)}
       ${button('order-pdf','PDF','Download','secondary',order.id,'','aria-label="Descarregar PDF" title="Descarregar PDF"')}
-      ${order.can_edit ? button('order-edit','Editar','Pencil','primary','','','aria-label="Editar encomenda"') : ''}${moreActions(tools,'Ações da encomenda')}
+      ${order.can_edit && !order.cancellation ? button('order-edit','Editar','Pencil','primary','','','aria-label="Editar encomenda"') : ''}${moreActions(tools,'Ações da encomenda')}
     </div>
     <section class="order-summary dossier-cover" aria-labelledby="dossier-title">
       <div class="dossier-masthead${focus?' has-focus':''}">

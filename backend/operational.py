@@ -23,6 +23,10 @@ def similar(a, b):
         return True
     return min(len(a), len(b)) >= 5 and SequenceMatcher(None, a, b).ratio() >= .82
 
+def cancellation_status(status):
+    return bool(status and status.get("closed") and normalized(status.get("name")) in {"cancelada", "cancelado"})
+
+
 def success_status(status):
     name = normalized(status.get("name"))
     return bool(status.get("closed")) and (name in {"entregue", "levantada", "levantado"} or status.get("requires_delivery") is True)
