@@ -231,6 +231,33 @@ def run(root):
     a.send(move, "POST", {**second, "kind": "release", "request_id": "released-f1123456789"})
     assert a.send(stock + query)["available"] == 1
 
+    base_order = {"title":"Encomenda sintética para concluir", "status_id":me["tenant"]["statuses"][0]["id"],
+                  "priority_id":me["tenant"]["priorities"][0]["id"], "delivery_required":False, "total":10}
+    prepared = a.send("/orders", "POST", base_order)
+    prepared_route = "/orders/" + prepared["id"]
+    final = next(s["id"] for s in me["tenant"]["statuses"] if s["name"]=="Entregue")
+    payload = {"status_id":final, "expected_updated_at":prepared["updated_at"]}
+    assert a.send(prepared_route)["closure_statuses"] == []
+    b.send(prepared_route + "/complete", "POST", payload, error=404)
+    a.send(prepared_route + "/complete", "POST", payload, error=409)
+    prepared = a.send(prepared_route, "PUT", {**base_order, "delivery_completed":True,
+                                             "expected_updated_at":prepared["updated_at"]})
+    payload["expected_updated_at"] = prepared["updated_at"]
+    a.send(prepared_route + "/complete", "POST", payload, error=409)
+    a.send(prepared_route + "/payments", "POST", {"amount_cents":1000,"kind":"payment","method":"transfer",
+           "expected_updated_at":prepared["updated_at"],"request_id":"test-close-payment-0001"})
+    detail = a.send(prepared_route)
+    assert final in [s["id"] for s in detail["closure_statuses"]]
+    a.send(prepared_route + "/complete", "POST", payload, error=409)
+    payload["expected_updated_at"] = detail["order"]["updated_at"]
+    a.send(prepared_route + "/complete", "POST", {**payload,"status_id":cancelled}, error=422)
+    result = a.send(prepared_route + "/complete", "POST", payload)
+    assert result["is_closed"] and result["status_id"] == final and result["delivery_completed"]
+    detail = a.send(prepared_route)
+    assert not detail["closure_statuses"]
+    assert detail["payment_movements"][0]["amount_cents"] == 1000
+    assert any(event["origin"]=="order_completion" for event in detail["events"])
+
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

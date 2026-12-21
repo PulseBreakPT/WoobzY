@@ -81,6 +81,11 @@ class StatusChange(BaseModel):
     expected_updated_at: Optional[str] = Field(None, max_length=64)
 
 
+class CompleteOrderIn(BaseModel):
+    status_id: str = Field(min_length=1, max_length=64)
+    expected_updated_at: str = Field(min_length=1, max_length=64)
+
+
 class CancelOrderIn(BaseModel):
     reason: str = Field(min_length=1, max_length=400)
     expected_updated_at: str = Field(min_length=1, max_length=64)
@@ -505,6 +510,26 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
     return (await decorate(p, [order]))[0]
 
 
+def completion_problem(order: dict) -> str:
+    if order.get("is_closed") or order.get("cancellation"):
+        return "A encomenda já está fechada."
+    if order.get("blocked"):
+        return "Resolva o bloqueio antes de concluir a encomenda."
+    if not order.get("delivery_completed") or any(
+        item.get("received_qty") != item.get("qty") or item.get("delivered_qty") != item.get("qty")
+        for item in order.get("items", [])
+    ):
+        return "Confirme a entrega ou levantamento de todos os artigos antes de concluir."
+    payment = payment_summary(order)
+    if payment["paid_cents"] != payment["total_cents"]:
+        return "Regularize o saldo antes de concluir a encomenda."
+    return ""
+
+
+def completion_statuses(tenant: dict) -> list:
+    return [s for s in tenant["statuses"] if success_status(s) and not cancellation_status(s)]
+
+
 @router.get("/orders/{order_id}")
 async def get_order(order_id: str, p: Principal = Depends(require("order:read"))):
     order = await load_order(p, order_id)
@@ -536,7 +561,11 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     for item in decorated.get("items", []):
         product = await p.repo("products").find_one({"id":item["product_id"]}) if item.get("product_id") else None
         item["anomaly"] = anomaly(item, product, comparable)
-    return {"order": decorated, "return_movements":returns, "payment_movements": movements if p.can("payment:manage") else [],
+    closure = [{"id": s["id"], "name": s["name"]} for s in completion_statuses(p.tenant)] if (
+        p.can_edit(order) and not completion_problem(order) and not await order_holds(p, order_id)
+    ) else []
+    return {"order": decorated, "closure_statuses": closure, "return_movements":returns,
+            "payment_movements": movements if p.can("payment:manage") else [],
             "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at", "origin", "changes", "reason")} for e in history],
             "documents": [_document_view(d) for d in files]}
 
@@ -599,6 +628,10 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
         raise HTTPException(422, "Resolva o bloqueio antes de concluir a encomenda.")
     if success_status(status) and not old.get("delivery_completed"):
         raise HTTPException(422, "Confirme a entrega ou levantamento antes de mudar para este estado.")
+    return await _apply_status(p, old, status)
+
+
+async def _apply_status(p: Principal, old: dict, status: dict, *, origin="order_status"):
     keep = ("location_id", "title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
             "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at")
     fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
@@ -607,7 +640,22 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
     suppliers = await _names(p, "suppliers", [old.get("supplier_id")])
     names = {"status": status["name"], "priority": "", "assignee": "",
              "customer": customers.get(old.get("customer_id"), ""), "supplier": suppliers.get(old.get("supplier_id"), "")}
-    return await _apply(p, old, fields, names, origin="order_status")
+    return await _apply(p, old, fields, names, origin=origin)
+
+
+@router.post("/orders/{order_id}/complete")
+async def complete_order(order_id: str, body: CompleteOrderIn, p: Principal = Depends(require("order:update"))):
+    old = await editable_order(p, order_id)
+    if old.get("updated_at") != body.expected_updated_at:
+        raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
+    status = _by_id(completion_statuses(p.tenant), body.status_id)
+    if not status:
+        raise HTTPException(422, "Escolha um estado final de entrega ou levantamento.")
+    problem = completion_problem(old)
+    if problem:
+        raise HTTPException(409, problem)
+    # _apply validates stock holds and uses the same atomic version check as status changes.
+    return await _apply_status(p, old, status, origin="order_completion")
 
 
 @router.post("/orders/{order_id}/cancel")
