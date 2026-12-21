@@ -13,7 +13,7 @@ dados fictícios e não está pronta para guardar dados reais.
 | 4 · Clientes | Contactos, moradas, encomendas e consentimentos. **Novo:** abrir encomendas com saldo diretamente da ficha do cliente. | Segmentação, preferências por canal, documentos e deduplicação de clientes. |
 | 5 · Fornecedores | Contactos, encomendas, média, mediana e pontualidade com amostra. | Ordem de compra externa por fornecedor; histórico de danos e ocorrências. |
 | 6 · Artigos | EAN/SKU, quantidades, parciais, devolução e substituição. | Categorias, danos por lote e ligação integral entre linha original e substituição. |
-| 7 · Finanças | Pagamentos/reembolsos manuais, sinal identificado e preenchimento do saldo para confirmação. **Novo:** fila por saldo em aberto, filtro por cliente e exportação CSV da mesma seleção. | Vencimento financeiro, exportação dedicada a movimentos, faturação certificada. Não há transações externas. |
+| 7 · Finanças | Pagamentos/reembolsos manuais, sinal identificado e preenchimento do saldo para confirmação. **Novo:** fila por saldo em aberto, filtro por cliente, CSV da seleção e CSV de movimentos de uma encomenda. | Vencimento financeiro, reconciliação entre encomendas e faturação certificada. Não há transações externas. |
 | 8 · Logística | Prazo por linha, controlo e preparação, fila de receções; stock em demonstração. | Danos e posições de armazenagem; validar concorrência e reconciliação de stock em staging. |
 | 9 · Entregas | Modalidades, entregas parciais e confirmação de data. | Janelas, capacidade, tentativas estruturadas, assinatura e comprovativo ligado à entrega. |
 | 10 · Tarefas | Responsáveis da encomenda, alertas e encomendas recorrentes. | Entidade de tarefa, subtarefas, dependências e recorrência própria. |

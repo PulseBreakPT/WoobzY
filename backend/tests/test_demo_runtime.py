@@ -258,6 +258,29 @@ def run(root):
     assert detail["payment_movements"][0]["amount_cents"] == 1000
     assert any(event["origin"]=="order_completion" for event in detail["events"])
 
+    # Export is scoped and contains exact, separate incoming/outgoing amounts.
+    import csv
+    from io import StringIO
+    from routes_insights import _cell, export_payment_movements
+    assert _cell("\t@referência") == "'\t@referência"
+    assert _cell("  =referência") == "'  =referência"
+    try:
+        asyncio.run(export_payment_movements(order["id"], p=member))
+        assert False, "member must not be able to export payments"
+    except HTTPException as error:
+        assert error.status_code == 403
+    b.send(route + "/payments.csv", error=404)
+    current = a.send(route)
+    a.send(route + "/payments", "POST", {"amount_cents":39, "kind":"refund", "method":"card",
+           "reference":"=referencia de teste", "expected_updated_at":current["order"]["updated_at"],
+           "request_id":"test-export-refund-0001"})
+    ledger = a.send(route + "/payments.csv").decode("utf-8-sig")
+    records = list(csv.DictReader(StringIO(ledger),delimiter=";"))
+    assert [row["Movimento"] for row in records] == ["Sinal","Reembolso"]
+    assert [(row["Entrada (EUR)"],row["Saída (EUR)"]) for row in records] == [("1,00","0,00"),("0,00","0,39")]
+    assert all(row["Encomenda"] == order["number"] for row in records)
+    assert records[1]["Referência"].startswith("'=")
+
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
