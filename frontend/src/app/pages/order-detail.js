@@ -42,7 +42,11 @@ function itemDetails(app, item, i, stats) {
         ${info.map(label=>`<small>${html(label)}</small>`).join('')}
       </details>
     </div>
-    ${order.can_edit && !order.is_closed ? button('order-progress','Atualizar quantidades','Check','secondary',i) : ''}
+    <div class="item-move-actions">
+      ${order.can_edit && !order.is_closed ? button('order-progress','Atualizar quantidades','Check','secondary',i) : ''}
+      ${app.session.tenant.shared_inventory===true && order.location_id && item.line_id && item.product_id ?
+        button('stock-line','Stock e reserva','Package','secondary','',item.line_id) : ''}
+    </div>
   </div>`;
 }
 
