@@ -74,7 +74,7 @@ async function editor(app, page, id = '') {
     content += `<div class="form-grid">${textField('tax_id','NIF',row.tax_id,20)}${textField('address','Morada',row.address,200)}</div>`;
   }
   content += textarea('notes', 'Notas', row.notes, 1000);
-  app.catalogEditor = {page, id};
+  app.catalogEditor = {page, id,version:row.updated_at ?? null};
   if (page==='clientes' && id && app.can('payment:manage') && app.can('order:read')) content+=button('catalog-debt','Ver saldo por receber','FileText','secondary','clientes',id);
   if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
@@ -260,9 +260,18 @@ export default {
       async 'consent-save'(app,el,data){await api('/customers/'+app.consentCustomer+'/consent',{method:'POST',body:data});app.dismiss();await app.reload();app.toast('Consentimento registado.');},
       'catalog-search': (app, el, data) => { Object.assign(state(app, app.ui.page), {q: data.q, offset: 0}); return app.reload(); },
       async 'catalog-save'(app, el, data) {
-        const {page, id} = app.catalogEditor, {kind} = specs[page];
+        const {page, id,version} = app.catalogEditor, {kind} = specs[page];
         const body=kind==='products' ? {...data,price:Number(data.price),supplier_id:data.supplier_id||null} : catalogueContactPayload(el,data,kind);
-        await api(`/${kind}${id ? '/' + encodeURIComponent(id) : ''}`,{method:id?'PUT':'POST',body});
+        if (id && kind!=='products') body.expected_updated_at=version;
+        try {
+          await api(`/${kind}${id ? '/' + encodeURIComponent(id) : ''}`,{method:id?'PUT':'POST',body});
+        } catch (error) {
+          if (id && kind!=='products' && error.status===409 && el.isConnected && app.ui.page===page) {
+            app.invalidate(kind);
+            await app.reload();
+          }
+          throw error;
+        }
         app.invalidate(kind); app.dismiss(); await app.reload(); app.toast('Registo guardado.');
       }
     }

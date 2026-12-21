@@ -242,11 +242,20 @@ def run(root):
     assert a.send("/customers?q=Marta")["total"] == 1
     assert a.send("/customers?q=931234987")["total"] == 1
     assert b.send("/customers?q=Marta")["total"] == 0
-    assert a.send("/customers/" + client["id"], "PUT", {"name":"Oficina ABC"})["contacts"] == [person]
+    client_route = "/customers/" + client["id"]
+    previous_client = a.send(client_route, "PUT", {"name":"Oficina ABC"})
+    assert previous_client["contacts"] == [person]
+    new_person = {**person, "name":"Contactos atualizados"}
+    a.send(client_route, "PUT", {"contacts":[new_person],"expected_updated_at":previous_client["updated_at"]})
+    a.send(client_route, "PUT", {"contacts":[],"expected_updated_at":previous_client["updated_at"]}, error=409)
+    assert a.send("/customers?q=atualizados")["items"][0]["contacts"] == [new_person]
     supplier = a.send("/suppliers", "POST", {"name":"Distribuidor ABC","contact_person":"Receção",
                     "email":"geral@example.com","phone":"912345678","contacts":[person,{**person,"name":"Rita"}]})
     assert len(supplier["contacts"]) == 2 and supplier["contact_person"] == "Receção"
-    assert a.send("/suppliers/" + supplier["id"], "PUT", {"contacts":[]})["contacts"] == []
+    supplier_route = "/suppliers/" + supplier["id"]
+    assert a.send(supplier_route, "PUT", {"contacts":[],"expected_updated_at":supplier["updated_at"]})["contacts"] == []
+    a.send(supplier_route, "PUT", {"contacts":[person],"expected_updated_at":supplier["updated_at"]}, error=409)
+    assert a.send("/suppliers?q=Distribuidor")["items"][0]["contacts"] == []
     assert me["tenant"]["shared_inventory"] is True
     location = me["tenant"]["locations"][0]["id"]
     existing = [o for o in a.send("/orders")["items"] if not o["is_closed"] and o["location_id"] == location]
