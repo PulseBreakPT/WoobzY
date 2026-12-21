@@ -1,4 +1,4 @@
-import {badge, button, createButton, empty, field, html, icon, moreActions, pageHeading, searchBox, select, submit} from '../ui.js';
+import {badge, button, createButton, empty, field, html, icon, moreActions, searchBox, select, submit} from '../ui.js';
 import {duePeriod, dueText, initials, localDate, money} from '../model.js';
 import {choices, errorBox, pager, recordList} from './shared.js';
 import {fulfilment} from './fulfilment.js';
@@ -112,10 +112,16 @@ export function orderList(app, selection) {
   const {items,counts,total} = app.orderList;
   const scoped = ['due_from','due_to','q','priority','status','assignee','location','customer','supplier'].some(key=>selection[key]);
   const filtered = scoped || selection.period;
-  return pageHeading('Encomendas','',tools(app)) +
-    `<div class="period-switch" role="group" aria-label="Filtrar por situação">
+  const heading = `<header class="page-heading expedition-heading queue-heading">
+    <div class="page-title"><span class="expedition-kicker">${icon('Package',14)} Fluxo de trabalho</span>
+      <h1 data-testid="page-title">Encomendas</h1>
+      <p>Consulte os prazos, o estado e a próxima ação de cada encomenda.</p></div>
+    <div class="heading-actions">${tools(app)}</div>
+  </header>`;
+  return heading +
+    `<section class="queue-tools" aria-label="Consulta e organização"><div class="period-switch" role="group" aria-label="Filtrar por situação">
       ${tabs.map(([value,title]) => `<button type="button" data-act="order-period" data-value="${value}" aria-pressed="${selection.period === value}" data-testid="order-period-${value || 'all'}">${title}${scoped?'':`<span>${counts[value || 'all']}</span>`}</button>`).join('')}
-    </div>` + filters(app,selection,total) +
+    </div>${filters(app,selection,total)}</section>` +
     `<div class="order-book${app.ui.compactOrders?' is-compact':''}">
       ${items.length ? '<div class="book-head" aria-hidden="true"><span>Referência</span><span>Encomenda e cliente</span><span>Responsável</span><span>Estado e prazo</span><span>Total</span></div>' : ''}
       ${!items.length && filtered ? empty('SearchX','Sem correspondências','Retire um dos filtros ou volte à lista completa.',button('order-reset','Ver todas as encomendas','RotateCcw','secondary','empty')) : recordList(items, order=>row(app,order), 'encomendas')}

@@ -128,8 +128,8 @@ export default {
       moreActions(button('shift-summary','Passagem de turno','FileText') +
         (app.can('order:export') ? button('dashboard-export','Exportar em aberto','Download') : ''), 'Ações do painel');
     const date = label(data.today,{weekday:'long'}).split('-')[0];
-    return `<div class="page-heading shift-heading">
-        <div class="page-title"><h1 data-testid="page-title">Painel</h1>
+    return `<div class="page-heading shift-heading expedition-heading">
+        <div class="page-title"><span class="expedition-kicker">${icon("LayoutGrid",14)} Operação do dia</span><h1 data-testid="page-title">Painel</h1>
           <time datetime="${data.today}" data-testid="dashboard-date"><span>${date}, ${calendarDate(data.today).join(' ')}</span><span>${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</span></time>
           <span data-testid="dashboard-company">${html(app.session.tenant.name)}</span></div>
         <div class="heading-actions">${actions}</div>

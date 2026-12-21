@@ -1,3 +1,4 @@
+import "./styles/expedition.css";
 import {useEffect, useRef, useState} from 'react';
 import {mountApp} from './app/core.js';
 import {demoRequest, resetDemo} from './app/demo-session.js';
