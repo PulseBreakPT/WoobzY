@@ -27,7 +27,6 @@ async function editor(app, page, id = '') {
   }
   content += textarea('notes', 'Notas', row.notes, 1000);
   app.catalogEditor = {page, id};
-  if (page==='fornecedores' && id) content+=button('supplier-performance','Desempenho','ChartNoAxesCombined','secondary',id);
   if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`);
@@ -41,8 +40,31 @@ function rowActions(app,page,row) {
       data-id="${html(row.id)}" data-testid="catalog-orders-${html(row.id)}" title="${title}" aria-label="${title}">
       ${icon('Package',18)}<span>Encomendas</span>${icon('ArrowUpRight',15)}</button>`);
   }
+  if (page==='fornecedores' && app.can('catalog:read')) {
+    const label=html('Desempenho de '+row.name);
+    links.push(`<button type="button" class="catalog-orders" data-act="supplier-performance"
+      data-value="${html(row.id)}" data-testid="supplier-performance-${html(row.id)}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
+      ${icon('ChartNoAxesCombined',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
+  }
   if (app.can('catalog:delete')) links.push(glyph('catalog-delete','Eliminar registo','Trash2','catalog-remove',row.id,page));
   return links.length ? `<div class="catalog-links">${links.join('')}</div>` : '';
+}
+
+export function supplierPerformance(name, d) {
+  const count = v => Number.isSafeInteger(v) && v>=0 ? v : 0;
+  const completed=count(d.lead_sample), withDue=count(d.sample), late=Math.min(count(d.late),withDue);
+  const number=v=>v.toLocaleString('pt-PT',{maximumFractionDigits:1});
+  const days=v=>Number.isFinite(v) && v>=0 ? number(v)+' dias' : 'Sem dados';
+  const stats=[
+    ['Tempo médio até à receção completa',days(completed && Number.isFinite(d.lead_days_total)?d.lead_days_total/completed:null)],
+    ['Mediana até à receção completa',days(completed?d.lead_median_days:null)],
+    ['Cumprimento do prazo',withDue ? number((withDue-late)*100/withDue)+'%' : 'Sem dados'],
+    ['Receções a tempo',withDue ? (withDue-late)+' de '+withDue : 'Sem prazo registado'],
+    ['Receções fora do prazo',withDue ? String(late) : 'Sem prazo registado']
+  ];
+  return `<div data-testid="supplier-performance-dialog"><p class="state-caption"><b>${html(name)}</b></p>
+  <dl class="detail-grid">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+  <p>${completed ? 'Prazos de entrega calculados desde a criação da encomenda: '+completed+(completed===1?' receção completa.':' receções completas.') : 'Ainda não há receções completas com datas válidas para calcular o tempo de entrega.'} ${d.limited ? 'Consulta limitada às 1 000 encomendas recentes a que tens acesso. ' : ''}Os prazos em falta não contam como cumpridos ou atrasados.</p></div>`;
 }
 
 function makePage(page) {
@@ -73,7 +95,14 @@ export default {
   clientes: makePage('clientes'), fornecedores: makePage('fornecedores'), produtos: makePage('produtos'),
   shared: {
     actions: {
-      async 'supplier-performance'(app,el){const d=await api('/suppliers/'+el.dataset.value+'/performance');app.pop('Desempenho do fornecedor',`<dl class="detail-grid"><div><dt>Tempo médio desde criação até receção completa</dt><dd>${d.lead_sample?(d.lead_days_total/d.lead_sample).toFixed(1)+' dias':'Sem dados'}</dd></div><div><dt>Mediana desde criação até receção completa</dt><dd>${Number.isFinite(d.lead_median_days)?d.lead_median_days.toLocaleString("pt-PT")+" dias":"Sem dados"}</dd></div><div><dt>Cumprimento do prazo</dt><dd>${Number.isFinite(d.on_time_rate)?(100*d.on_time_rate).toLocaleString("pt-PT",{maximumFractionDigits:1})+"%":"Sem dados"}</dd></div><div><dt>Receções com prazo registado</dt><dd>${d.sample}</dd></div><div><dt>Receções fora do prazo</dt><dd>${d.late}</dd></div></dl><p>Amostra: ${d.lead_sample} receções completas. ${d.limited?'Até 1 000 encomendas recentes.':''} Indicadores baseados em registos reais de receção, não em previsões.</p>`);},
+      async 'supplier-performance'(app,el) {
+        if (app.ui.page!=='fornecedores' || !app.can('catalog:read')) return;
+        const row=state(app,'fornecedores').items.find(item=>item.id===el.dataset.value);
+        if (!row) return;
+        const data=await api('/suppliers/'+encodeURIComponent(row.id)+'/performance');
+        if (app.ui.page==='fornecedores' && el.isConnected && app.can('catalog:read'))
+          app.pop('Desempenho do fornecedor', supplierPerformance(row.name,data),'state-dialog');
+      },
       'privacy-export':(app,el)=>download('/customers/'+el.dataset.value+'/privacy-export','dados-cliente.json'),
       async 'consent-open'(app,el){const id=el.dataset.value;app.consentCustomer=id;const d=await api('/customers/'+id+'/consent');app.pop('Consentimentos',form('consent-save',select('status','Decisão',[['granted','Concedido'],['withdrawn','Retirado'],['unknown','Desconhecido']],'unknown')+textField('purpose','Finalidade','','120',true)+textField('source','Origem / prova','','240',true)+'<p class="field-help">Registe a decisão real do cliente e a respetiva prova. O registo não substitui a avaliação de conformidade.</p>')+recordList(d.items.slice().reverse(),e=>`<div class="record-row"><span><strong>${html(e.purpose)} · ${html({granted:'Concedido',withdrawn:'Retirado',unknown:'Desconhecido'}[e.status])}</strong><small>${html(e.source)} · ${dateTime(e.at)}</small></span></div>`,'consentimentos'));},
       'catalog-new': (app, el) => editor(app, el.dataset.value),
