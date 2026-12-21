@@ -6,6 +6,7 @@ import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
 import {decisionPriority, orderDecision} from './order-decision.js';
 import {detailSections, orderFocus} from './order-focus.js';
+import {hasPreparation, preparationLines} from './order-preparation.js';
 
 function quantityMeter(label, value, total) {
   const count = quantity(value || 0) + ' / ' + quantity(total);
@@ -148,8 +149,10 @@ export function orderDetail(app) {
     app.can('order:delete') ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
   ].join('');
   const back = app.orderOrigin?.page==='inicio'?'Painel':'Voltar';
+  const prep = canAct && app.can('order:update') && hasPreparation(preparationLines(order));
   const articles = order.items?.length ? `<section class="page-section dossier-section" tabindex="-1" id="items">
     <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items.length} ${order.items.length===1?'linha':'linhas'}</span></div>
+    ${prep ? `<div class="actions">${button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"')}</div>` : ''}
     <div class="record-list">${order.items.map((item,i)=>itemDetails(app,item,i,stats)).join('')}</div>
   </section>` : '';
   const attachments = app.demo ? '' : `<section class="page-section dossier-section" tabindex="-1" id="attachments">

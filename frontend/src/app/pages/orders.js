@@ -6,6 +6,7 @@ import {editorActions, editorChanges, editorInputs, saveOrder} from './order-edi
 import {saveStatus, statusChooser} from './order-workflow.js';
 import {previewItems} from './fulfilment.js';
 import {orderDetail} from './order-detail.js';
+import {countPrepared, hasPreparation, preparationDialog, preparationLines} from './order-preparation.js';
 import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
 
@@ -32,6 +33,12 @@ export default {
     ...commercialActions,
     ...advancedActions,
     'status-choose': statusChooser,
+    'order-preparation'(app,el) {
+      const order=app.orderDetail?.order;
+      if (!order || order.id!==el.dataset.value || order.id!==app.ui.params[0] || !order.can_edit || !app.can('order:update')) return;
+      const lines=preparationLines(order);
+      if (hasPreparation(lines)) app.pop('Lista de preparação',preparationDialog(order,lines),'state-dialog');
+    },
     'order-inspect'(app,el) {
       const order=app.orderList?.items.find(order=>order.id===el.dataset.value);
       if (order) app.pop('Progresso dos artigos',previewItems(order),'state-dialog');
@@ -61,6 +68,7 @@ export default {
   },
   changes: {
     ...editorChanges,
+    'preparation-check': countPrepared,
     'status-select': (_,input) => { input.form.querySelector('[type=submit]').disabled=false; }
   },
   inputs: editorInputs,
