@@ -1,4 +1,5 @@
 import {discardGuard} from './discard-guard.js';
+import {parseWorkspaceHash} from './workspace-route.js';
 // Controlador: sessão, rotas, diálogo partilhado, avisos e encaminhamento de eventos para as páginas.
 import {installSiteSelects} from './ui-select.js';
 import {installSiteDateTime} from './ui-date-time.js';
@@ -96,10 +97,10 @@ export function mountApp(host, bridge) {
   function reload() { return app.session?.tenant ? load() : render(); }
   function route() {
     if (!app.session?.tenant) return render();
-    const [key, ...params] = decodeURIComponent(location.hash.slice(1)).split('/');
+    const {key,params,malformed} = parseWorkspaceHash(location.hash);
     let page = Object.hasOwn(pages, key) ? key : 'inicio';
     if (pages[page].perm && !app.can(pages[page].perm)) page = 'inicio';
-    if (page !== key && key) history.replaceState(null, '', '#' + page);
+    if (malformed || (key && page !== key)) history.replaceState(null, '', '#' + page);
     routeHash = location.hash;
     const origin = app.orderOrigin;
     const returning = origin && app.ui.page==='encomendas' && app.ui.params[0]===origin.id && page===origin.page && !params.length;
