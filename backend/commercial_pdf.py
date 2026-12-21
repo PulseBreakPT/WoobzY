@@ -18,6 +18,8 @@ def make_pdf(tenant, record, title):
              paragraph(f"Estabelecimento: {record.get('location_name') or 'Não definido'}"),
              paragraph(f"Prazo previsto: {record.get('due_date') or 'Não definido'}"),
              Spacer(1, 10)]
+    if title == "Orçamento" and record.get("valid_until"):
+        story.insert(-1, paragraph("Proposta válida até: " + "/".join(reversed(record["valid_until"].split("-")))))
     rows = [[paragraph("Artigo"), paragraph("Quantidade"), paragraph("Preço unitário"), paragraph("Subtotal")]]
     for item in record.get("items", []):
         rows.append([paragraph(item["name"]), paragraph(f"{item['qty']:g}"),

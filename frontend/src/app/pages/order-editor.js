@@ -182,7 +182,7 @@ export async function saveOrder(app, element, _values, submitter) {
   const d=w.draft, amount=totals(d);
   const body={request_id:w.requestId,customer_contact:d.customer_contact || null,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
     items:d.items.map(({delivered_qty, ...item})=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
-    status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{}:{commercial_commitment:!!d.commercial_commitment})};
+    status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{valid_until:d.valid_until || null}:{commercial_commitment:!!d.commercial_commitment})};
   try {
     const saved=await api((w.quote?'/quotes':'/orders')+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});
     const success=w.quote ? 'Orçamento guardado.' : d.id ? 'Encomenda atualizada.' :

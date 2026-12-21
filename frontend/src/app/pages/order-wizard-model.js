@@ -32,7 +32,7 @@ export function completionRequired(status) {
 }
 export function capture(app, form) {
   const w = app.orderWizard, values = Object.fromEntries(new FormData(form));
-  for (const key of ['location_id','title','customer_id','supplier_id','reference','total','status_id','priority_id','assignee_id','due_date','delivery_address','notes']) {
+  for (const key of ['location_id','title','customer_id','supplier_id','reference','total','status_id','priority_id','assignee_id','due_date','valid_until','delivery_address','notes']) {
     if (key in values) w.draft[key] = values[key];
   }
   if (w.step===0) captureOrderContact(w.draft,values);

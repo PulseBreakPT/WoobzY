@@ -14,7 +14,7 @@ export function quoteList(app) {
   return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
     `<section class="queue-tools" aria-label="Consulta de orçamentos">
       <div class="period-switch" role="group" aria-label="Filtrar orçamentos por estado">
-      ${[['','Todos'],...Object.entries(states)].map(([key,title])=>
+      ${[['','Todos'],...Object.entries(states),['expired','Validade expirada']].map(([key,title])=>
         `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
       </div>
       <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
@@ -24,7 +24,7 @@ export function quoteList(app) {
       <span class="quote-key">${icon('FileText',16)}${html(q.number)}</span>
       <span class="record-main"><strong>${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>
       <span class="quote-date">${icon('CalendarDays',15)}${q.due_date?'Prazo '+html(localDate(q.due_date)):'Sem prazo'}</span>
-      ${badge(states[q.state],tones[q.state])}<strong>${money(q.total)}</strong>${icon('ChevronRight',16)}
+      ${badge(q.validity_expired?'Validade expirada':states[q.state],q.validity_expired?'red':tones[q.state])}<strong>${money(q.total)}</strong>${icon('ChevronRight',16)}
     </button>`,'orçamentos')+
     pager('quote-page',f.offset||0,d.total);
 }
@@ -32,11 +32,12 @@ export function quoteDetail(app) {
   const q=app.quoteDetail, editable=q.can_edit && q.state==='draft';
   const tools = button('quote-pdf','Descarregar PDF','Download','secondary',q.id) +
     (editable ? button('quote-edit','Editar','Pencil')+button('quote-cancel','Cancelar orçamento','X','text-btn') : '');
-  const action = (editable || (q.can_edit && q.state==='converting')) ? button('quote-convert','Converter em encomenda','Check','primary') :
+  const action = editable && q.validity_expired ? button('quote-validity-edit','Rever validade','CalendarDays','primary') :
+    (editable || (q.can_edit && q.state==='converting')) ? button('quote-convert','Converter em encomenda','Check','primary') :
     q.order_id ? button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id) : '';
   return `<div class="record-actions">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
     pageHeading(q.title || q.number,q.number,'',{section:'Orçamentos',variant:'quote-detail-heading'}) +
-    `<div class="tags">${badge(states[q.state],tones[q.state])}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
+    `<div class="tags">${badge(states[q.state],tones[q.state])}${q.validity_expired?badge('Validade expirada','red'):''}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Válido até</dt><dd>${html(localDate(q.valid_until)||'Sem validade definida')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
 }
 export function paymentOptions(order,rawKind) {
   const values = order.payment;
@@ -82,11 +83,12 @@ export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
 export const commercialActions={
   'quote-new':app=>openOrderEditor(app,{},true),
   'quote-edit':app=>openOrderEditor(app,app.quoteDetail,true),
+  'quote-validity-edit'(app) {const quote=app.quoteDetail;if (quote?.can_edit && quote.state==='draft') return openOrderEditor(app,quote,true,2);},
   'quote-pdf':(app,el)=>download('/quotes/'+el.dataset.value+'/pdf','orcamento.pdf'),
   'order-pdf':(app,el)=>download('/orders/'+el.dataset.value+'/pdf','encomenda.pdf'),
   'quote-state'(app,el) {
     const next=el.dataset.value;
-    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||Object.hasOwn(states,next))) return;
+    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||next==='expired'||Object.hasOwn(states,next))) return;
     app.quoteFilters={...app.quoteFilters,state:next,offset:0};
     return app.reload();
   },
@@ -96,7 +98,7 @@ export const commercialActions={
   },
   'quote-page':(app,el)=>{app.quoteFilters={...app.quoteFilters,offset:Number(el.dataset.value)};return app.reload();},
   'quote-cancel'(app){const q=app.quoteDetail;app.confirm({title:'Cancelar orçamento',text:'O orçamento ficará cancelado e disponível no histórico.',label:'Cancelar orçamento',run:async()=>{await api('/quotes/'+q.id+'/cancel',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.reload();}});},
-  'quote-convert'(app){const q=app.quoteDetail;app.confirm({title:'Confirmar orçamento',text:'Confirme que o cliente aceitou a proposta. Será criada uma encomenda com os dados do orçamento.',label:'Converter',run:async()=>{const order=await api('/quotes/'+q.id+'/convert',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.go('encomendas/'+order.id);}});},
+  'quote-convert'(app){const q=app.quoteDetail;if (!q?.can_edit || q.validity_expired || !app.can('order:create')) return;app.confirm({title:'Confirmar orçamento',text:'Confirme que o cliente aceitou a proposta. Será criada uma encomenda com os dados do orçamento.',label:'Converter',run:async()=>{const order=await api('/quotes/'+q.id+'/convert',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.go('encomendas/'+order.id);}});},
   'order-block'(app){const o=app.orderDetail.order;app.blockEdit={id:o.id,version:o.updated_at,blocked:!o.blocked};app.pop(o.blocked?'Resolver bloqueio':'Bloquear encomenda',form('block-save',o.blocked?'<p>Confirma que o impedimento foi resolvido?</p>':textField('reason','Motivo do bloqueio','',300,true),'Confirmar'));},
   'payment-export'(app,el) {
     const order=app.orderDetail?.order, id=el.dataset.value;
