@@ -5,7 +5,7 @@ import {checkbox,form,recordList,textarea,textField} from './shared.js';
 function categories(app, groups) {
   const available = groups.filter(([, , , body]) => body);
   const current = available.find(([key]) => key===app.ui.params[0]) || available[0];
-  return pageHeading('Definições','Preferências, empresa e regras de trabalho. Tudo no seu lugar.') + `<div class="settings-layout">
+  return pageHeading('Definições','Escolhe o que queres configurar.') + `<div class="settings-layout">
     <nav class="settings-links" aria-label="Categorias das definições">
       ${available.map(([key,title,symbol])=>`<a href="#definicoes/${key}" data-act="go" data-value="definicoes/${key}" data-testid="settings-${key}" ${key===current[0]?'aria-current="page"':''}>${icon(symbol,18)}${title}</a>`).join('')}
     </nav>

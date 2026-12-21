@@ -13,7 +13,7 @@ export default function AuthLayout({ children }) {
       <img className="auth-scene" src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1920&q=85" alt="" fetchPriority="high" />
       <aside className="auth-brand" aria-label="Sobre o Cais">
         <p className="auth-logo"><img src="/assets/icone.svg" width="44" height="44" alt="" /><span>Cais<span className="auth-wordmark-caption">GESTÃO DE ENCOMENDAS</span></span></p>
-        <div className="auth-message"><span className="auth-eyebrow">MENOS RUÍDO. MAIS CONTROLO.</span><h1>O seu negócio<br />não pára.<br /><b>O Cais acompanha.</b></h1><p>Do primeiro pedido à última entrega,<br />a sua operação encontra aqui o seu lugar.</p></div>
+        <div className="auth-message"><span className="auth-eyebrow">MENOS RUÍDO. MAIS CONTROLO.</span><p className="auth-statement">Gestão de encomendas<br /><b>num só lugar.</b></p><p>Do primeiro pedido à última entrega,<br />a sua operação encontra aqui o seu lugar.</p></div>
         <ul className="auth-points">{points.map(([icon, title]) => <li key={title}><Icon name={icon} size={18} /><strong>{title}</strong></li>)}</ul>
         <p className="auth-note"><Icon name="Shield" size={15} />Um espaço privado. Uma equipa ligada.</p>
       </aside>

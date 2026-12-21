@@ -21,14 +21,23 @@ export const field = (name,title,value='',attrs='') =>
   `<label>${title}<input name="${name}" value="${html(value)}" data-testid="${tid('input',name)}" ${attrs}></label>`;
 export const cardTitle = (text,right='') => `<div class="card-title"><h2>${text}</h2>${right}</div>`;
 const headingContext = {
-  'Equipa': ['Users', 'Pessoas e colaboração'],
-  'Definições': ['Settings', 'O Cais à sua medida'],
-  'Orçamentos': ['FileText', 'Do primeiro contacto ao pedido'],
+  Encomendas: ['Package','Trabalho diário'], Orçamentos: ['FileText','Trabalho diário'],
+  Clientes: ['Contact','Clientes e catálogo'], Fornecedores: ['Truck','Clientes e catálogo'], Produtos: ['Tag','Clientes e catálogo'],
+  Equipa: ['Users','Equipa e gestão'], Definições: ['Settings','Equipa e gestão']
 };
-export const pageHeading = (title,note='',actions='') => {
-  const context = headingContext[title] || ['FileText','Gestão de encomendas'];
-  return `<header class="page-heading editorial-heading"><div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon(context[0],15)}${context[1]}</span><h1 data-testid="page-title">${title}</h1>${note?`<p data-testid="page-description">${note}</p>`:''}</div>${actions?`<div class="heading-actions">${actions}</div>`:''}</header>`;
-};
+export function pageHeading(title, note='', actions='', options={}) {
+  const section=options.section || title;
+  const context=options.noContext ? null : Object.hasOwn(headingContext,section) ? headingContext[section] : null;
+  return `<header class="page-heading editorial-heading hierarchy-heading ${html(options.variant || '')}">
+    <div class="page-title">
+      ${context?`<span class="expedition-kicker" data-testid="page-eyebrow">${icon(context[0],14)}${context[1]}</span>`:''}
+      <h1 data-testid="page-title">${html(title)}</h1>
+      ${note?`<p data-testid="page-description">${html(note)}</p>`:''}
+      ${options.meta || ''}
+    </div>
+    ${actions?`<div class="heading-actions">${actions}</div>`:''}
+  </header>`;
+}
 export const segments = (label,act,current,items) =>
   `<div class="segments" role="group" aria-label="${label}">${items.map(([value,title,ic])=>
     button(act,title,ic,'segment'+(value===current?' active':''),value,'',`aria-pressed="${value===current}"`)).join('')}</div>`;

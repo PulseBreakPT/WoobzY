@@ -1,5 +1,5 @@
 import {api, download, query} from '../api.js';
-import {button, field, glyph, html, icon, select, createButton, searchBox} from '../ui.js';
+import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
 import {dateTime, initials, money} from '../model.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
@@ -9,9 +9,9 @@ const specs = {
   produtos: {kind: 'products', title: 'Produtos', singular: 'produto', icon: 'Tag', create: 'catalog:write'}
 };
 const descriptions = {
-  clientes: 'Contactos organizados. Cada cliente, mais perto da próxima encomenda.',
-  fornecedores: 'Parceiros, contactos e encomendas num único diretório.',
-  produtos: 'Artigos, referências e preços prontos para o próximo pedido.'
+  clientes: 'Consulta contactos e abre as encomendas de cada cliente.',
+  fornecedores: 'Consulta contactos, encomendas e pontualidade de entregas.',
+  produtos: 'Encontra artigos por nome, referência ou código de barras.'
 };
 const state = (app, key) => (app.catalog ??= {})[key] ??= {q: '', offset: 0, items: [], total: 0};
 async function editor(app, page, id = '') {
@@ -79,10 +79,7 @@ function makePage(page) {
       const current = state(app, page);
       const add = app.can(spec.create) ? createButton('catalog-new', spec.singular, page) : '';
       const download = app.can('catalog:export') ? glyph('catalog-export', 'Exportar ' + spec.title.toLowerCase(), 'Download', 'secondary', '', page) : '';
-      return `<header class="page-heading expedition-heading directory-heading">
-        <div class="page-title"><span class="expedition-kicker" data-testid="page-eyebrow">${icon(spec.icon,14)} Diretório da empresa</span><h1 data-testid="page-title">${spec.title}</h1><p data-testid="page-description">${descriptions[page]}</p></div>
-        ${add || download ? `<div class="heading-actions">${add}${download}</div>` : ''}
-      </header>` +
+      return pageHeading(spec.title,descriptions[page],add+download,{variant:'directory-heading'}) +
         `<form id="catalog-search" class="catalog-lookup" data-testid="catalog-search">
           ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,page==='produtos'?'Nome ou referência':'Nome ou contacto','catalog-search-submit')}
           <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
