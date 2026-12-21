@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
 from authz import Principal, require, current_user, current_principal, forbid, not_found, env_name, in_env
-from core import db, day, new_id, now_iso, fold, text_query
+from core import db, day, new_id, now_iso, fold, text_query, valid_date
 from commercial import payment_balance, payment_summary
 from routes_orders import OrderIn, order_fields, decorate, load_order, editable_order, add_event, _create_order, _search
 from commercial_pdf import make_pdf
@@ -134,6 +134,31 @@ async def quote_record(p, quote_id, edit=False):
     return quote
 
 
+class QuoteIn(OrderIn):
+    valid_until: str | None = Field(None, max_length=10)
+
+
+def quote_validity(body, existing=None):
+    value = body.valid_until if "valid_until" in body.model_fields_set else (existing or {}).get("valid_until")
+    if value is not None and not valid_date(value):
+        raise HTTPException(422, "Indique uma data de validade válida.")
+    return value
+
+
+def quote_is_expired(quote, today):
+    until = quote.get("valid_until")
+    return quote.get("state") == "draft" and bool(until and valid_date(until) and until < today)
+
+
+def day_for(p):
+    return day(p.tenant.get("timezone", "Europe/Lisbon"))
+
+
+async def decorate_quotes(p, rows):
+    today = day_for(p)
+    return await decorate(p, [{**row, "validity_expired": quote_is_expired(row, today)} for row in rows])
+
+
 def proposal_body(body, p):
     first = next(s["id"] for s in p.tenant["statuses"] if not s["closed"])
     return body.model_copy(update={"status_id": first, "delivery_completed": False})
@@ -141,25 +166,28 @@ def proposal_body(body, p):
 
 @router.get("/quotes")
 async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_length=120),
-                      state: Literal["", "draft", "converting", "converted", "cancelled"] = "",
+                      state: Literal["", "draft", "converting", "converted", "cancelled", "expired"] = "",
                       p: Principal = Depends(require("order:read"))):
     parts = [p.order_scope()]
     if q.strip():
         parts.extend(text_query(q))
-    if state:
+    if state == "expired":
+        parts.append({"state": "draft", "valid_until": {"$gte": "0001-01-01", "$lt": day_for(p)}})
+    elif state:
         parts.append({"state": state})
     query = {"$and": parts} if len(parts) > 1 else parts[0]
     rows = await p.repo("quotes").find(query, sort=[("updated_at", -1), ("id", 1)], skip=offset, limit=30)
-    return {"items": await decorate(p, rows), "total": await p.repo("quotes").count(query)}
+    return {"items": await decorate_quotes(p, rows), "total": await p.repo("quotes").count(query)}
 
 
 @router.post("/quotes", status_code=201)
-async def create_quote(body: OrderIn, p: Principal = Depends(require("order:create"))):
+async def create_quote(body: QuoteIn, p: Principal = Depends(require("order:create"))):
     fields, names = await order_fields(p, proposal_body(body, p), None)
+    fields["valid_until"] = quote_validity(body)
     if body.request_id:
         previous = await p.repo("quotes").find_one({"request_id": body.request_id, "created_by": p.user_id, **p.order_scope()})
         if previous:
-            return (await decorate(p, [previous]))[0]
+            return (await decorate_quotes(p, [previous]))[0]
     counter = await db.tenants.find_one_and_update({"id": p.tenant_id}, {"$inc": {"quote_seq": 1}}, return_document=ReturnDocument.AFTER)
     number, now = f"ORC-{counter['quote_seq']:04d}", now_iso()
     record = {"id": new_id(), "number": number, **fields, "state": "draft", "created_by": p.user_id,
@@ -176,25 +204,26 @@ async def create_quote(body: OrderIn, p: Principal = Depends(require("order:crea
         if not previous:
             raise HTTPException(409, "Orçamento já registado.")
         record = previous
-    return (await decorate(p, [record]))[0]
+    return (await decorate_quotes(p, [record]))[0]
 
 
 @router.get("/quotes/{quote_id}")
 async def get_quote(quote_id: str, p: Principal = Depends(require("order:read"))):
-    return (await decorate(p, [await quote_record(p, quote_id)]))[0]
+    return (await decorate_quotes(p, [await quote_record(p, quote_id)]))[0]
 
 
 @router.put("/quotes/{quote_id}")
-async def update_quote(quote_id: str, body: OrderIn, p: Principal = Depends(require("order:update"))):
+async def update_quote(quote_id: str, body: QuoteIn, p: Principal = Depends(require("order:update"))):
     old = await quote_record(p, quote_id, True)
     if old["state"] != "draft" or old["updated_at"] != body.expected_updated_at:
         raise HTTPException(409, "O orçamento foi alterado ou já não está em edição.")
     fields, names = await order_fields(p, proposal_body(body, p), old)
+    fields["valid_until"] = quote_validity(body, old)
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
     result = await p.repo("quotes").update_one({"id": quote_id, "state": "draft", "updated_at": old["updated_at"], **p.edit_scope()}, {"$set": update})
     if not result.matched_count:
         raise HTTPException(409, "O orçamento mudou. Atualize a ficha.")
-    return (await decorate(p, [{**old, **update}]))[0]
+    return (await decorate_quotes(p, [{**old, **update}]))[0]
 
 
 class QuoteAction(BaseModel):
@@ -217,6 +246,8 @@ async def convert_quote(quote_id: str, body: QuoteAction, p: Principal = Depends
         return (await decorate(p, [await load_order(p, old["order_id"])]))[0]
     if old["state"] not in ("draft", "converting"):
         raise HTTPException(409, "O orçamento não pode ser convertido.")
+    if quote_is_expired(old, day_for(p)):
+        raise HTTPException(409, "A validade terminou. Reveja a proposta antes de a converter.")
     payload = {**old, "items": [{k:v for k,v in item.items() if k != "line_id"} for item in old.get("items", [])]}
     payload.pop("request_id", None)
     conversion = proposal_body(OrderIn(**payload), p)

@@ -138,10 +138,20 @@ def run(root):
     assert quote["customer_contact"] == details
     quote = a.send(quote_path, "PUT", {**{k:v for k,v in quote.items() if k != "customer_contact"}, "expected_updated_at":quote["updated_at"]})
     assert quote["customer_contact"] == details
+    expiry = "2000-01-01"
+    a.send(quote_path, "PUT", {**quote,"expected_updated_at":quote["updated_at"],"valid_until":"2026-02-30"}, error=422)
+    expired = a.send(quote_path, "PUT", {**quote,"expected_updated_at":quote["updated_at"],"valid_until":expiry})
+    assert expired["validity_expired"] is True
+    assert a.send("/quotes?state=expired")["items"][0]["id"] == quote["id"]
+    a.send(quote_path + "/convert", "POST", {"expected_updated_at":expired["updated_at"]}, error=409)
+    quote = a.send(quote_path, "PUT", {**expired,"expected_updated_at":expired["updated_at"],"valid_until":"2099-12-31"})
+    assert quote["validity_expired"] is False
+    assert a.send("/quotes?state=expired")["total"] == 0
+    assert a.send(quote_path+"/pdf").startswith(b"%PDF")
     convert = quote_path + "/convert"
     action = {"expected_updated_at": quote["updated_at"]}
     order = a.send(convert, "POST", action)
-    assert order["customer_contact"] == details
+    assert order["customer_contact"] == details and "valid_until" not in order
     assert a.send(convert, "POST", action)["id"] == order["id"]
     found = a.send("/quotes?state=converted&q=" + quote["number"])
     assert found["total"] == 1 and found["items"][0]["id"] == quote["id"]

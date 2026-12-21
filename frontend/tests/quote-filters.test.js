@@ -23,3 +23,15 @@ test('filter and search preserve each other and reset pagination',()=>{
   commercialActions['quote-reset'](app);
   assert.deepEqual(app.quoteFilters,{});
 });
+
+test('validade expirada tem filtro e revisão em vez de conversão',async()=>{
+  const {quoteDetail}=await import('../src/app/pages/commercial.js');
+  const app={can:()=>true,quoteFilters:{state:'expired'},quoteList:{items:[],total:0},
+    quoteDetail:{id:'q',can_edit:true,state:'draft',validity_expired:true,valid_until:'2026-12-01',due_date:'2027-01-10',items:[],total:100}};
+  assert.match(quoteList(app),/aria-pressed="true" data-testid="quote-state-expired"/);
+  const markup=quoteDetail(app);
+  assert.match(markup,/Rever validade/);
+  assert.match(markup,/01\/12\/2026/);
+  assert.match(markup,/10\/01\/2027/);
+  assert.doesNotMatch(markup,/data-act="quote-convert"/);
+});
