@@ -49,6 +49,7 @@ export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
     <div class="section-heading"><h2>Pagamentos registados</h2><div class="heading-actions">
       ${writable && p.outstanding_cents>0 ? button('payment-new','Registar pagamento','Plus','secondary','payment'):''}
       ${writable && p.paid_cents>0 ? button('payment-new','Registar reembolso','RotateCcw','secondary','refund'):''}
+      ${showMovements && app.can('order:export') ? button('payment-export','Exportar movimentos CSV','Download','secondary',order.id):''}
     </div></div>
     ${!singlePayment || showSummary ? `<div class="payment-balance"><dl class="detail-grid">
       ${showSummary ? `<div><dt>Total</dt><dd>${money(p.total_cents/100)}</dd></div>` : ''}
@@ -68,6 +69,12 @@ export const commercialActions={
   'quote-cancel'(app){const q=app.quoteDetail;app.confirm({title:'Cancelar orçamento',text:'O orçamento ficará cancelado e disponível no histórico.',label:'Cancelar orçamento',run:async()=>{await api('/quotes/'+q.id+'/cancel',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.reload();}});},
   'quote-convert'(app){const q=app.quoteDetail;app.confirm({title:'Confirmar orçamento',text:'Confirme que o cliente aceitou a proposta. Será criada uma encomenda com os dados do orçamento.',label:'Converter',run:async()=>{const order=await api('/quotes/'+q.id+'/convert',{method:'POST',body:{expected_updated_at:q.updated_at}});await app.go('encomendas/'+order.id);}});},
   'order-block'(app){const o=app.orderDetail.order;app.blockEdit={id:o.id,version:o.updated_at,blocked:!o.blocked};app.pop(o.blocked?'Resolver bloqueio':'Bloquear encomenda',form('block-save',o.blocked?'<p>Confirma que o impedimento foi resolvido?</p>':textField('reason','Motivo do bloqueio','',300,true),'Confirmar'));},
+  'payment-export'(app,el) {
+    const order=app.orderDetail?.order, id=el.dataset.value;
+    if (!order || order.id!==id || app.ui.params[0]!==id || !app.can('payment:manage') || !app.can('order:export') ||
+        !app.orderDetail.payment_movements?.length) return;
+    return download('/orders/'+encodeURIComponent(id)+'/payments.csv','movimentos.csv');
+  },
   'payment-new'(app,el) {
     const o=app.orderDetail?.order,kind=el.dataset.value;
     if (!o?.can_edit || !app.can('payment:manage') || app.ui.params[0]!==o.id) return;

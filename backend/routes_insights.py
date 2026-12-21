@@ -8,14 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from authz import Principal, current_principal, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
+from authz import Principal, current_principal, forbid, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
 from commercial import outstanding_cents_expr, outstanding_orders_filter
 from core import day, new_id, now_iso, text_query, db
 from operational import risk, rules
 from decision import decide
 from routes_catalog import SPECS
 from contact_search import catalog_query
-from routes_orders import SORTS, decorate, order_query
+from routes_orders import SORTS, decorate, load_order, order_query
 
 router = APIRouter(prefix="/api")
 
@@ -219,7 +219,7 @@ async def mark_read(body: ReadIn, p: Principal = Depends(current_principal)):
 def _cell(value) -> str:
     """Evita que uma folha de cálculo interprete o texto exportado como fórmula."""
     text = "" if value is None else str(value)
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+    return "'" + text if text[:1] in ("\t", "\r", "\n") or text.lstrip()[:1] in ("=", "+", "-", "@") else text
 
 
 def _csv(filename: str, header: list, rows: list) -> Response:
@@ -233,6 +233,34 @@ def _csv(filename: str, header: list, rows: list) -> Response:
 
 def _number(value) -> str:
     return f"{value or 0:.2f}".replace(".", ",")
+
+
+PAYMENT_METHOD_LABELS = {"cash": "Numerário", "card": "Cartão", "transfer": "Transferência", "other": "Outro"}
+
+
+def _money_from_cents(value: int) -> str:
+    units, pennies = divmod(value, 100)
+    return f"{units},{pennies:02d}"
+
+
+@router.get("/orders/{order_id}/payments.csv")
+async def export_payment_movements(order_id: str, p: Principal = Depends(require("payment:manage"))):
+    if not p.can("order:export"):
+        forbid()
+    order = await load_order(p, order_id)
+    number = order["number"]
+    suffix = "".join(c for c in number if c.isascii() and (c.isalnum() or c in "-_"))[:32] or "encomenda"
+    rows = []
+    for move in order.get("payment_movements", []):
+        amount = _money_from_cents(move["amount_cents"])
+        refund = move["kind"] == "refund"
+        purpose = "Reembolso" if refund else "Sinal" if move.get("purpose") == "deposit" else "Pagamento"
+        rows.append([number, move["at"], purpose, PAYMENT_METHOD_LABELS.get(move["method"], "Outro"),
+                     "0,00" if refund else amount, amount if refund else "0,00",
+                     move.get("reference", ""), move.get("by", "")])
+    return _csv(f"movimentos-{suffix}.csv",
+        ["Encomenda", "Data e hora (UTC)", "Movimento", "Método", "Entrada (EUR)", "Saída (EUR)",
+         "Referência", "Registado por"], rows)
 
 
 @router.get("/export/orders.csv")

@@ -39,7 +39,7 @@ dashboard search notifications notifications/read shift-summary
 customers customers/{item_id} customers/{customer_id}/consent customers/{customer_id}/privacy-export
 suppliers suppliers/{item_id} suppliers/{supplier_id}/performance products products/{item_id}
 locations inventory/{product_id} inventory/{product_id}/movement orders orders/{order_id} orders/{order_id}/status orders/{order_id}/progress
-orders/{order_id}/notes orders/{order_id}/complete orders/{order_id}/cancel orders/{order_id}/payments orders/{order_id}/pdf orders/{order_id}/block
+orders/{order_id}/notes orders/{order_id}/complete orders/{order_id}/cancel orders/{order_id}/payments orders/{order_id}/payments.csv orders/{order_id}/pdf orders/{order_id}/block
 orders/{order_id}/line-operation orders/{order_id}/template orders/bulk-status
 order-templates order-templates/{template_id} product-lookup order-assistance order-assistance/validate-items
 quotes quotes/{quote_id} quotes/{quote_id}/pdf quotes/{quote_id}/cancel quotes/{quote_id}/convert
