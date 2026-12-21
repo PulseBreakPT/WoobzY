@@ -1,3 +1,4 @@
+import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
 import {api, ApiError, query} from '../api.js';
 import {loading} from '../ui.js';
 import {money, shift} from '../model.js';
@@ -66,6 +67,8 @@ export async function openOrderEditor(app, old = {}, quote = false, step = 0) {
   } catch(error) { app.dismiss(); throw error; }
 }
 export const editorActions = {
+  'order-ean-photo': openEanPhoto,
+  'order-ean-use': useScannedEan,
   'toggle-overview'(app,el) {
     const expanded = el.getAttribute('aria-expanded') === 'true';
     el.setAttribute('aria-expanded', String(!expanded));
@@ -98,9 +101,21 @@ export const editorActions = {
   'order-use-priority'(app,el) { capture(app,currentForm()); app.orderWizard.draft.priority_id=el.dataset.value; draw(app); },
   'order-use-address'(app) { capture(app,currentForm()); const w=app.orderWizard; w.draft.delivery_address=w.customers.find(c=>c.id===w.draft.customer_id)?.address || ''; draw(app); },
   async 'order-code-lookup'(app,el) {
-    capture(app,currentForm()); const w=app.orderWizard, index=Number(el.dataset.value), item=w.draft.items[index];
-    if (!item.ean13 && !item.sku) throw new ApiError(422,'Preencha o EAN13 ou o SKU para procurar no catálogo.');
-    const result=await api('/product-lookup'+query({ean13:item.ean13,sku:item.sku}));
+    const form=currentForm(), row=el.closest('[data-item]');
+    if (!form || !row || !form.contains(row) || el.disabled) return;
+    capture(app,form); const w=app.orderWizard, index=Number(row.dataset.item), original=w.draft.items[index];
+    if (!original?.ean13 && !original?.sku) throw new ApiError(422,'Preencha o EAN13 ou o SKU para procurar no catálogo.');
+    el.disabled=true;
+    let result;
+    try { result=await api('/product-lookup'+query({ean13:original.ean13,sku:original.sku})); }
+    finally { el.disabled=false; }
+    if (app.orderWizard!==w || w.step!==1 || form!==currentForm() || !row.isConnected) return;
+    capture(app,form);
+    const item=w.draft.items[index];
+    if (!item || ['product_id','ean13','sku','name','supplier_id','unit_price'].some(key=>item[key]!==original[key])) {
+      row.querySelector('[data-ean-status]').textContent='O artigo mudou durante a pesquisa. Procure novamente para aplicar o resultado.';
+      return;
+    }
     w.lookupMessages ??= {};
     if (result.matches.length===1) {
       const p=result.matches[0];
@@ -127,7 +142,7 @@ export const editorActions = {
 };
 export const editorInputs = {'order-live': app => sync(app)};
 export const editorChanges = {
-  async 'order-scan'(app,el){const f=el.files?.[0];if(!f)return;const row=el.closest('[data-item]');const bitmap=await createImageBitmap(f);try{const detector=new BarcodeDetector({formats:['ean_13']});const codes=await detector.detect(bitmap);if(!codes.length)throw Error('Código EAN13 não encontrado. Introduza manualmente.');row.querySelector('[name$="_ean13"]').value=codes[0].rawValue;row.querySelector('[name$="_product_id"]').value='';capture(app,currentForm());await editorActions['order-code-lookup'](app,{dataset:{value:row.dataset.item}});}finally{bitmap.close();}},
+  'order-scan': scanEanPhoto,
   'order-customer'(app) { sync(app); app.orderWizard.duplicateConfirmed=false; document.getElementById('wizard-client-card').innerHTML=customerCard(app); },
   'order-delivery': app => sync(app),
   'order-delivery-mode'(app) { capture(app,currentForm()); draw(app); },

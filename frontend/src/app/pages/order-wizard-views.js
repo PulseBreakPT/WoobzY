@@ -1,3 +1,4 @@
+import {eanPhotoControl} from './order-ean-reader.js';
 import {isCancellationStatus} from './order-cancellation.js';
 import {badge, button, field, html, icon, select, submit} from '../ui.js';
 import {money} from '../model.js';
@@ -24,7 +25,9 @@ export function itemRow(app, item, index) {
     ${select(name('product_id'),'Produto do catálogo',blankChoice(app.orderWizard.products,'Artigo livre / serviço'),item.product_id,'data-change="order-product"')}
     <details class="item-codes" ${item.ean13 || item.sku || app.orderWizard.lookupMessages?.[index] ? 'open' : ''}>
       <summary>Pesquisar por EAN ou SKU ${icon('ChevronDown',16)}</summary>
-      <div class="form-grid">${field(name('ean13'),'EAN13',item.ean13,'inputmode="numeric" pattern="[0-9]{13}" maxlength="13" placeholder="13 algarismos" data-change="order-code-edited"')}${field(name('sku'),'SKU / referência do artigo',item.sku,'maxlength="40" data-change="order-code-edited"')}</div><div class="code-lookup-line">${button('order-code-lookup','Procurar pelo código','Search','text-btn',index)}${typeof BarcodeDetector!=='undefined'?`<label class="btn secondary">Ler código pela câmara<input type="file" accept="image/*" capture="environment" data-change="order-scan" hidden></label>`:''}<span role="status" data-testid="code-lookup-result-${index}">${html(app.orderWizard.lookupMessages?.[index] || '')}</span></div>
+      <div class="form-grid">${field(name('ean13'),'EAN13',item.ean13,'inputmode="numeric" pattern="[0-9]{13}" maxlength="13" placeholder="13 algarismos" data-change="order-code-edited"')}${field(name('sku'),'SKU / referência do artigo',item.sku,'maxlength="40" data-change="order-code-edited"')}</div><div class="code-lookup-line">${button('order-code-lookup','Procurar pelo código','Search','text-btn',index)}${eanPhotoControl(index)}<span role="status" data-testid="code-lookup-result-${index}">${html(app.orderWizard.lookupMessages?.[index] || '')}</span></div>
+      <p class="field-help ean-read-status" role="status" data-ean-status></p>
+      <div class="actions ean-read-results" data-ean-results></div>
     </details>
     ${field(name('name'),'Designação',item.name,'required maxlength="160" data-input="order-live"')}${select(name('supplier_id'),'Fornecedor deste artigo',blankChoice(app.orderWizard.suppliers,'Selecionar fornecedor'),item.supplier_id)}${field(name('supplier_due'),'Prazo previsto do fornecedor',item.supplier_due || '','type="date"')}<div class="wizard-item-numbers">${field(name('qty'),'Quantidade',item.qty,'type="number" min="0.001" max="1000000" step="any" required data-input="order-live"')}${field(name('unit_price'),'Preço unitário (€)',item.unit_price,'type="number" min="0" max="1000000000" step="0.01" required data-input="order-live"')}<div class="line-subtotal"><span>Subtotal</span><strong data-line-total="${index}" data-testid="wizard-line-total-${index}">${money(Number(item.qty || 0)*Number(item.unit_price || 0))}</strong></div></div></div>`;
 }
