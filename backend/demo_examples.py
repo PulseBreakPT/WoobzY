@@ -14,6 +14,8 @@ async def populate_examples(tid):
     team = {"name": "Operações", "id": new_id(), "tenant_id": tid, "created_at": now.isoformat()}
     await db.teams.insert_one(team.copy())
     await db.users.update_many({}, {"$set": {"team_id": team["id"]}})
+    location = {"id": new_id(), "name": "Armazém principal", "address": ""}
+    await db.tenants.update_one({"id": tid}, {"$set": {"locations": [location]}})
     names = {u["user_id"]: u["name"] async for u in db.users.find({})}
     products = {p["id"]: p async for p in db.products.find({})}
     customers = {c["id"]: c async for c in db.customers.find({})}
@@ -28,7 +30,7 @@ async def populate_examples(tid):
         stamp = updated.isoformat()
         worker = order["assignee_id"] or owner["user_id"]
         changes = {
-            "created_at": created, "stage_entered_at": stamp, "updated_at": stamp,
+            "created_at": created, "stage_entered_at": stamp, "updated_at": stamp, "location_id": location["id"],
             "delivery_required": delivery, "delivery_completed": done, "delivered_at": stamp if done else None,
             "delivery_address": customers[order["customer_id"]]["address"] if delivery else "",
         }
@@ -60,6 +62,15 @@ async def populate_examples(tid):
         await db.order_events.insert_one({"tenant_id": tid, "id": new_id(), "order_id": order["id"],
                                           "kind": "updated", "text": message, "user_id": worker,
                                           "user_name": names[worker], "at": stamp})
+    from inventory import empty_stock, next_stock
+    for i, product in enumerate(products.values()):
+        quantity = (2 + i * 5) * 1000
+        example = next_stock(empty_stock(product["id"], location["id"]), {
+            "request_id": "initial-example-" + product["id"], "kind": "receive", "quantity": quantity,
+            "order_id": None, "line_id": None, "actor_id": owner["user_id"], "at": now.isoformat(),
+        })
+        await db.inventory.insert_one({**example, "tenant_id": tid})
+
     actor = await current_principal(owner)
     for seq, title, qty in [(1, "Caixas para a nova coleção", 80), (5, "Luvas para a equipa de montagem", 30)]:
         order = await db.orders.find_one({"seq": seq})

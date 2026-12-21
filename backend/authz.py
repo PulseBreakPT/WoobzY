@@ -27,7 +27,7 @@ _MANAGER = _MEMBER | {"order:delete", "order:assign", "order:export", "catalog:w
 _ADMIN = _MANAGER | {"team:manage", "settings:manage"}
 PERMS = {"admin": _ADMIN, "manager": _MANAGER, "member": _MEMBER}
 
-TENANT_COLLECTIONS = {"orders", "order_events", "documents", "customers", "suppliers", "products",
+TENANT_COLLECTIONS = {"inventory", "orders", "order_events", "documents", "customers", "suppliers", "products",
                       "teams", "notifications", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates"}
 
 

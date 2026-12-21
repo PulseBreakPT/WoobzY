@@ -125,7 +125,42 @@ def run(root):
     detail = a.send(route)
     assert len(detail["payment_movements"]) == 1
     assert any("persistência" in event["text"] for event in detail["events"])
-    assert len(a.send("/workspace/backup")["collections"]["orders"]) == 15
+    copy = a.send("/workspace/backup")["collections"]
+    assert len(copy["orders"]) == 15
+    assert len(copy["inventory"]) == 10
+    assert me["tenant"]["shared_inventory"] is True
+    location = me["tenant"]["locations"][0]["id"]
+    existing = [o for o in a.send("/orders")["items"] if not o["is_closed"] and o["location_id"] == location]
+    item_orders = {}
+    for entry in existing:
+        for line in entry["items"]:
+            if line["quantity_state"]["to_receive"] >= 1:
+                item_orders.setdefault(line["product_id"], []).append((entry, line))
+    product, partners = next((pid, group) for pid, group in item_orders.items() if len({o["id"] for o,l in group}) >= 2)
+    order_a, line_a = partners[0]
+    order_b, line_b = next((o,l) for o,l in partners if o["id"] != order_a["id"])
+    stock = "/inventory/" + product
+    query = "?location_id=" + location
+    move = stock + "/movement"
+    available = a.send(stock + query)["available"]
+    if available > 1:
+        a.send(move, "POST", {"kind": "adjust_out", "quantity": available-1,
+              "location_id": location, "request_id": "test-out-abcdefghijkl"})
+    first = {"kind": "reserve", "quantity": 1, "location_id": location, "order_id": order_a["id"],
+             "line_id": line_a["line_id"], "request_id": "reserved-f0123456789"}
+    a.send(move, "POST", {**first, "location_id": "other-location"}, error=404)
+    b.send(stock + query, error=404)
+    assert a.send(move, "POST", first)["available"] == 0
+    assert a.send(move, "POST", first)["reserved"] == 1
+    a.send(move, "POST", {**first, "quantity": .5}, error=409)
+    second = {**first, "order_id": order_b["id"], "line_id": line_b["line_id"], "request_id": "reserved-f1123456789"}
+    a.send(move, "POST", second, error=409)
+    cancelled = next(s["id"] for s in me["tenant"]["statuses"] if s["name"] == "Cancelada")
+    a.send("/orders/" + order_a["id"] + "/status", "POST", {"status_id": cancelled})
+    assert a.send(stock + query)["available"] == 1
+    assert a.send(move, "POST", second)["line_reserved"] == 1
+    a.send(move, "POST", {**second, "kind": "release", "request_id": "released-f1123456789"})
+    assert a.send(stock + query)["available"] == 1
 
 
 if __name__ == "__main__":

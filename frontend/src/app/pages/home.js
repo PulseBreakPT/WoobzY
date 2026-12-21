@@ -13,14 +13,14 @@ function calendarDate(iso) {
 }
 const sectionHead = (title, action = '') => `<div class="section-heading"><h2>${title}</h2>${action}</div>`;
 function metrics(data) {
-  const items = [['today','Para hoje','CalendarDays'], ['late','Em atraso','Clock3'], ['blocked','Bloqueadas','Lock']];
+  const items = [['today','Para hoje','CalendarDays','amber'], ['late','Em atraso','Clock3','red'], ['blocked','Bloqueadas','Lock','red']];
   return `<section class="dispatch-totals" aria-label="Encomendas">
     <button class="dispatch-open" data-act="dashboard-filter" data-filter="period" data-value="open" data-testid="dashboard-open">
       <span>Encomendas em aberto</span><strong>${data.counts.open}</strong>
       <span data-testid="dashboard-value">${money(data.open_value)} ${icon('ArrowUpRight',18)}</span>
       ${parcels}
     </button>
-    ${items.map(([period,title,symbol])=>`<button type="button" class="dispatch-count ${period}" data-act="dashboard-filter" data-filter="period" data-value="${period}" data-testid="dashboard-${period}">
+    ${items.map(([period,title,symbol,tone])=>`<button type="button" class="dispatch-count ${period}" data-act="dashboard-filter" data-filter="period" data-value="${period}" data-testid="dashboard-${period}" data-ink="${data.counts[period] > 0 ? tone : 'neutral'}">
       <span class="metric-icon">${icon(symbol,19)}</span><span class="metric-title">${title}</span>
       <strong>${data.counts[period] ?? 0}</strong>${icon('ArrowUpRight',18)}
     </button>`).join('')}
@@ -30,8 +30,8 @@ function metrics(data) {
 function balances(data) {
   const financial = data.financial;
   return `<section class="dashboard-section balances">${sectionHead('Valores e fechos')}
-    ${financial ? `<dl><div><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd></div>
-      <div><dt>Total recebido</dt><dd>${money(financial.paid_cents / 100)}</dd></div></dl>` : ''}
+    ${financial ? `<dl><div data-ink="${financial.open_balance>0?'amber':'neutral'}"><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd></div>
+      <div data-ink="${financial.paid_cents>0?'green':'neutral'}"><dt>Total recebido</dt><dd>${money(financial.paid_cents / 100)}</dd></div></dl>` : ''}
     <button class="month-count" data-act="dashboard-filter" data-filter="period" data-value="closed_month" data-testid="dashboard-closed_month">
       <span>Fechadas este mês<small>${data.counts.created_month} criadas este mês</small></span><strong>${data.counts.closed_month}</strong>${icon('ChevronRight',16)}
     </button></section>`;

@@ -16,7 +16,7 @@ não permite validar dependências reais e não serve para guardar dados de clie
 | 7 | Fornecedores | Média, mediana, pontualidade e dimensão da amostra; amostras limitadas às encomendas visíveis. Indicadores de danos, comunicações e receções parciais históricas ainda não são completos. |
 | 8 | Previsão | Mediana e alertas de histórico disponíveis; não são probabilidades calibradas. Não inferir ruturas ou prever operacionalmente sem dados de stock e qualidade suficientes. |
 | 9 | Finanças | Pagamentos/reembolsos manuais e idempotentes, saldos em cêntimos. Motor de impostos, margens, aprovações, reconciliação externa e faturação fiscal por integrar. |
-| 10 | Stock | Reservas sobre quantidades já recebidas por encomenda; não há reserva atómica entre encomendas sobre stock partilhado por armazém. |
+| 10 | Stock | Reservas por encomenda existentes. [Piloto de stock partilhado](STOCK-PARTILHADO.md) com reserva atómica e libertação no cancelamento em demonstração; sem operação real ou integração externa. |
 | 11 | Entregas | Agenda, modalidades e quantidades parciais. Capacidade, motor de reagendamentos, tentativas, delegação e prova de entrega por validar/estender. |
 | 12 | Orçamentos | Criação, edição, cancelamento, PDF e conversão idempotente. Conversões parciais e aprovações de desconto não foram verificadas. |
 | 13 | SAV | Devoluções e substituições registadas sem apagar o original. Fluxo integral de troca/reparação e compensações de cancelamento por completar. |

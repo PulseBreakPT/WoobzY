@@ -38,7 +38,7 @@ team team/members/{user_id} team/teams team/teams/{team_id}
 dashboard search notifications notifications/read shift-summary
 customers customers/{item_id} customers/{customer_id}/consent customers/{customer_id}/privacy-export
 suppliers suppliers/{item_id} suppliers/{supplier_id}/performance products products/{item_id}
-locations orders orders/{order_id} orders/{order_id}/status orders/{order_id}/progress
+locations inventory/{product_id} inventory/{product_id}/movement orders orders/{order_id} orders/{order_id}/status orders/{order_id}/progress
 orders/{order_id}/notes orders/{order_id}/payments orders/{order_id}/pdf orders/{order_id}/block
 orders/{order_id}/line-operation orders/{order_id}/template orders/bulk-status
 order-templates order-templates/{template_id} product-lookup order-assistance order-assistance/validate-items
@@ -67,6 +67,7 @@ def business_routes():
     from routes_commercial import router as commercial
     from routes_advanced import router as advanced
     from routes_order_assistance import router as assistance
+    from routes_inventory import router as inventory
 
     # Private in-process dispatcher. The authenticated owner exists only inside
     # the current snapshot. Never override dependencies on the production app.
@@ -80,7 +81,7 @@ def business_routes():
 
     inner.dependency_overrides[current_user] = owner
     local = APIRouter()
-    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance):
+    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory):
         local.routes.extend(r for r in router.routes if r.path.removeprefix("/api/") in ALLOWED)
     inner.include_router(local)
     return inner
@@ -201,6 +202,7 @@ def create_demo_app(root: Path):
         client = AsyncMongoMockClient()
         token = store.current.set(client["sandbox"])
         try:
+            await store.inventory.create_index([("tenant_id", 1), ("product_id", 1), ("location_id", 1)], unique=True)
             if op.state:
                 await restore(cipher, op.state, device)
             else:

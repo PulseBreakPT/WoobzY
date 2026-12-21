@@ -708,3 +708,73 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 @container workspace (max-width:540px) {
   .decision-action > div:first-child {flex-basis:100%}
 }
+
+.item-move-actions:empty {display:none}
+.item-move-actions {display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.stock-balances {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:7px;margin:12px 0}
+.stock-balances div {padding:8px 10px;background:var(--wash);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.stock-balances dt,.stock-recent small {color:var(--second);font-size:.8125rem}
+.stock-balances dd {margin:3px 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+.stock-dialog .field-help {margin:8px 0}
+.stock-dialog #stock-feedback:not(:empty) {margin-top:8px;font-weight:700}
+.stock-recent {margin-top:10px}
+.stock-recent summary {cursor:pointer;font-weight:700;min-height:44px;align-content:center}
+.stock-recent ol {padding-inline-start:20px;margin-block:0;overflow-wrap:anywhere}
+.stock-recent li {margin-bottom:5px}
+.stock-recent small {display:block}
+
+/* A cor reforça o significado escrito. As superfícies principais continuam neutras. */
+:root {--info-ink:#165580;--info-wash:#e8f3fa}
+:root[data-theme=dark] {--info-ink:#aedaff;--info-wash:#213748}
+[data-ink="neutral"] {--signal:var(--second);--signal-wash:var(--hover)}
+[data-ink="red"] {--signal:var(--red-ink);--signal-wash:var(--warm)}
+[data-ink="amber"] {--signal:var(--warning);--signal-wash:var(--warning-bg)}
+[data-ink="green"] {--signal:var(--success);--signal-wash:var(--positive-bg)}
+[data-ink="blue"] {--signal:var(--info-ink);--signal-wash:var(--info-wash)}
+.dispatch-count[data-ink] :is(.metric-title,strong,.metric-icon) {color:var(--signal)}
+.dispatch-count[data-ink] .metric-icon {background:var(--signal-wash)}
+.month-count strong {color:var(--success)}
+.schedule-row.today .schedule-state small {color:var(--warning);font-weight:700}
+.risk-list summary > .icon:first-child {color:var(--warning)}
+.risk-list summary b,
+.attention-link[data-value="stale"] b {color:var(--warning);background:var(--warning-bg)}
+.attention-link:is([data-value="no_due"],[data-value="none"]) b {color:var(--info-ink);background:var(--info-wash)}
+.attention-link[data-value="stale"] > .icon:first-child {color:var(--warning)}
+.attention-link:is([data-value="no_due"],[data-value="none"]) > .icon:first-child {color:var(--info-ink)}
+:is(.decision-panel,.order-next-action)[data-ink]:not([data-ink="neutral"]) .icon {color:var(--signal)}
+.order-next-action[data-ink] small {color:var(--signal)}
+.order-line.late {box-shadow:inset 3px 0 var(--red-ink)}
+.order-line.today {box-shadow:inset 3px 0 var(--warning)}
+.decision-context > summary {color:var(--signal,var(--second))}
+:is(.decision-dimensions,.item-balances,.stock-balances) > [data-ink]:not([data-ink="neutral"]) {box-shadow:inset 2px 0 var(--signal)}
+:is(.decision-dimensions,.item-balances,.stock-balances,.balances,.payment-balance) [data-ink] dd {color:var(--signal)}
+.workspace .payment-balance .detail-grid > [data-ink="neutral"] dd {color:var(--second)}
+.fulfilment strong {color:var(--mark)}
+@media (forced-colors:active) {
+  :is(.decision-dimensions,.item-balances,.stock-balances) > [data-ink] {box-shadow:none}
+  .order-line:is(.late,.today) {box-shadow:none}
+}
+
+/* Painel inspirado em briefings de operação: números dourados, títulos recortados
+   a vermelho e listas em papel quente, sem pintar a grelha inteira. */
+.dispatch-open strong {
+  color:var(--yellow);
+  font-size:clamp(2.4rem,4.2vw,3.8rem);
+}
+.dispatch-open span:last-of-type {color:#f5eede}
+.dispatch-open::before {
+  content:"";position:absolute;inset:0 auto auto 0;width:clamp(40px,10%,88px);
+  height:3px;background:var(--yellow);border-radius:0 0 4px 0;
+}
+:is(.dashboard-section,.workspace .page-section) .section-heading > h2 {
+  border-inline-start:3px solid var(--red-ink);
+  padding-inline-start:9px;
+}
+.deadline-table > .schedule-row:nth-of-type(even):not(:hover):not(:focus-visible) {
+  background:var(--stripe);
+}
+@container workspace (min-width:711px) {
+  .order-entry:nth-child(even) > .order-line:not(:hover):not(:focus-visible) {
+    background:var(--stripe);
+  }
+}
