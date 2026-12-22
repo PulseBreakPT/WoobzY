@@ -1,7 +1,7 @@
 import {lineSubtotal,lineRoundingNote} from './order-wizard-model.js';
 import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {api,download,query} from '../api.js';
-import {badge,button,field,html,icon,pageHeading,select,createButton,searchBox,moreActions,glyph} from '../ui.js';
+import {badge,button,field,html,icon,pageHeading,select,createButton,searchBox,moreActions} from '../ui.js';
 import {dateTime,localDate,money,quantity} from '../model.js';
 import {checkbox,form,pager,recordList,textarea,textField} from './shared.js';
 import {openOrderEditor} from './order-editor.js';
@@ -12,7 +12,7 @@ const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
   const active=f.state || '', filters=Boolean(active || f.q);
-  return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
+  return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',app.can('order:create')?createButton('quote-new','orçamento'):'',{variant:'directory-heading'}) +
     `<section class="queue-tools" aria-label="Consulta de orçamentos">
       <div class="period-switch quote-states" role="group" aria-label="Filtrar orçamentos por estado">
       ${[['','Todos'],...Object.entries(states),['expiring','A expirar'],['expired','Validade expirada'],['no_validity','Sem validade']].map(([key,title])=>
@@ -27,7 +27,7 @@ export function quoteList(app) {
       <span class="record-main"><strong>${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>
       <span class="quote-date">${icon('CalendarDays',15)}${active==='expiring'&&q.valid_until?'Válido até '+html(localDate(q.valid_until)):q.due_date?'Prazo '+html(localDate(q.due_date)):'Sem prazo'}</span>
       ${badge(q.validity_expired?'Validade expirada':states[q.state],q.validity_expired?'red':tones[q.state])}<strong>${money(q.total)}</strong>${icon('ChevronRight',16)}
-    </button>`,'orçamentos')+
+    </button>`,'orçamentos',{symbol:'FileText',searched:filters})+
     pager('quote-page',f.offset||0,d.total);
 }
 export function quoteDetail(app) {
@@ -38,9 +38,24 @@ export function quoteDetail(app) {
   const action = editable && q.validity_expired ? button('quote-validity-edit','Rever validade','CalendarDays','primary') :
     (editable || (q.can_edit && q.state==='converting')) ? button('quote-convert','Converter em encomenda','Check','primary') :
     q.order_id ? button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id) : '';
+  const items=q.items||[], facts=[
+    ['Prazo previsto',localDate(q.due_date)||'Sem prazo','neutral','CalendarDays'],
+    ['Válido até',localDate(q.valid_until)||'Por definir',q.validity_expired?'red':q.valid_until?'neutral':'amber','History'],
+    ['Total',money(q.total),'neutral','FileText']];
+  const details=[...contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>[label,contactFactValue(label,value)]),
+    ['Estabelecimento',html(q.location_name||'Sem estabelecimento')], ...(q.notes?[['Notas',html(q.notes)]]:[])];
   return `<div class="record-actions">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
-    pageHeading(q.title || q.number,q.number,'',{section:'Orçamentos',variant:'quote-detail-heading'}) +
-    `<div class="tags">${badge(states[q.state],tones[q.state])}${q.validity_expired?badge('Validade expirada','red'):''}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Válido até</dt><dd>${html(localDate(q.valid_until)||'Sem validade definida')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${lineRoundingNote(q.items)}${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${lineSubtotal(i)}</strong></div>`,'artigos')}</section>`;
+    `<section class="dossier-cover quote-cover"><div class="dossier-masthead">
+      <header class="order-identity">
+        <h1 data-testid="page-title">${html(q.title || q.number)}</h1>
+        <p class="dossier-client">${icon('Contact',17)}<span><small>Cliente</small> <strong>${html(q.customer_name||'Sem cliente')}</strong></span></p>
+        <div class="dossier-id-line"><p>${html(q.number)}</p>${badge(states[q.state],tones[q.state])}${q.validity_expired?badge('Validade expirada','red'):''}</div>
+      </header>
+      <div class="dossier-keys"><dl class="dossier-facts">${facts.map(([label,value,tone,symbol])=>`<div data-ink="${tone}"><dt>${icon(symbol,16)}${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl></div>
+    </div></section>
+    <div class="quote-body"><section class="page-section"><div class="section-heading"><h2>Artigos</h2><span class="field-help">${items.length} ${items.length===1?'linha':'linhas'}</span></div>${lineRoundingNote(items)}${recordList(items,i=>`<div class="record-row quote-line"><span class="record-main">${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${lineSubtotal(i)}</strong></div>`,'artigos')}
+      ${items.length?`<p class="quote-total"><span>Total</span><strong>${money(q.total)}</strong></p>`:''}</section>
+    <section class="page-section"><h2>Dados do orçamento</h2><dl class="fact-list">${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></section></div>`;
 }
 export function paymentOptions(order,rawKind,movements=[]) {
   const values = order.payment;

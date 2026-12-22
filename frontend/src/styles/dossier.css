@@ -5,7 +5,7 @@
 .dossier-masthead{display:grid;grid-template:"id keys" auto "focus focus" auto/minmax(0,1fr) auto}
 .order-identity{grid-area:id;display:grid;align-content:start;gap:10px;min-width:0;padding:28px 32px 26px}
 .dossier-id-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.dossier-id-line>strong{padding:4px 10px;border:1.5px solid var(--ink);border-radius:var(--r-sm);font:600 1.0625rem/1.2 var(--display);letter-spacing:.02em}
+.dossier-id-line>:is(strong,p){padding:4px 10px;border:1.5px solid var(--ink);border-radius:var(--r-sm);font:600 1.0625rem/1.2 var(--display);letter-spacing:.02em}
 .order-identity h1{max-width:26ch}
 .dossier-client{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .dossier-client strong{color:var(--ink)}
@@ -115,7 +115,7 @@
 .dossier-note p{font-size:var(--t-base)}
 
 @container workspace (max-width:72rem){.dossier-masthead{grid-template:"id" "keys" "focus"/minmax(0,1fr)}.order-identity{padding-bottom:18px}.order-identity h1{max-width:none}.dossier-keys{padding:0 32px 24px}.dossier-body{--rail:300px}.item-progress{grid-template-columns:minmax(0,1fr)}.item-balances>div:first-child{padding-left:0;border:0}}
-@container workspace (max-width:56rem){.dossier-stage.dossier-stage{float:none;width:100%}.item-progress{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.item-balances>div:first-child{padding-left:16px;border-left:var(--line)}}
+@container workspace (max-width:56rem){.decision-states>div{flex:1 1 auto;padding-inline:14px}.decision-states dd{overflow-wrap:break-word}.dossier-stage.dossier-stage{float:none;width:100%}.item-progress{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.item-balances>div:first-child{padding-left:16px;border-left:var(--line)}}
 @container workspace (max-width:42rem){
   .dossier-masthead{grid-template:"id" "focus" "keys"/minmax(0,1fr)}
   .order-identity{padding:20px var(--pad)}

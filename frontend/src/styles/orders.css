@@ -1,5 +1,5 @@
 /* Lista de encomendas: um livro de carga, lido da data para o valor. */
-.order-controls,.queue-tools{display:grid;gap:14px;min-width:0}
+.order-controls,.queue-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
 .queue-situations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
 .queue-situations button{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:68px;padding:12px 20px;border-left:var(--hair)}
 .queue-situations button:first-child{border-left:0}
@@ -94,9 +94,16 @@
   .order-next-action{display:flex;flex-wrap:wrap;align-items:center;margin-top:6px}
   .fulfilment{margin-left:calc(var(--pad) + 192px)}
 }
+@container workspace (max-width:56rem){
+  .book-head,.order-line{--cols:172px minmax(0,1fr) 88px 16px}
+  .book-head>:nth-child(3){display:none}
+  .order-line{grid-template-areas:"due id price go" "due name price go" "due client price go" "due track track track" "due next next next";grid-template-rows:repeat(5,auto)}
+  .order-tracking{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:6px}
+  .order-next-action{margin-top:4px}
+}
 @container workspace (max-width:50rem){
   .list-controls{grid-template-columns:minmax(0,1fr) auto auto}
-  .record-search{grid-column:1/-1}
+  .list-controls>.record-search{grid-column:1/-1}
   .queue-sort label{justify-content:flex-start}
 }
 @container workspace (max-width:44rem){

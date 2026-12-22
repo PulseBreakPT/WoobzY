@@ -98,7 +98,7 @@ export function onViewportChange(reposition) {
 // Ferramentas secundárias abrem no diálogo comum. A lista mantém as permissões da vista.
 export function moreActions(contents, title = 'Mais ações') {
   if (!contents) return '';
-  return `<span class="action-menu">${button('show-tools','Mais','Ellipsis','secondary tools-trigger','','',`aria-label="${html(title)}" aria-haspopup="dialog"`)}<template>${contents}</template></span>`;
+  return `<span class="action-menu">${button('show-tools','Mais','Ellipsis','secondary tools-trigger','','',`title="${html(title)}" aria-label="${html(title)}" aria-haspopup="dialog"`)}<template>${contents}</template></span>`;
 }
 
 export function createButton(action, noun, item = '') {
