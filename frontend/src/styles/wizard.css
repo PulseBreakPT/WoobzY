@@ -1,7 +1,7 @@
 /* Criar e editar encomendas: uma folha só. Quem, quando, o quê; o total soma-se sozinho em baixo. */
 dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980px);scroll-padding-bottom:130px}
 .order-editor .modal-body{gap:0;padding-block:0}
-#order-save{display:block}
+:is(#order-save,#catalog-batch){display:block}
 .order-sheet{display:grid;gap:26px;grid-template-columns:minmax(0,1fr);padding-block:22px 28px}
 .order-basics{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px 16px;align-items:start}
 .order-basics>*{display:grid;gap:4px;min-width:0;align-content:start}
@@ -36,11 +36,11 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .order-table-frame{overflow:clip;border:var(--line);border-radius:var(--r-lg)}
 .order-table{width:100%;table-layout:fixed;border-collapse:collapse}
 .order-table th{padding:10px 12px;background:var(--inset);border-bottom:var(--line);font-size:var(--t-sm);font-weight:600;text-align:left;color:var(--second)}
-.order-table th:nth-child(1){width:196px}
-.order-table th:nth-child(3){width:106px}
-.order-table th:nth-child(4),.order-table th:nth-child(5){width:122px}
-.order-table th:nth-child(6){width:92px}
-.order-table th:is(:nth-child(3),:nth-child(4),:nth-child(5)){text-align:right}
+#order-items th:nth-child(1){width:196px}
+#order-items th:nth-child(3){width:106px}
+#order-items th:nth-child(4),#order-items th:nth-child(5){width:122px}
+#order-items th:nth-child(6){width:92px}
+#order-items th:is(:nth-child(3),:nth-child(4),:nth-child(5)){text-align:right}
 .order-table td{padding:0;vertical-align:top;border-left:var(--hair)}
 .order-table td:is(:first-child,.cell-actions){border-left:0}
 .order-row+.order-row{border-top:var(--hair)}
@@ -62,7 +62,8 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .row-note:empty{display:none}
 .row-note .btn{min-height:28px;padding:2px 6px;font-size:inherit}
 .has-issue .row-note{color:var(--red-ink);font-weight:600}
-:is(.cell-qty,.cell-price) input{text-align:right;font-variant-numeric:tabular-nums}
+.cell-number{text-align:right!important}
+:is(.cell-qty,.cell-price,.cell-number) input{text-align:right;font-variant-numeric:tabular-nums}
 .order-table .cell-total{padding:13px 12px;text-align:right;overflow-wrap:anywhere}
 .cell-total strong{font-weight:700;font-variant-numeric:tabular-nums}
 .cell-actions{white-space:nowrap;text-align:right}
@@ -78,6 +79,11 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .product-options small{font-size:var(--t-sm);color:var(--muted)}
 .product-options small:empty{display:none}
 .product-options b{flex:none;font-weight:650;font-variant-numeric:tabular-nums}
+
+/* Criar clientes, fornecedores, produtos e serviços: a mesma tabela com outras colunas. */
+.entry-common{max-width:22rem}
+.has-duplicate .row-note{color:var(--warning);font-weight:600}
+.entry-table .row-more td>div{grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr))}
 
 /* O resto existe, mas não atrasa quem só quer registar um pedido. */
 .order-more{border-block:var(--line)}
@@ -136,6 +142,10 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
   .order-row :is(.cell-qty,.cell-price,.cell-total){grid-column:span 2}
   .order-table input[data-cell]:not(.row-more *){min-height:46px;padding:10px 12px;border-color:color-mix(in srgb,var(--field) 72%,var(--paper));border-radius:var(--r-md);background:var(--paper)}
   .cell-ean .icon-btn{top:2px;right:2px}
+  .entry-table .cell-name{grid-column:1/-1;order:-1;padding-right:88px}
+  .entry-table .order-row>tr:first-child{grid-template-columns:repeat(var(--fields),minmax(0,1fr))}
+  .entry-table .cell-field::before{content:attr(data-label);display:block;margin-bottom:3px;font-size:var(--t-sm);font-weight:600;text-align:left;color:var(--second)}
+  .entry-table .is-blank:last-child:not(:first-of-type) .cell-field:not(.is-ean13){display:none}
   .row-note{padding:6px 0 0;margin:0}
   .order-table .cell-total{padding:0}
   .cell-total strong{display:grid;align-items:center;min-height:46px;justify-content:end}
@@ -148,7 +158,9 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 @media (max-width:640px){
   .order-row :is(.cell-ean,.cell-name){grid-column:1/-1}
   .order-row .cell-ean{padding-right:88px}
-  .order-row .cell-name,.is-blank:last-child .cell-ean{padding-right:0}
+  .order-row .cell-name:not(.entry-table *),.is-blank:last-child .cell-ean{padding-right:0}
+  .entry-table:not(.is-servicos) .order-row>tr:first-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .is-clientes .is-email{grid-column:1/-1;order:1}
   .cell-ean:has(.icon-btn) .icon-btn{right:90px}
   .is-blank:last-child .cell-ean .icon-btn{right:2px}
   .row-more td>div,.order-new-customer{grid-template-columns:minmax(0,1fr)}
@@ -156,8 +168,8 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 @media (max-width:640px){
   dialog.order-editor:not(.drawer){height:100dvh;max-height:none;border-radius:0}
   .order-editor .modal-head{padding-top:calc(8px + env(safe-area-inset-top))}
-  .order-editor .modal-body:has(#order-save){display:flex;flex-direction:column;min-height:calc(100dvh - 60px)}
-  .order-editor #order-save{flex:1;display:flex;flex-direction:column}
+  .order-editor .modal-body:has(.order-sheet){display:flex;flex-direction:column;min-height:calc(100dvh - 60px)}
+  .order-editor :is(#order-save,#catalog-batch){flex:1;display:flex;flex-direction:column}
   dialog.order-editor{scroll-padding-bottom:200px}
   .order-sheet{flex:1;align-content:start;padding-top:18px}
   .order-basics>*{grid-column:1/-1!important}

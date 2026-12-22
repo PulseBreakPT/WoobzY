@@ -215,6 +215,16 @@
         "Total sempre visível no rodapé, calculado pela soma dos artigos. Nunca é um campo editável."
       ]
     },
+    "catalog_creation_table": {
+      "path": "/app/frontend/src/app/pages/catalog-table.js",
+      "css_files": [
+        "/app/frontend/src/styles/wizard.css"
+      ],
+      "enhancements": [
+        "Clientes, fornecedores, produtos e serviços criam-se na mesma tabela das encomendas: várias linhas de uma vez, Enter para avançar e colar do Excel.",
+        "Valida EAN e NIF, reconhece empresas e assinala registos repetidos antes de guardar."
+      ]
+    },
     "commercial_quotes_and_payments": {
       "path": "/app/frontend/src/app/pages/commercial.js",
       "css_files": [

@@ -33,6 +33,11 @@ SORTS = {
 }
 
 
+def locked_quantity(item: dict) -> float:
+    """Quantidade que já prende a linha: a recebida ou, num serviço, a realizada."""
+    return item.get("delivered_qty" if item.get("service") else "received_qty", 0) or 0
+
+
 class ItemIn(BaseModel):
     line_id: Optional[str] = Field(None, max_length=64)
     supplier_due: Optional[str] = None
@@ -311,8 +316,11 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         if item.get("supplier_id") and item["supplier_id"] not in item_suppliers:
             not_found("Fornecedor do artigo")
         item["supplier_name"] = item_suppliers.get(item.get("supplier_id"), "")
-        if item.get("product_id") and not await p.repo("products").find_one({"id": item["product_id"]}, projection={"id": 1}):
+        product = await p.repo("products").find_one({"id": item["product_id"]}, projection={"id": 1, "type": 1}) if item.get("product_id") else None
+        if item.get("product_id") and not product:
             not_found("Produto")
+        # Um serviço não chega de um fornecedor: não há receção a confirmar.
+        item["service"] = bool(product and product.get("type") == "service")
     previous = progress((old or {}).get("items", []), (old or {}).get("delivery_completed", False))
     by_line = {i["line_id"]: i for i in previous if i.get("line_id")}
     used = set()
@@ -328,12 +336,12 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
             raise HTTPException(422, "Artigo repetido na edição.")
         if prior and prior.get("line_id"):
             used.add(prior["line_id"])
-        if prior and prior["received_qty"] and any(prior.get(k) != item.get(k) for k in ("name", "sku", "ean13", "product_id", "supplier_id")):
+        if prior and locked_quantity(prior) and any(prior.get(k) != item.get(k) for k in ("name", "sku", "ean13", "product_id", "supplier_id")):
             raise HTTPException(422, "Não é possível substituir um artigo já recebido.")
         item["line_id"] = (prior or {}).get("line_id") or new_id()
         if item.get("supplier_due") and not valid_date(item["supplier_due"]):
             raise HTTPException(422, "Prazo do fornecedor inválido.")
-        item["received_qty"] = (prior or {}).get("received_qty", 0)
+        item["received_qty"] = item["qty"] if item["service"] else (prior or {}).get("received_qty", 0)
         # A completion date belongs to the quantity that was fully received.
         # Increasing the order reopens its reception; a later confirmation
         # must record the new completion, not reuse the previous date.
@@ -352,7 +360,7 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
                 raise ValueError("Quantidades incompatíveis com reservas ou devoluções registadas.")
         except ValueError as exc:
             raise HTTPException(422, str(exc))
-    if any(i.get("line_id") and i["received_qty"] and i["line_id"] not in used for i in previous):
+    if any(i.get("line_id") and locked_quantity(i) and i["line_id"] not in used for i in previous):
         raise HTTPException(422, "Não pode remover artigos já recebidos. Corrija primeiro as quantidades na ficha.")
     amount = sum((Decimal(str(i["qty"])) * Decimal(str(i["unit_price"])) for i in items), Decimal(0)) if items else Decimal(str(body.total or 0))
     total = float(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
@@ -774,7 +782,7 @@ async def cancel_order(order_id: str, body: CancelOrderIn, p: Principal = Depend
     if order.get("paid_cents", 0):
         raise HTTPException(409, "Há pagamentos registados. Regularize o valor manualmente antes de cancelar.")
     if order.get("delivery_completed") or any(
-        item.get("received_qty", 0) or item.get("delivered_qty", 0) or item.get("reserved_qty", 0)
+        locked_quantity(item) or item.get("delivered_qty", 0) or item.get("reserved_qty", 0)
         for item in order.get("items", [])
     ):
         raise HTTPException(409, "Há quantidades recebidas, entregues ou reservadas nesta ficha. Trate a ocorrência antes de cancelar.")
@@ -804,6 +812,8 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
     if body.index >= len(items):
         not_found("Artigo")
     item = items[body.index]
+    if item.get("service"):
+        body.received_qty = item["qty"]
     try:
         validate_progress(item["qty"], body.received_qty, body.delivered_qty)
     except ValueError as exc:

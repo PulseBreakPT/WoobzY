@@ -51,8 +51,8 @@ export function progressForm(item,pickup) {
   return form('progress-save',`
     <p><strong>${html(item.name)}</strong> · ${quantity(total)} encomendadas</p>
     <p class="field-help">Indica os totais acumulados deste artigo, não apenas a quantidade deste movimento.</p>
-    <div class="form-grid">${field('received_qty','Total recebido',receive,attrs())}
-    ${field('delivered_qty',pickup?'Total levantado':'Total entregue',done,attrs(returned>0?returned:0))}</div>
+    <div class="form-grid">${item.service?`<input type="hidden" name="received_qty" value="${total}">`:field('received_qty','Total recebido',receive,attrs())}
+    ${field('delivered_qty',item.service?'Total realizado':pickup?'Total levantado':'Total entregue',done,attrs(returned>0?returned:0))}</div>
     ${returned>0?`<p class="field-help">Devoluções já registadas neste artigo: <strong>${quantity(returned)}</strong>.</p>`:''}
     <p class="state-caption" role="status" data-progress-preview data-testid="progress-preview">Nenhuma alteração às quantidades.</p>
     ${Object.keys(shortcuts).length?`<p class="field-help">Usa os atalhos só depois de conferir as quantidades. Apenas preenchem o formulário.</p>

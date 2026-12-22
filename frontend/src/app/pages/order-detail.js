@@ -24,12 +24,12 @@ function quantityMeter(label, value, total) {
 function itemDetails(app, item, i, stats) {
   const {order} = app.orderDetail, supplier = stats[item.supplier_id];
   const received = Number(item.received_qty || 0), done = Number(item.delivered_qty || 0);
-  const counts = [['Disponível',received-done,'green'],['Por receber',Number(item.qty)-received,'amber'],
+  const counts = item.service ? [['Por realizar',Number(item.qty)-done,'amber']] : [['Disponível',received-done,'green'],['Por receber',Number(item.qty)-received,'amber'],
     [order.delivery_required===false?'Por levantar':'Por entregar',Number(item.qty)-done,'amber']];
   const codes = [item.ean13 ? 'EAN13 ' + item.ean13 : '',item.sku ? 'SKU ' + item.sku : ''].filter(Boolean).join(' · ');
   const info = [
     codes,
-    item.supplier_name || 'Fornecedor por definir',
+    item.supplier_name || (item.service ? 'Serviço' : 'Fornecedor por definir'),
     item.supplier_due ? 'Receção prevista a ' + localDate(item.supplier_due) : '',
     supplier?.sample ? `${supplier.late} em atraso num total de ${supplier.sample} ${supplier.sample===1?'receção':'receções'}` : '',
     supplier?.lead_sample ? `Prazo médio de ${quantity(supplier.lead_days_total/supplier.lead_sample)} dias em ${supplier.lead_sample} ${supplier.lead_sample===1?'receção':'receções'}` : ''
@@ -42,23 +42,23 @@ function itemDetails(app, item, i, stats) {
     <strong class="item-price">${lineSubtotal(item)}</strong>
     <div class="item-progress">
       <div class="item-counts">
-        ${quantityMeter('Recebidas',item.received_qty,item.qty)}
-        ${quantityMeter(order.delivery_required===false?'Levantadas':'Entregues',item.delivered_qty,item.qty)}
+        ${item.service ? '' : quantityMeter('Recebidas',item.received_qty,item.qty)}
+        ${quantityMeter(item.service ? 'Realizadas' : order.delivery_required===false?'Levantadas':'Entregues',item.delivered_qty,item.qty)}
       </div>
       ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count,tone])=>
         `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
     </div>
-    <details class="supplier-info"><summary>Fornecedor e opções do artigo ${icon('ChevronDown',16)}</summary>
+    <details class="supplier-info"><summary>${item.service ? 'Opções do serviço' : 'Fornecedor e opções do artigo'} ${icon('ChevronDown',16)}</summary>
       <div class="order-item-context">${info.map(label=>`<small>${html(label)}</small>`).join('')}
         ${item.storage_position ? `<small><strong>${received>done?'Localização interna':'Última localização registada'}:</strong> ${html(item.storage_position)}</small>` : ''}
-        ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && (received>done || item.storage_position) ?
+        ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && !item.service && (received>done || item.storage_position) ?
           button('order-storage-position',received>done?(item.storage_position?'Alterar localização':'Localizar artigo'):'Remover localização','MapPin','secondary',i) : ''}
-        ${canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','secondary',i) : ''}
+        ${!item.service && canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','secondary',i) : ''}
         ${lineControls(app,item,i)}</div>
     </details>
     <div class="item-move-actions">
       ${order.can_edit && !order.is_closed ? button('order-progress','Atualizar quantidades','Check','secondary',i) : ''}
-      ${app.session.tenant.shared_inventory===true && order.location_id && item.line_id && item.product_id ?
+      ${app.session.tenant.shared_inventory===true && order.location_id && item.line_id && item.product_id && !item.service ?
         button('stock-line','Stock e reserva','Package','secondary','',item.line_id) : ''}
     </div>
   </div>`;

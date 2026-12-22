@@ -30,7 +30,7 @@ export function mountApp(host, bridge) {
   const abort = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
-    produtos:catalog.produtos, equipa:team, definicoes:settings};
+    produtos:catalog.produtos, servicos:catalog.servicos, equipa:team, definicoes:settings};
   const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
   let routeHash;

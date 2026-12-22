@@ -2,7 +2,7 @@
 
 import csv
 import io
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -13,7 +13,7 @@ from commercial import outstanding_cents_expr, outstanding_orders_filter
 from core import day, new_id, now_iso, db
 from operational import risk, rules
 from decision import decide
-from routes_catalog import SPECS
+from routes_catalog import SPECS, typed
 from contact_search import catalog_query, order_search_parts
 from routes_orders import SORTS, decorate, load_order, order_query
 
@@ -109,16 +109,17 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
 async def search(q: str = Query("", max_length=120), p: Principal = Depends(current_principal)):
     tokens = order_search_parts(q)
     if not tokens:
-        return {"orders": [], "customers": [], "suppliers": [], "products": []}
-    result = {"orders": [], "customers": [], "suppliers": [], "products": []}
+        return {"orders": [], "customers": [], "suppliers": [], "products": [], "services": []}
+    result = {"orders": [], "customers": [], "suppliers": [], "products": [], "services": []}
     if p.can("order:read"):
         rows = await p.repo("orders").find({"$and": [*tokens, p.order_scope()] if p.order_scope() else tokens},
                                            sort=SORTS["due"], limit=8)
         result["orders"] = await decorate(p, rows)
     if p.can("catalog:read"):
-        for kind in ("customers", "suppliers", "products"):
-            rows = await p.repo(kind).find(catalog_query(kind, q), sort=[("name", 1)], limit=5)
-            result[kind] = [{k: r.get(k, "") for k in ("id", "name", "email", "phone", "sku")} for r in rows]
+        for key, kind, type_ in (("customers", "customers", ""), ("suppliers", "suppliers", ""),
+                                 ("products", "products", "product"), ("services", "products", "service")):
+            rows = await p.repo(kind).find(typed(catalog_query(kind, q), kind, type_), sort=[("name", 1)], limit=5)
+            result[key] = [{k: r.get(k, "") for k in ("id", "name", "email", "phone", "sku")} for r in rows]
     return result
 
 
@@ -305,10 +306,13 @@ EXPORTS = {
 
 @router.get("/export/{kind}.csv")
 async def export_catalog(kind: str, q: Optional[str] = Query("", max_length=120),
+                         type: Literal["", "product", "service"] = "",
                          p: Principal = Depends(require("catalog:export"))):
     if kind not in SPECS:
         raise HTTPException(404, "Exportação não encontrada.")
     name, columns = EXPORTS[kind]
-    rows = await p.repo(kind).find(catalog_query(kind, q), sort=[("name", 1)], limit=5000)
+    if kind == "products" and type == "service":
+        name, columns = "servicos", [column for column in columns if column[1] != "ean13"]
+    rows = await p.repo(kind).find(typed(catalog_query(kind, q), kind, type), sort=[("name", 1)], limit=5000)
     data = [[_number(r.get(key)) if key == "price" else r.get(key, "") for _, key in columns] for r in rows]
     return _csv(f"{name}-{day(_tz(p))}.csv", [label for label, _ in columns], data)

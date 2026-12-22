@@ -1,8 +1,13 @@
 """Clientes, fornecedores e produtos: as três listas partilham as mesmas regras."""
 
+import json
 import re
+import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
+
+from pydantic import BaseModel, Field
 
 from authz import Principal, forbid, not_found, require
 from core import fold, new_id, now_iso
@@ -111,7 +116,11 @@ async def _clean(p: Principal, kind: str, body: dict) -> dict:
     if not doc["name"]:
         raise HTTPException(422, "Indique o nome.")
     if kind == "products":
-        doc["ean13"] = validate_ean13(doc["ean13"])
+        service = body.get("type") or "product"
+        if service not in ("product", "service"):
+            raise HTTPException(422, "Indique se é um produto ou um serviço.")
+        doc["type"] = service
+        doc["ean13"] = "" if service == "service" else validate_ean13(doc["ean13"])
         try:
             price = round(float(body.get("price") or 0), 2)
         except (TypeError, ValueError):
@@ -128,6 +137,51 @@ async def _clean(p: Principal, kind: str, body: dict) -> dict:
     return doc
 
 
+def typed(query: dict, kind: str, value: str) -> dict:
+    """Produtos e serviços partilham o catálogo; os registos antigos, sem tipo, são produtos."""
+    if kind != "products" or not value:
+        return query
+    condition = {"type": "service"} if value == "service" else {"type": {"$ne": "service"}}
+    return {"$and": [query, condition]} if query else condition
+
+
+class BatchIn(BaseModel):
+    request_id: str = Field(min_length=16, max_length=64, pattern=r"^[a-zA-Z0-9._-]+$")
+    items: list[dict] = Field(min_length=1, max_length=100)
+    confirm_duplicates: bool = False
+
+
+def _digits(value) -> str:
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def _identity(kind: str, doc: dict) -> list[tuple]:
+    """O que identifica um registo, já sem diferenças de escrita: (campo, valor)."""
+    if kind == "products":
+        values = [("EAN", doc.get("ean13")), ("referência", fold(doc.get("sku"))),
+                  ("designação", f"{doc.get('type') or 'product'}:{fold(doc['name'])}")]
+    else:
+        phone = _digits(doc.get("phone"))
+        values = [("NIF", re.sub(r"^pt|[\s.-]", "", fold(doc.get("tax_id")))), ("email", fold(doc.get("email"))),
+                  ("telefone", phone[-9:] if len(phone) >= 9 else ""), ("nome", fold(doc["name"]))]
+    return [(label, value) for label, value in values if value]
+
+
+def _duplicates(kind: str, docs: list[dict], existing: list[dict]) -> list[dict]:
+    seen, found = {}, []
+    for row in existing:
+        for key in _identity(kind, row):
+            seen.setdefault(key, {"name": row["name"], "line": None})
+    for index, doc in enumerate(docs):
+        keys = _identity(kind, doc)
+        match = next((key for key in keys if key in seen), None)
+        if match:
+            found.append({"index": index, "field": match[0], **seen[match]})
+        for key in keys:
+            seen.setdefault(key, {"name": doc["name"], "line": index + 1})
+    return found
+
+
 def _view(doc: dict) -> dict:
     return {k: v for k, v in doc.items() if k not in ("search", "tenant_id", "consent_history")}
 
@@ -137,8 +191,9 @@ def register(kind: str):
 
     @router.get(f"/{kind}", name=f"list_{kind}")
     async def list_items(q: str = Query("", max_length=120), limit: int = Query(50, ge=1, le=500),
-                         offset: int = Query(0, ge=0), p: Principal = Depends(require("catalog:read"))):
-        query = catalog_query(kind, q)
+                         offset: int = Query(0, ge=0), type: Literal["", "product", "service"] = "",
+                         p: Principal = Depends(require("catalog:read"))):
+        query = typed(catalog_query(kind, q), kind, type)
         repo = p.repo(kind)
         rows = await repo.find(query, sort=[("name", 1)], skip=offset, limit=limit)
         return {"items": [_view(r) for r in rows], "total": await repo.count(query)}
@@ -149,6 +204,30 @@ def register(kind: str):
                "created_at": now_iso(), "updated_at": now_iso()}
         await p.repo(kind).insert(doc)
         return _view(doc)
+
+    @router.post(f"/{kind}/batch", name=f"create_{kind}_batch")
+    async def create_batch(body: BatchIn, p: Principal = Depends(require(spec["create"]))):
+        """Cria todas as linhas ou nenhuma. Repetir o mesmo pedido não duplica registos."""
+        docs = []
+        for index, item in enumerate(body.items):
+            try:
+                doc = await _clean(p, kind, item)
+            except HTTPException as error:
+                raise HTTPException(error.status_code, f"Linha {index + 1}: {error.detail}") from error
+            seed = json.dumps([p.tenant_id, p.user_id, body.request_id, index, doc], sort_keys=True, ensure_ascii=False)
+            docs.append({"id": str(uuid.uuid5(uuid.NAMESPACE_OID, seed)), **doc})
+        ids = [doc["id"] for doc in docs]
+        saved = {row["id"] for row in await p.repo(kind).find({"id": {"$in": ids}}, projection={"id": 1}, limit=100)}
+        fresh = [doc for doc in docs if doc["id"] not in saved]
+        if fresh and not body.confirm_duplicates:
+            fields = {key: 1 for key in ("id", "name", "ean13", "sku", "type", "tax_id", "email", "phone")}
+            existing = await p.repo(kind).find({"id": {"$nin": ids}}, projection=fields, limit=20000)
+            duplicates = _duplicates(kind, docs, existing)
+            if duplicates:
+                return {"created": 0, "duplicates": duplicates}
+        now = now_iso()
+        await p.repo(kind).insert_many([{**doc, "created_by": p.user_id, "created_at": now, "updated_at": now} for doc in fresh])
+        return {"created": len(docs), "duplicates": []}
 
     @router.put(f"/{kind}/{{item_id}}", name=f"update_{kind}")
     async def update_item(item_id: str, body: dict = Body(...), p: Principal = Depends(require("catalog:write"))):
@@ -164,6 +243,10 @@ def register(kind: str):
                 raise HTTPException(409, "Outra alteração foi guardada. Fecha e reabre a ficha para rever a versão mais recente.")
             match["updated_at"] = version
             body = {**previous, **body}
+        if kind == "products":
+            # O tipo fica decidido na criação: as encomendas já dependem dele.
+            current = await repo.find_one(match) or {}
+            body = {**body, "type": current.get("type", "product")}
         changes = {**await _clean(p, kind, body), "updated_at": now_iso()}
         result = await repo.update_one(match, {"$set": changes})
         if not result.matched_count:

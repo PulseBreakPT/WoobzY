@@ -7,7 +7,7 @@ import {nav,canPage} from './shell.js';
 let timer, ticket = 0;
 const kinds = {deadlines:['Clock3','red'], assigned:['UserRound','neutral'], status:['Flag','amber'], notes:['MessageSquare','neutral']};
 const groups = [
-  ['customers','Clientes','Contact','clientes'], ['suppliers','Fornecedores','Truck','fornecedores'], ['products','Produtos','Tag','produtos']
+  ['customers','Clientes','Contact','clientes'], ['suppliers','Fornecedores','Truck','fornecedores'], ['products','Produtos','Tag','produtos'], ['services','Serviços','Wrench','servicos']
 ];
 
 function pageLinks(app,term) {
@@ -41,7 +41,7 @@ export function searchResults(app, term, data) {
     }).join('')}
     ${data.orders.length===8 ? button('find-all','Ver todas as encomendas encontradas','ArrowUpRight','text-btn') : ''}
   </section>` : '';
-  const records = groups.map(([key,title,ic,page])=>data[key].length ? `<section class="search-group"><h3>${title} <b>${data[key].length}</b></h3>
+  const records = groups.map(([key,title,ic,page])=>data[key]?.length ? `<section class="search-group"><h3>${title} <b>${data[key].length}</b></h3>
     ${data[key].map(r=>`<button class="result find-record" data-act="search-record" data-value="${page}" data-id="${html(r.id)}" data-testid="search-${key}-${html(r.id)}">
       ${icon(ic,18)}<span><strong>${html(r.name)}</strong><small>${html([r.email,r.phone,r.sku].filter(Boolean).join(' · '))}</small></span>${icon('ChevronRight',16)}</button>`).join('')}</section>` : '').join('');
   return orders + records + links || empty('SearchX','Sem resultados','Experimente outro nome, número ou referência.');
@@ -105,7 +105,7 @@ export default {
     search(app) {
       clearTimeout(timer);
       ticket++;
-      app.pop('Pesquisar', `<div class="search-field">${icon('Search')}<input type="search" id="query" data-input="search-query" data-testid="search-input" aria-label="Pesquisar encomendas, clientes, fornecedores e produtos" placeholder="N.º, cliente, artigo ou referência" maxlength="120" enterkeyhint="search" aria-controls="results" autocomplete="off" autofocus>
+      app.pop('Pesquisar', `<div class="search-field">${icon('Search')}<input type="search" id="query" data-input="search-query" data-testid="search-input" aria-label="Pesquisar encomendas, clientes, fornecedores, produtos e serviços" placeholder="N.º, cliente, artigo ou referência" maxlength="120" enterkeyhint="search" aria-controls="results" autocomplete="off" autofocus>
         ${glyph('search-clear','Limpar pesquisa','X','query-clear')}</div>
         <div class="search-status sr-only" role="status"></div>
         <div id="results" class="results" data-testid="search-results">${searchStart(app)}</div>

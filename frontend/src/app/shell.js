@@ -4,10 +4,10 @@ import {initials, ROLE_LABELS} from './model.js';
 
 export const nav = {
   inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], clientes:['Clientes','Contact'],
-  fornecedores:['Fornecedores','Truck'], produtos:['Produtos','Tag'], equipa:['Equipa','Users'],
+  fornecedores:['Fornecedores','Truck'], produtos:['Produtos','Tag'], servicos:['Serviços','Wrench'], equipa:['Equipa','Users'],
   definicoes:['Definições','Settings']
 };
-const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',equipa:'team:read'};
+const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read'};
 export const canPage=(app,key)=>!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
 export const firstPage=app=>Object.keys(nav).find(key=>canPage(app,key))||'definicoes';
 const active = on => on ? ' active' : '';
@@ -28,7 +28,7 @@ function sideMenu(app) {
   const group=(title,keys)=>{const links=keys.map(link).join('');return links?`<div class="group"><div class="section-label">${title}</div>${links}</div>`:'';};
   return `<nav class="links" aria-label="Navegação principal">
       ${group('Trabalho diário',['inicio','encomendas','orcamentos'])}
-      ${group('Clientes e catálogo',['clientes','fornecedores','produtos'])}
+      ${group('Clientes e catálogo',['clientes','fornecedores','produtos','servicos'])}
       ${group('Equipa e gestão',['equipa'])}
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
@@ -121,7 +121,7 @@ export function quickBody(app) {
   const row = (key,title,ic) => `<button type="button" data-act="catalog-new" data-value="${key}" data-testid="catalog-new-${key}-quick">
     ${icon(ic,19)}<strong>${title}</strong>${icon('ChevronRight',16)}</button>`;
   const records = (app.can('customer:create') ? row('clientes','Novo cliente','Contact') : '') +
-    (app.can('catalog:write') ? row('fornecedores','Novo fornecedor','Truck') + row('produtos','Novo produto','Tag') : '');
+    (app.can('catalog:write') ? row('fornecedores','Novo fornecedor','Truck') + row('produtos','Novo produto','Tag') + row('servicos','Novo serviço','Wrench') : '');
   return operation + (records ? `<div class="make-records">${records}</div>` : '');
 }
 export const helpBody = `<div class="help">

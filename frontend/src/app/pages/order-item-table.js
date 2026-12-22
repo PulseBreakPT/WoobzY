@@ -47,7 +47,7 @@ export function rowIssue(row) {
   if (!row.name?.trim()) return {field:'name',text:'Falta a designação.'};
   const qty = plain(row.qty), price = row.unit_price === '' ? 0 : plain(row.unit_price);
   if (!(qty > 0 && qty <= 1_000_000)) return {field:'qty',text:'Indique uma quantidade superior a zero.'};
-  if (qty < Number(row.received_qty || 0)) return {field:'qty',text:`Já foram recebidas ${numberText(row.received_qty)}. A quantidade não pode ser inferior.`};
+  if (qty < committed(row)) return {field:'qty',text:`Já foram ${row.service ? 'realizadas' : 'recebidas'} ${numberText(committed(row))}. A quantidade não pode ser inferior.`};
   if (!(price >= 0 && price <= 1_000_000_000)) return {field:'unit_price',text:'Indique um PVP válido.'};
   if (!row.line_id && decimals(row.unit_price) > 2) return {field:'unit_price',text:'O PVP tem no máximo duas casas decimais.'};
   return null;
@@ -109,9 +109,12 @@ export function parsePasted(text) {
 
 const cell = (row, key, label, value, attrs) =>
   `<input name="item_${row}_${key}" value="${html(value)}" aria-label="${label}" data-cell="${key}" data-testid="input-item-${row}-${key.replace('_','-')}" autocomplete="off" ${attrs}>`;
+// Só fica presa a linha que já se moveu: recebida ou, num serviço, realizada.
+const committed = item => Number((item.service ? item.delivered_qty : item.received_qty) || 0);
+const isLocked = item => committed(item) > 0;
 export function itemRow(app, item, index) {
-  const locked = Number(item.received_qty || 0) > 0;
-  const fixed = locked ? 'readonly title="Artigo já recebido: só pode mudar a quantidade e o PVP"' : '';
+  const locked = isLocked(item);
+  const fixed = locked ? `readonly title="Linha já ${item.service ? 'realizada' : 'recebida'}: só pode mudar a quantidade e o PVP"` : '';
   return `<tbody class="order-row" data-item="${index}" data-testid="wizard-item-${index}"><tr>
     <td class="cell-ean" data-label="EAN">${cell(index,'ean13','EAN',item.ean13,`inputmode="numeric" maxlength="40" placeholder="Ler EAN" ${fixed}`)}${locked ? '' : eanPhotoControl(index)}</td>
     <td class="cell-name" data-label="Designação">${cell(index,'name','Designação',item.name,`maxlength="160" placeholder="Procurar ou escrever artigo" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="product-options" ${fixed}`)}<div class="row-note" data-row-note></div></td>
@@ -122,7 +125,7 @@ export function itemRow(app, item, index) {
   </tr></tbody>`;
 }
 function moreRow(app, row) {
-  const name = key => `item_${row.key}_${key}`, locked = Number(row.received_qty || 0) > 0;
+  const name = key => `item_${row.key}_${key}`, locked = isLocked(row);
   return `<tr class="row-more"><td colspan="6"><div>
     ${field(name('sku'),'Referência (SKU)',row.sku,`maxlength="40" data-cell="sku" ${locked ? 'readonly' : ''}`)}
     ${select(name('supplier_id'),'Fornecedor',blankChoice(app.orderWizard.suppliers,'Não definido'),row.supplier_id,`data-cell="supplier_id" ${locked ? 'disabled' : ''}`)}

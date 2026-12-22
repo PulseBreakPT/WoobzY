@@ -659,6 +659,44 @@ def run(root):
     assert result["items"][0]["received_qty"]==result["items"][0]["delivered_qty"]==3
     assert result["delivery_completed"] == delivered["delivery_completed"]
 
+    # Criação em tabela: tudo ou nada, repetidos assinalados e pedido repetível.
+    rows=[{"name":"Montagem","type":"service","unit":"hora","price":35},{"name":"Verniz","ean13":"4006381333931","price":9.5}]
+    batch={"request_id":"lote-de-teste-0001","items":rows}
+    a.send("/products/batch","POST",{**batch,"items":rows+[{"name":""}]},error=422)
+    assert not a.send("/products?q=Montagem")["items"]
+    assert a.send("/products/batch","POST",batch)=={"created":2,"duplicates":[]}
+    assert a.send("/products/batch","POST",batch)["created"]==2
+    assert a.send("/products?q=Verniz")["total"]==1, "a retry must not duplicate records"
+    again=a.send("/products/batch","POST",{"request_id":"lote-de-teste-0002","items":[{"name":"Outro","ean13":"4006381333931"},{"name":"outro"}]})
+    assert again["created"]==0 and [(d["index"],d["field"],d["line"]) for d in again["duplicates"]]==[(0,"EAN",None),(1,"designação",1)]
+    assert a.send("/customers/batch","POST",{"request_id":"lote-de-teste-0003","items":[{"name":"Ana Sousa","first_name":"Ana","last_name":"Sousa","is_company":False,"tax_id":"PT 123 456 789"}]})["created"]==1
+    same=a.send("/customers/batch","POST",{"request_id":"lote-de-teste-0004","items":[{"name":"A. Sousa","tax_id":"123456789"}]})
+    assert same["duplicates"][0]["field"]=="NIF"
+    service=a.send("/products?type=service")["items"]
+    assert [row["name"] for row in service]==["Montagem"]
+    assert all(row.get("type")!="service" for row in a.send("/products?type=product")["items"])
+    found=a.send("/search?q=Montagem")
+    assert len(found["services"])==1 and not found["products"]
+    edited=a.send("/products/"+service[0]["id"],"PUT",{"name":"Montagem","type":"product","unit":"hora","price":40})
+    assert edited["type"]=="service", "the type is fixed on creation"
+    # Um serviço numa encomenda não fica à espera de receção nem impede alterações.
+    line={"name":"Montagem","product_id":service[0]["id"],"qty":2,"unit_price":40}
+    base={"title":"Obra","status_id":order_status(a),"priority_id":a.send("/me")["tenant"]["priorities"][0]["id"]}
+    oid=a.send("/orders","POST",{**base,"items":[line]})["id"]
+    order=a.send("/orders/"+oid)["order"]
+    item=order["items"][0]
+    assert item["service"] and item["received_qty"]==2 and order["total"]==80
+    assert not any(flag["kind"]=="dependency" for flag in order.get("attention",[]))
+    a.send("/orders/"+oid,"PUT",{**base,"expected_updated_at":order["updated_at"],"items":[{**line,"line_id":item["line_id"],"qty":3}]})
+    order=a.send("/orders/"+oid)["order"]
+    assert order["items"][0]["received_qty"]==3
+    a.send("/orders/"+oid+"/progress","POST",{"index":0,"received_qty":0,"delivered_qty":3,"expected_updated_at":order["updated_at"]})
+    assert a.send("/orders/"+oid)["order"]["delivery_completed"]
+
+
+def order_status(copy):
+    return next(s["id"] for s in copy.send("/me")["tenant"]["statuses"] if not s["closed"])
+
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

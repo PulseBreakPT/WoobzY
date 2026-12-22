@@ -15,7 +15,7 @@ export function cancellationForm(app,order) {
   const warning=!app.session.tenant.statuses.some(isCancellationStatus) ?
     'Sem estado final de cancelamento. Configure um estado fechado chamado «Cancelada» ou «Cancelado».' :
     order.payment?.paid_cents>0 ? 'Há pagamentos registados. Regularize o valor manualmente antes de cancelar.' :
-    order.delivery_completed || order.items?.some(line=>line.received_qty>0 || line.delivered_qty>0 || line.reserved_qty>0) ?
+    order.delivery_completed || order.items?.some(line=>(!line.service && line.received_qty>0) || line.delivered_qty>0 || line.reserved_qty>0) ?
     'Há quantidades recebidas, entregues ou reservadas nesta ficha. Trate a ocorrência antes de cancelar.' : '';
   const canSubmit=!warning;
   return `<form id="order-cancel-save" data-record="${html(order.id)}" data-version="${html(order.updated_at)}" data-testid="order-cancel-form">

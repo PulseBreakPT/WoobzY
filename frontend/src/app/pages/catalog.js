@@ -3,17 +3,20 @@ import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
 import {changeContactHistoryView,customerContactHistory} from './customer-contact-history.js';
 import {dateTime, fold, initials, money} from '../model.js';
+import {entryActions, entryChanges, openEntries, saveEntries} from './catalog-table.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
 const specs = {
   clientes: {kind: 'customers', title: 'Clientes', singular: 'cliente', icon: 'Contact', create: 'customer:create'},
   fornecedores: {kind: 'suppliers', title: 'Fornecedores', singular: 'fornecedor', icon: 'Truck', create: 'catalog:write'},
-  produtos: {kind: 'products', title: 'Produtos', singular: 'produto', icon: 'Tag', create: 'catalog:write'}
+  produtos: {kind: 'products', title: 'Produtos', singular: 'produto', icon: 'Tag', create: 'catalog:write', type: 'product'},
+  servicos: {kind: 'products', title: 'Serviços', singular: 'serviço', icon: 'Wrench', create: 'catalog:write', type: 'service'}
 };
 const descriptions = {
   clientes: 'Consulta contactos e abre as encomendas de cada cliente.',
   fornecedores: 'Consulta contactos, encomendas e pontualidade de entregas.',
-  produtos: 'Encontra artigos por nome, referência ou código de barras.'
+  produtos: 'Encontra artigos por nome, referência ou código de barras.',
+  servicos: 'Trabalho que vende sem stock nem receção de fornecedor.'
 };
 const state = (app, key) => (app.catalog ??= {})[key] ??= {q: '', offset: 0, items: [], total: 0};
 const MAX_CONTACTS = 20;
@@ -66,7 +69,8 @@ async function editor(app, page, id = '') {
   if (id && !row.id) throw new Error('Registo não encontrado nesta página.');
   const writable = id ? app.can('catalog:write') : app.can(spec.create);
   let content = page==='clientes' ? clientFields(row,writable) : textField('name', page==='fornecedores'?'Nome da empresa':'Nome', row.name, 120, true);
-  if (page === 'produtos') {
+  if (page === 'servicos') content += `<div class="form-grid">${textField('sku','Referência',row.sku,40)}${textField('unit','Unidade',row.unit,20)}${field('price','PVP (€)',row.price ?? 0,'type="number" min="0" step="0.01" max="1000000000"')}</div>`;
+  else if (page === 'produtos') {
     const suppliers = await app.lookup('suppliers');
     content += `<div class="form-grid">${textField('sku', 'SKU / referência', row.sku, 40)}${field('ean13','EAN13',row.ean13,'inputmode="numeric" pattern="[0-9]{13}" maxlength="13"')}${textField('unit', 'Unidade', row.unit, 20)}${field('price', 'Preço (€)', row.price ?? 0, 'type="number" min="0" step="0.01" max="1000000000"')}${select('supplier_id', 'Fornecedor', blankChoice(suppliers), row.supplier_id)}</div>`;
   } else {
@@ -115,7 +119,7 @@ export function contactDirectory(row,page,query='') {
 function rowActions(app,page,row) {
   const links = [];
   if (page==='produtos' && app.session.tenant.shared_inventory===true) links.push(button('stock-product','Stock','Package','catalog-orders','',row.id));
-  if (app.can('order:read') && page!=='produtos') {
+  if (app.can('order:read') && specs[page].kind!=='products') {
     const title = html('Ver encomendas de '+row.name);
     links.push(`<button type="button" class="catalog-orders" data-act="catalog-orders" data-value="${page}"
       data-id="${html(row.id)}" data-testid="catalog-orders-${html(row.id)}" title="${title}" aria-label="${title}">
@@ -132,7 +136,7 @@ function rowActions(app,page,row) {
       data-value="${html(row.id)}" data-testid="supplier-performance-${html(row.id)}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
       ${icon('ChartBar',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
   }
-  if (page!=='produtos' && app.can('catalog:read') && additionalContacts(row).length) {
+  if (specs[page].kind!=='products' && app.can('catalog:read') && additionalContacts(row).length) {
     const found=matchingNamedContacts(row,state(app,page).q).length;
     const label='Contactos de '+row.name+(found?' · '+found+(found===1?' contacto encontrado':' contactos encontrados'):'');
     links.push(button('catalog-directory-contacts',found?String(found):'','Contact',found?'catalog-orders':'icon-btn',page,row.id,
@@ -171,11 +175,11 @@ export function supplierPerformance(name, d, supplierId='') {
 }
 
 function makePage(page) {
-  const spec = specs[page];
+  const spec = specs[page], priced = spec.kind === 'products';
   return {
     async load(app, current) {
       const list = state(app, page);
-      const result = await api(`/${spec.kind}` + query({q:list.q, offset:list.offset, limit:30}));
+      const result = await api(`/${spec.kind}` + query({q:list.q, type:spec.type, offset:list.offset, limit:30}));
       if (current()) Object.assign(list, result);
     },
     view(app) {
@@ -184,15 +188,15 @@ function makePage(page) {
       const download = app.can('catalog:export') ? glyph('catalog-export', 'Exportar ' + spec.title.toLowerCase(), 'Download', 'secondary', '', page) : '';
       return pageHeading(spec.title,descriptions[page],add+download,{variant:'directory-heading'}) +
         `<form id="catalog-search" class="catalog-lookup" data-testid="catalog-search">
-          ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,page==='produtos'?'Nome ou referência':'Nome, email, telefone ou NIF','catalog-search-submit')}
+          ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,priced?'Nome ou referência':'Nome, email, telefone ou NIF','catalog-search-submit')}
           <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
-        </form>` + (current.items.length ? `<div class="directory-table-head" data-testid="catalog-table-heading"><span data-testid="catalog-name-heading">${page==='produtos'?'Artigo e referência':'Nome e identificação'}</span><span data-testid="catalog-contact-heading">${page==='produtos'?'Preço por unidade':'Contactos'}</span><span data-testid="catalog-actions-heading">Ações</span></div>` : '') +
-        recordList(current.items, row => { const identification = page==='produtos' ? row.sku || 'Sem referência' : row.address || (row.tax_id ? 'NIF '+row.tax_id : ''); return `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${page === 'produtos' ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${page === 'produtos' ? icon('Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong>${identification ? `<small>${html(identification)}</small>` : ''}</button>${page === 'produtos' ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`; }, spec.title.toLowerCase()) + pager('catalog-page', current.offset, current.total);
+        </form>` + (current.items.length ? `<div class="directory-table-head" data-testid="catalog-table-heading"><span data-testid="catalog-name-heading">${priced?(page==='servicos'?'Serviço e referência':'Artigo e referência'):'Nome e identificação'}</span><span data-testid="catalog-contact-heading">${priced?'Preço por unidade':'Contactos'}</span><span data-testid="catalog-actions-heading">Ações</span></div>` : '') +
+        recordList(current.items, row => { const identification = priced ? row.sku || 'Sem referência' : row.address || (row.tax_id ? 'NIF '+row.tax_id : ''); return `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${priced ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${priced ? icon(page === 'servicos' ? 'Wrench' : 'Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong>${identification ? `<small>${html(identification)}</small>` : ''}</button>${priced ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`; }, spec.title.toLowerCase()) + pager('catalog-page', current.offset, current.total);
     }
   };
 }
 export default {
-  clientes: makePage('clientes'), fornecedores: makePage('fornecedores'), produtos: makePage('produtos'),
+  clientes: makePage('clientes'), fornecedores: makePage('fornecedores'), produtos: makePage('produtos'), servicos: makePage('servicos'),
   shared: {
     actions: {
       'contact-history-view': changeContactHistoryView,
@@ -240,7 +244,8 @@ export default {
         if (add) {add.disabled=false;add.focus();}
         form.dispatchEvent(new Event('input',{bubbles:true}));
       },
-      'catalog-new': (app, el) => editor(app, el.dataset.value),
+      ...entryActions,
+      'catalog-new': (app, el) => openEntries(app, el.dataset.value),
       'catalog-edit': (app, el) => editor(app, el.dataset.value, el.dataset.id),
       'catalog-debt'(app,el) {
         if (app.ui.page!=='clientes' || !app.can('order:read') || !app.can('payment:manage')) return;
@@ -264,13 +269,14 @@ export default {
         return app.go('encomendas');
       },
       'catalog-page': (app, el) => { state(app, app.ui.page).offset = Number(el.dataset.value); return app.reload(); },
-      'catalog-export': (app, el) => download(`/export/${specs[el.dataset.value].kind}.csv` + query({q: state(app, el.dataset.value).q}), `${el.dataset.value}.csv`),
+      'catalog-export': (app, el) => download(`/export/${specs[el.dataset.value].kind}.csv` + query({q: state(app, el.dataset.value).q, type: specs[el.dataset.value].type}), `${el.dataset.value}.csv`),
       'catalog-delete'(app, el) {
         const {kind, singular} = specs[el.dataset.value];
         app.confirm({title: `Eliminar ${singular}`, text: 'Este registo deixará de aparecer nas listas. Confirmar?', label: 'Eliminar', run: async () => { await api(`/${kind}/${el.dataset.id}`, {method: 'DELETE'}); app.invalidate(kind); await app.reload(); }});
       }
     },
     changes: {
+      ...entryChanges,
       'catalog-customer-kind'(app,input) {
         const form=input.closest('#catalog-save'); if (!form || !input.checked) return;
         const company=input.value==='yes', fields=form.querySelector('[data-company-fields]'), group=form.querySelector('[data-company-contacts]');
@@ -283,11 +289,12 @@ export default {
       }
     },
     forms: {
+      'catalog-batch': saveEntries,
       async 'consent-save'(app,el,data){await api('/customers/'+app.consentCustomer+'/consent',{method:'POST',body:data});app.dismiss();await app.reload();app.toast('Consentimento registado.');},
       'catalog-search': (app, el, data) => { Object.assign(state(app, app.ui.page), {q: data.q, offset: 0}); return app.reload(); },
       async 'catalog-save'(app, el, data) {
         const {page, id,version} = app.catalogEditor, {kind} = specs[page];
-        const body=kind==='products' ? {...data,price:Number(data.price),supplier_id:data.supplier_id||null} : catalogueContactPayload(el,data,kind);
+        const body=kind==='products' ? {...data,price:Number(data.price),supplier_id:data.supplier_id||null,type:specs[page].type} : catalogueContactPayload(el,data,kind);
         if (id && kind!=='products') body.expected_updated_at=version;
         try {
           await api(`/${kind}${id ? '/' + encodeURIComponent(id) : ''}`,{method:id?'PUT':'POST',body});
