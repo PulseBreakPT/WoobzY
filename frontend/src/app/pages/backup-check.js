@@ -4,18 +4,23 @@ export {inspectBackup,inspectBackupText,MAX_BACKUP_SIZE} from './backup-inspecto
 
 const inputs=new WeakMap();
 
-function inspectFileInBackground(file) {
+function inspectFileInBackground(file,signal) {
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./backup-check.worker.js',import.meta.url),{type:'module'});
-    let timer;
+    let timer, finished=false;
+    const abort=()=>finish(reject,signal.reason);
     function finish(callback,value) {
+      if (finished) return;
+      finished=true;
       clearTimeout(timer);
+      signal.removeEventListener('abort',abort);
       worker.terminate();
       callback(value);
     }
     worker.onmessage=event=>finish(resolve,event.data);
     worker.onerror=event=>{event.preventDefault();finish(reject,event);};
     worker.onmessageerror=event=>finish(reject,event);
+    signal.addEventListener('abort',abort,{once:true});
     timer=setTimeout(()=>finish(reject,new Error('A verificação demorou demasiado.')),30_000);
     try {worker.postMessage(file);}
     catch (error) {finish(reject,error);}
@@ -48,22 +53,34 @@ export const backupCheckChanges={
     if (!app.can('settings:manage')) return;
     const file=input.files?.[0], output=input.closest('[data-testid="backup-check-dialog"]')?.querySelector('[data-testid="backup-check-result"]');
     if (!file || !output) return;
-    const token=Symbol();
-    inputs.set(input,token);
+    inputs.get(input)?.abort();
+    const controller=new AbortController(), {signal}=controller;
+    inputs.set(input,controller);
     input.value='';
-    if (file.size>MAX_BACKUP_SIZE) {
-      output.textContent='O ficheiro ultrapassa 20 MB e não foi lido.';
-      return;
-    }
-    output.textContent='A verificar o ficheiro neste dispositivo…';
-    let report;
+    const current=()=>!signal.aborted && input.isConnected && inputs.get(input)===controller && app.can('settings:manage');
+    const dialog=input.closest('dialog');
+    const observer=dialog&&typeof MutationObserver==='function'?new MutationObserver(()=>{
+      if (!input.isConnected || !dialog.open) controller.abort();
+    }):null;
+    observer?.observe(dialog,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+    const read=async()=>{const text=await file.text();return current()?inspectBackupText(text):null;};
     try {
+      if (file.size>MAX_BACKUP_SIZE) {
+        output.textContent='O ficheiro ultrapassa 20 MB e não foi lido.';
+        return;
+      }
+      output.textContent='A verificar o ficheiro neste dispositivo…';
+      let report;
       if (typeof Worker==='function') {
-        try {report=await inspectFileInBackground(file);}
-        catch {if (input.isConnected && inputs.get(input)===token) report=inspectBackupText(await file.text());}
-      } else report=inspectBackupText(await file.text());
+        try {report=await inspectFileInBackground(file,signal);}
+        catch {if (current()) report=await read();}
+      } else report=await read();
+      if (report && current()) output.innerHTML=backupReport(report);
+    } catch {
+      if (current()) output.innerHTML=backupReport({readable:false,reason:'Não foi possível ler o ficheiro neste dispositivo.'});
+    } finally {
+      observer?.disconnect();
+      if (inputs.get(input)===controller) inputs.delete(input);
     }
-    catch {report={readable:false,reason:'Não foi possível ler o ficheiro neste dispositivo.'};}
-    if (input.isConnected && inputs.get(input)===token && app.can('settings:manage')) output.innerHTML=backupReport(report);
   }
 };
