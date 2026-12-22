@@ -42,6 +42,19 @@ export function totals(draft) {
   const cents=(sum+divisor/2n)/divisor;
   return {lines:lines.length,quantity,value:Number(cents)/100,valid:cents<=1_000_000_000_000n};
 }
+export function lineSubtotal(item) {
+  const result=totals({items:[item]});
+  return result.valid ? money(result.value) : '—';
+}
+
+export function lineRoundingNote(items) {
+  if (!Array.isArray(items) || items.length<2) return '';
+  const lines=items.map(item=>totals({items:[item]})), total=totals({items});
+  if (!total.valid || lines.some(line=>!line.valid)) return '';
+  return lines.reduce((sum,line)=>sum+Math.round(line.value*100),0)!==Math.round(total.value*100)
+    ? '<p class="field-help">O total é arredondado depois de somar os artigos; a soma dos subtotais apresentados pode diferir alguns cêntimos.</p>' : '';
+}
+
 export function completionFromDraft(draft) {
   if (!draft.items.length) return !!draft.delivery_completed;
   return !!draft.id && draft.items.every(item=>Number(item.qty)>0 && Number(item.delivered_qty || 0)>=Number(item.qty));

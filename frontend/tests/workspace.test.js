@@ -230,3 +230,15 @@ test('o gráfico usa o total visível e trata um espaço sem encomendas',()=>{
   assert.match(chart,/stroke-dashoffset="-75"/);
   assert.doesNotMatch(statusChart(app,{counts:{open:0,total:0},by_status:{}}),/NaN|undefined|Infinity|stroke-dasharray/);
 });
+
+test('avisa o administrador dos limites e da privacidade antes de exportar uma cópia',()=>{
+  const admin=workspace(['settings:manage']);
+  admin.ui={page:'definicoes',params:['dados']};
+  const page=settings.view(admin);
+  assert.match(page,/JSON não cifrado/);
+  assert.match(page,/dados pessoais/);
+  assert.match(page,/Evita alterar registos enquanto decorre a exportação/);
+  assert.match(page,/data-act="workspace-backup"/);
+  admin.can=()=>false;
+  assert.doesNotMatch(settings.view(admin),/JSON não cifrado|data-act="workspace-backup"/);
+});

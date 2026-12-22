@@ -21,3 +21,12 @@ test('valida o mesmo limite, aplicado ao total arredondado, e rejeita dados invÃ
   assert.equal(totals({items:[{qty:10,unit_price:-1}]}).valid,false);
   assert.equal(totals({total:''}).value,0);
 });
+
+test('displayed line subtotals use exact decimal rounding and explain aggregation differences',async()=>{
+  const {lineSubtotal,lineRoundingNote}=await import('../src/app/pages/order-wizard-model.js');
+  const row={qty:.011,unit_price:5};
+  assert.match(lineSubtotal(row),/^0,06/);
+  assert.match(lineRoundingNote([row,row]),/total Ã© arredondado depois de somar/);
+  assert.equal(lineRoundingNote([row]),'');
+  assert.equal(lineRoundingNote([{qty:1,unit_price:2},{qty:3,unit_price:4}]),'');
+});

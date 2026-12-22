@@ -1,11 +1,17 @@
 """Informational PDF, not an invoice or fiscal document."""
 import io
 import re
+from decimal import Decimal, ROUND_HALF_UP
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+
+def subtotal_cents(item):
+    amount = Decimal(str(item["qty"])) * Decimal(str(item["unit_price"]))
+    return int((amount * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
 
 def make_pdf(tenant, record, title):
     out = io.BytesIO()
@@ -23,12 +29,17 @@ def make_pdf(tenant, record, title):
     rows = [[paragraph("Artigo"), paragraph("Quantidade"), paragraph("Preço unitário"), paragraph("Subtotal")]]
     for item in record.get("items", []):
         rows.append([paragraph(item["name"]), paragraph(f"{item['qty']:g}"),
-                     paragraph(f"{item['unit_price']:.2f} EUR"), paragraph(f"{item['qty']*item['unit_price']:.2f} EUR")])
+                     paragraph(f"{item['unit_price']:.2f} EUR"), paragraph(f"{Decimal(subtotal_cents(item)) / 100:.2f} EUR")])
     if len(rows) > 1:
         table = Table(rows, colWidths=[230, 65, 85, 85], repeatRows=1)
         table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0), colors.HexColor("#eeeeee")), ("VALIGN",(0,0),(-1,-1),"TOP"),
                                    ("LINEBELOW",(0,0),(-1,0),1,colors.HexColor("#aaaaaa")), ("BOTTOMPADDING",(0,0),(-1,-1),7)]))
         story += [table, Spacer(1, 10)]
+    items = record.get("items", [])
+    if items:
+        from commercial import cents
+        if sum(subtotal_cents(item) for item in items) != cents(record.get("total", 0)):
+            story += [paragraph("A soma dos subtotais apresentados pode diferir do total, que é arredondado após somar os artigos.")]
     story += [paragraph(f"Total: {record.get('total', 0):.2f} EUR", "Heading2")]
     if title == "Encomenda":
         p = record.get("payment", {})

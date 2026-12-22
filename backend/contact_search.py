@@ -17,6 +17,27 @@ _CONTACT_KINDS = {"customers", "suppliers"}
 _SEPARATOR = r"[ \t().-]{0,4}"
 
 
+def order_search_parts(raw):
+    """Match the contact snapshot on records already within the order scope.
+
+    Use the stored fields directly, so earlier records need no reindex.
+    Keep the existing textual query as an alternative.
+    """
+    raw = (raw or "").strip()
+    tokens = text_query(raw)
+    if not tokens:
+        return []
+    if re.fullmatch(r"\+?[0-9(][0-9 \t().-]*", raw, flags=re.ASCII):
+        digits = re.sub(r"[^0-9]", "", raw)
+        if 6 <= len(digits) <= 15:
+            return [{"$or": [{"$and": tokens},
+                             {"customer_contact.phone": {"$regex": _SEPARATOR.join(digits)}}]}]
+    if re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", raw):
+        return [{"$or": [{"$and": tokens},
+                         {"customer_contact.email": {"$regex": "^" + re.escape(raw) + "$", "$options": "i"}}]}]
+    return tokens
+
+
 def catalog_query(kind, raw):
     raw = (raw or "").strip()
     tokens = text_query(raw)

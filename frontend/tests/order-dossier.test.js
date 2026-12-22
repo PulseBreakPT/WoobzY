@@ -126,3 +126,9 @@ test('links the verified quote of origin, not a raw stored quote ID',()=>{
   app.can=()=>false;
   assert.doesNotMatch(orderDetail(app),/order-quote-origin/);
 });
+
+test('line subtotal shows same cent rounding as the saved order total',()=>{
+  const text=orderDetail(appFor({total:0.06,items:[{name:'Material à medida',qty:0.011,unit_price:5}]}));
+  assert.match(text,/class="item-price">0,06/);
+  assert.doesNotMatch(text,/class="item-price">0,05/);
+});

@@ -15,10 +15,12 @@ from advanced import attention, estimate, anomaly
 from starlette.concurrency import run_in_threadpool
 
 from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_members
-from core import NO_DUE, db, day, fold, new_id, now_iso, text_query, valid_date
+from core import NO_DUE, db, day, fold, new_id, now_iso, valid_date
 from storage import APP_NAME, MIME_TYPES, extension, get_object, put_object, storage_error
 from catalog_codes import validate_ean13
 from operational import progress, validate_progress, risk, rules, success_status, cancellation_status, workload
+
+from contact_search import order_search_parts
 
 router = APIRouter(prefix="/api")
 MAX_DOCUMENT = 15 * 1024 * 1024
@@ -329,9 +331,13 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         item["line_id"] = (prior or {}).get("line_id") or new_id()
         if item.get("supplier_due") and not valid_date(item["supplier_due"]):
             raise HTTPException(422, "Prazo do fornecedor inválido.")
-        item["received_at"] = (prior or {}).get("received_at")
-        item["received_on"] = (prior or {}).get("received_on")
         item["received_qty"] = (prior or {}).get("received_qty", 0)
+        # A completion date belongs to the quantity that was fully received.
+        # Increasing the order reopens its reception; a later confirmation
+        # must record the new completion, not reuse the previous date.
+        same_completed_quantity = bool(prior and prior["qty"] == item["qty"] == item["received_qty"])
+        item["received_at"] = prior.get("received_at") if same_completed_quantity else None
+        item["received_on"] = prior.get("received_on") if same_completed_quantity else None
         item["reserved_qty"] = (prior or {}).get("reserved_qty", 0)
         item["returned_qty"] = (prior or {}).get("returned_qty", 0)
         item["supplier_confirmation"] = (prior or {}).get("supplier_confirmation")
@@ -473,7 +479,7 @@ async def order_query(p: Principal, q="", status="", priority="", assignee="", t
     """Filtros da lista e da exportação. A visibilidade entra sempre na consulta."""
     parts = [p.order_scope()]
     if q.strip():
-        parts += text_query(q)
+        parts += order_search_parts(q)
     for field, value in (("status_id", status), ("priority_id", priority), ("customer_id", customer)):
         if value:
             parts.append({field: value})
@@ -790,11 +796,12 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
         raise HTTPException(422, str(exc))
     before = {key: item[key] for key in ("received_qty", "delivered_qty")}
     item["received_qty"], item["delivered_qty"] = body.received_qty, body.delivered_qty
-    item["received_at"] = (item.get("received_at") or now_iso()) if body.received_qty == item["qty"] else None
+    was_complete = before["received_qty"] == item["qty"]
+    item["received_at"] = ((item.get("received_at") if was_complete else None) or now_iso()) if body.received_qty == item["qty"] else None
     item["reserved_qty"] = min(item.get("reserved_qty", 0), body.received_qty-body.delivered_qty)
     if body.delivered_qty < item.get("returned_qty", 0):
         raise HTTPException(422, "A quantidade entregue não pode ser inferior às devoluções registadas.")
-    item["received_on"] = (item.get("received_on") or day(p.tenant.get("timezone", "Europe/Lisbon"))) if body.received_qty == item["qty"] else None
+    item["received_on"] = ((item.get("received_on") if was_complete else None) or day(p.tenant.get("timezone", "Europe/Lisbon"))) if body.received_qty == item["qty"] else None
     for line in items:
         line["line_id"] = line.get("line_id") or new_id()
     completed = all(line["delivered_qty"] == line["qty"] for line in items)

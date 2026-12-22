@@ -10,11 +10,11 @@ from pymongo.errors import DuplicateKeyError
 
 from authz import Principal, current_principal, forbid, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
 from commercial import outstanding_cents_expr, outstanding_orders_filter
-from core import day, new_id, now_iso, text_query, db
+from core import day, new_id, now_iso, db
 from operational import risk, rules
 from decision import decide
 from routes_catalog import SPECS
-from contact_search import catalog_query
+from contact_search import catalog_query, order_search_parts
 from routes_orders import SORTS, decorate, load_order, order_query
 
 router = APIRouter(prefix="/api")
@@ -107,7 +107,7 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
 
 @router.get("/search")
 async def search(q: str = Query("", max_length=120), p: Principal = Depends(current_principal)):
-    tokens = text_query(q)
+    tokens = order_search_parts(q)
     if not tokens:
         return {"orders": [], "customers": [], "suppliers": [], "products": []}
     result = {"orders": [], "customers": [], "suppliers": [], "products": []}

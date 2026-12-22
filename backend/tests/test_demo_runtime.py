@@ -107,12 +107,16 @@ def run(root):
     assert other["id"] in {o["id"] for o in revised["duplicates"]}
 
     roster = a.send("/team")
+    for person in roster["members"]:
+        expected = sum(1 for o in sample_orders if not o["is_closed"] and o.get("assignee_id")==person["user_id"])
+        assert person["open_orders"] == expected
     for group in roster["teams"]:
         names = {m["user_id"] for m in roster["members"] if m.get("team_id") == group["id"]}
         limited = a.send("/orders?period=open&team=" + group["id"])
         expected = {o["id"] for o in sample_orders if not o["is_closed"] and o.get("assignee_id") in names}
         assert {o["id"] for o in limited["items"]} == expected
         assert limited["total"] == len(expected)
+        assert group["open_orders"] == len(expected)
     member_id = roster["members"][0]["user_id"]
     assert {o["id"] for o in a.send("/orders?period=open&assignee=" + member_id)["items"]} == {
         o["id"] for o in sample_orders if not o["is_closed"] and o.get("assignee_id") == member_id
@@ -157,6 +161,10 @@ def run(root):
     assert quote["customer_contact"] == details
     quote = a.send(quote_path, "PUT", {**{k:v for k,v in quote.items() if k != "customer_contact"}, "expected_updated_at":quote["updated_at"]})
     assert quote["customer_contact"] == details
+    for term in ("912-345-678", "IVO@example.COM"):
+        qarg = urlencode({"q":term})
+        assert quote["id"] in {row["id"] for row in a.send("/quotes?"+qarg)["items"]}
+        assert quote["id"] not in {row["id"] for row in b.send("/quotes?"+qarg)["items"]}
     assert any(row["id"] == quote["id"] for row in a.send("/quotes?state=no_validity")["items"])
     assert not b.send("/quotes?state=no_validity&q=Oficina+Exemplo")["items"]
     expiry = "2000-01-01"
@@ -183,6 +191,13 @@ def run(root):
     action = {"expected_updated_at": quote["updated_at"]}
     order = a.send(convert, "POST", action)
     assert order["customer_contact"] == details and "valid_until" not in order
+    for term in ("912-345-678", "IVO@example.COM"):
+        qarg = urlencode({"q":term})
+        assert order["id"] in {row["id"] for row in a.send("/orders?"+qarg)["items"]}
+        assert order["id"] in {row["id"] for row in a.send("/search?"+qarg)["orders"]}
+        assert order["number"].encode() in a.send("/export/orders.csv?"+qarg)
+        assert order["id"] not in {row["id"] for row in b.send("/orders?"+qarg)["items"]}
+        assert order["id"] not in {row["id"] for row in b.send("/search?"+qarg)["orders"]}
     schedule_path = "/orders/" + order["id"]
     draft = {**order, "due_date":"2026-12-24", "delivery_from":"10:00", "delivery_to":"12:30",
              "expected_updated_at":order["updated_at"]}
@@ -418,6 +433,41 @@ def run(root):
     assert all(row["Encomenda"] == order["number"] for row in records)
     assert records[1]["Referência"].startswith("'=")
 
+    # Compare aggregations against the filtered list count across synthetic
+    # tenants, deleted/closed records, users and locations, beyond page size.
+    async def verify_team_scope():
+        from mongomock_motor import AsyncMongoMockClient
+        from demo_store import store
+        from routes_workspace import team
+        db = AsyncMongoMockClient()["synthetic"]
+        token = store.current.set(db)
+        try:
+            for tenant in ("A", "B"):
+                for uid in ("u", "v"):
+                    await db.users.insert_one({"tenant_id":tenant,"user_id":uid,"name":uid,"team_id":"g","role":"member"})
+                await db.teams.insert_one({"tenant_id":tenant,"id":"g","name":"Equipa teste"})
+                for location in ("Faro", "Outra"):
+                    for uid in ("u", "v"):
+                        for i in range(40):
+                            await db.orders.insert_one({"tenant_id":tenant,"id":f"{tenant}-{location}-{uid}-{i}",
+                                "assignee_id":uid,"location_id":location,"is_closed":i==0,"is_deleted":i==1})
+                await db.orders.insert_one({"tenant_id":tenant,"id":"unknown"+tenant,"assignee_id":"departed","is_closed":False})
+            for role in ("member", "admin"):
+                for access in ("own_only", "view_all_edit_own", "edit_all"):
+                    for locations in (None, ["Faro"], ["Outra"]):
+                        for uid in ("u", "v"):
+                            p = Principal(uid,"","Pessoa",role,None,{},{"id":"A","member_access":access},locations)
+                            result = await team(p)
+                            assert {person["user_id"] for person in result["members"]} == {"u","v"}
+                            for person in result["members"]:
+                                expected = await p.repo("orders").count(await order_query(p,period="open",assignee=person["user_id"]))
+                                assert person["open_orders"] == expected
+                            expected = await p.repo("orders").count(await order_query(p,period="open",team="g"))
+                            assert result["teams"][0]["open_orders"] == expected
+        finally:
+            store.current.reset(token)
+    asyncio.run(verify_team_scope())
+
     contact_order = next(o for o in sample_orders if o.get("customer_id") and not o["is_closed"])
     contact_route = "/orders/" + contact_order["id"] + "/notes"
     customer_route = "/customers/" + contact_order["customer_id"] + "/contact-attempts"
@@ -441,6 +491,39 @@ def run(root):
     from contact_attempts import attempt_channel
     assert attempt_channel("Tentativa de contacto com o cliente · SMS · Sem resposta\nExemplo") == "SMS"
     assert attempt_channel("Tentativa de contacto com o cliente · Fax · Sem resposta") is None
+
+
+
+
+    # Increasing a fully received line makes it partial again. A future
+    # completion must not inherit the obsolete date of the former quantity.
+    extra = a.send("/orders", "POST", {**base_order, "title":"Receção alargada sintética",
+                   "items":[{"name":"Artigo sintético","qty":2,"unit_price":1,
+                             "supplier_id":suppliers["items"][0]["id"]}]})
+    extra_route = "/orders/" + extra["id"]
+    def receive(order, quantity):
+        a.send(extra_route + "/progress", "POST", {"index":0,"received_qty":quantity,
+               "delivered_qty":0,"expected_updated_at":order["updated_at"]})
+        return a.send(extra_route)["order"]
+    full = receive(extra, 2)
+    original_stamp = full["items"][0]["received_at"]
+    assert original_stamp and full["items"][0]["received_on"]
+    unchanged = a.send(extra_route, "PUT", {**full,"notes":"Apenas observação",
+                       "expected_updated_at":full["updated_at"]})
+    assert unchanged["items"][0]["received_at"] == original_stamp
+    expanded = a.send(extra_route, "PUT", {**unchanged,
+                      "expected_updated_at":unchanged["updated_at"],
+                      "items":[{**unchanged["items"][0],"qty":3}]})
+    assert expanded["items"][0]["received_qty"] == 2
+    assert expanded["items"][0]["received_at"] is None
+    assert expanded["items"][0]["received_on"] is None
+    completed = receive(expanded, 3)
+    assert completed["items"][0]["received_qty"] == 3
+    assert completed["items"][0]["received_at"] > original_stamp
+    assert completed["items"][0]["received_on"]
+    reaffirmed = receive(completed, 3)
+    assert reaffirmed["items"][0]["received_at"] == completed["items"][0]["received_at"]
+    assert reaffirmed["items"][0]["received_on"] == completed["items"][0]["received_on"]
 
 
 if __name__ == "__main__":

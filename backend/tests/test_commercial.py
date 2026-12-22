@@ -56,3 +56,9 @@ def test_outstanding_query_matches_integer_balances_for_open_orders():
     result = list(rows.aggregate([{"$match": outstanding_orders_filter()},
         {"$group":{"_id":None, "total":{"$sum":outstanding_cents_expr()}}}]))
     assert result[0]["total"] == sum(payment_summary(row)["outstanding_cents"] for row in pending) == 16909
+
+
+def test_pdf_subtotal_uses_decimal_rounding():
+    from commercial_pdf import subtotal_cents
+    assert subtotal_cents({"qty": .011, "unit_price": 5}) == 6
+    assert subtotal_cents({"qty": .125, "unit_price": 80.6}) == 1008

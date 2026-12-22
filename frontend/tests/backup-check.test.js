@@ -110,3 +110,21 @@ test('warns when explicit article lists cannot be read, without exposing their c
   assert.match(result.warnings[0],/Listas de artigos incompatíveis em 2 encomendas e 1 orçamento/);
   assert.doesNotMatch(backupReport(result),/corrompida|dados-reservados|lista-nula|quote-invalido/);
 });
+
+test('checks reciprocal quote conversion references without disclosing records or treating legacy absent fields as mismatches',()=>{
+  const data=sample(), c=data.collections;
+  c.orders.push({id:'sem-orcamento',quote_id:'nao-exportado'},
+    {id:'ligacao-correta',quote_id:'quote-ok'},
+    {id:'ligacao-errada',quote_id:'quote-outra'},
+    {id:'legacy'});
+  c.quotes.push({id:'quote-ok',order_id:'ligacao-correta',state:'converted'},
+    {id:'quote-outra',order_id:'legacy',state:'converted'});
+  const result=inspectBackup(data);
+  assert.equal(result.readable,true);
+  assert.equal(result.warnings.length,2);
+  assert.match(result.warnings[0],/1 orçamento de origem/);
+  assert.match(result.warnings[1],/1 referência de conversão não coincide/);
+  assert.doesNotMatch(backupReport(result),/quote-outra|nao-exportado|ligacao-errada/);
+  c.orders=c.orders.filter(o=>!['sem-orcamento','ligacao-errada'].includes(o.id));
+  assert.deepEqual(inspectBackup(data).warnings,[]);
+});
