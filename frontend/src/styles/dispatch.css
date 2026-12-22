@@ -519,12 +519,6 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 .decision-context {margin-top:8px}
 .decision-context summary {display:flex;align-items:center;gap:7px;min-height:44px;width:fit-content;font-weight:700;cursor:pointer}
 .decision-context ul {padding-inline-start:20px;margin-block:0 6px}
-.order-next-action {grid-column:1/-1;display:flex;align-items:flex-start;gap:7px;
-  min-width:0;color:var(--second);font-size:.8125rem;border-top:1px solid var(--rule);padding-top:6px;margin-top:3px}
-.order-next-action .icon {flex:none;margin-top:2px}
-.order-next-action > .badge {flex:none;margin-left:auto}
-.order-next-action small {font-weight:700;font-size:inherit}
-.is-compact .order-next-action {margin-top:0;padding-top:3px;font-size:.75rem}
 @container workspace (max-width:540px) {
   .decision-action > div:first-child {flex-basis:100%}
 }
@@ -560,7 +554,6 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 .attention-link[data-value="stale"] > .icon:first-child {color:var(--warning)}
 .attention-link:is([data-value="no_due"],[data-value="none"]) > .icon:first-child {color:var(--info-ink)}
 :is(.decision-panel,.order-next-action)[data-ink]:not([data-ink="neutral"]) .icon {color:var(--signal)}
-.order-next-action[data-ink] small {color:var(--signal)}
 .order-line.late {box-shadow:inset 3px 0 var(--red-ink)}
 .order-line.today {box-shadow:inset 3px 0 var(--warning)}
 .decision-context > summary {color:var(--signal,var(--second))}
@@ -579,9 +572,4 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 }
 .deadline-table > .schedule-row:nth-of-type(even):not(:hover):not(:focus-visible) {
   background:var(--stripe);
-}
-@container workspace (min-width:711px) {
-  .order-entry:nth-child(even) > .order-line:not(:hover):not(:focus-visible) {
-    background:var(--stripe);
-  }
 }

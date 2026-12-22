@@ -62,9 +62,6 @@
 .workspace .queue-tools .period-switch [aria-pressed=true]:focus-visible {outline-offset:-3px}
 .workspace .order-book {box-shadow:var(--expedition-shadow)}
 .workspace .order-book .book-head {background:var(--expedition-paper);color:var(--second);border-bottom-color:var(--expedition-rule)}
-.workspace .order-book .order-entry:last-child > .order-line {border-bottom:0}
-.workspace .order-book .order-line .order-name {letter-spacing:-.022em}
-.workspace .order-book .order-line:hover {box-shadow:inset 3px 0 var(--red-ink)}
 .workspace main:is([data-page="clientes"],[data-page="fornecedores"],[data-page="produtos"],[data-page="equipa"]) > .record-list {
   border:1px solid var(--edge);border-radius:var(--panel-radius);
   background:var(--paper);box-shadow:var(--expedition-shadow);

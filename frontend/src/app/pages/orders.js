@@ -71,7 +71,12 @@ export default {
       fields.hidden = !fields.hidden;
       el.setAttribute('aria-expanded',String(!fields.hidden));
     },
-    'order-period': (app, el) => { Object.assign(state(app), {period:el.dataset.value, offset:0}); return app.reload(); },
+    'order-period'(app,el) {
+      const current=state(app);
+      const query=el.closest('.order-controls')?.querySelector('input[name=q]')?.value;
+      Object.assign(current,{period:el.dataset.value,q:query ?? current.q,offset:0});
+      return app.reload();
+    },
     'order-unfilter': (app,el) => {
       app.orderFilters=removeFilter(state(app),el.dataset.value);
       return app.reload();
@@ -105,6 +110,7 @@ export default {
   },
   changes: {
     ...editorChanges,
+    'order-sort': (_,input) => input.form.requestSubmit(),
     'preparation-check': countPrepared,
     'payment-preview': previewPayment,
     'status-select': (_,input) => { input.form.querySelector('[type=submit]').disabled=false; }
