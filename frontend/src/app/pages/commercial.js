@@ -14,16 +14,17 @@ export function quoteList(app) {
   return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
     `<section class="queue-tools" aria-label="Consulta de orçamentos">
       <div class="period-switch" role="group" aria-label="Filtrar orçamentos por estado">
-      ${[['','Todos'],...Object.entries(states),['expired','Validade expirada']].map(([key,title])=>
+      ${[['','Todos'],...Object.entries(states),['expiring','A expirar'],['expired','Validade expirada']].map(([key,title])=>
         `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
       </div>
+      ${active==='expiring'?'<p class="field-help">Propostas em preparação que expiram entre hoje e daqui a 7 dias, inclusive.</p>':''}
       <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
       ${filters?button('quote-reset','Limpar filtros','','text-btn'):''}
     </section>` +
     recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
       <span class="quote-key">${icon('FileText',16)}${html(q.number)}</span>
       <span class="record-main"><strong>${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>
-      <span class="quote-date">${icon('CalendarDays',15)}${q.due_date?'Prazo '+html(localDate(q.due_date)):'Sem prazo'}</span>
+      <span class="quote-date">${icon('CalendarDays',15)}${active==='expiring'&&q.valid_until?'Válido até '+html(localDate(q.valid_until)):q.due_date?'Prazo '+html(localDate(q.due_date)):'Sem prazo'}</span>
       ${badge(q.validity_expired?'Validade expirada':states[q.state],q.validity_expired?'red':tones[q.state])}<strong>${money(q.total)}</strong>${icon('ChevronRight',16)}
     </button>`,'orçamentos')+
     pager('quote-page',f.offset||0,d.total);
@@ -112,7 +113,7 @@ export const commercialActions={
   'order-pdf':(app,el)=>download('/orders/'+el.dataset.value+'/pdf','encomenda.pdf'),
   'quote-state'(app,el) {
     const next=el.dataset.value;
-    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||next==='expired'||Object.hasOwn(states,next))) return;
+    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||next==='expired'||next==='expiring'||Object.hasOwn(states,next))) return;
     app.quoteFilters={...app.quoteFilters,state:next,offset:0};
     return app.reload();
   },
