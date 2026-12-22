@@ -14,7 +14,7 @@ import {previewItems} from './fulfilment.js';
 import {orderDetail} from './order-detail.js';
 import {countPrepared, hasPreparation, preparationDialog, preparationLines} from './order-preparation.js';
 import {changeLineFilter} from './order-line-filter.js';
-import {fillProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
+import {fillProgress,previewProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
 import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
 
@@ -82,10 +82,10 @@ export default {
     'order-progress'(app,el) {
       const index=Number(el.dataset.value), order=app.orderDetail?.order, item=order?.items?.[index];
       if (!item || order.id!==app.ui.params[0] || !order.can_edit || order.is_closed || !app.can('order:update')) return;
-      const total=Number(item.qty);
-      app.progressEdit={id:order.id,index,version:order.updated_at,total,
-        shortcuts:progressShortcuts(total,Number(item.received_qty ?? 0),Number(item.delivered_qty ?? 0))};
-      const pickup=order.delivery_required===false;
+      const total=Number(item.qty), pickup=order.delivery_required===false;
+      const previous={received_qty:Number(item.received_qty ?? 0),delivered_qty:Number(item.delivered_qty ?? 0)};
+      app.progressEdit={id:order.id,index,version:order.updated_at,total,previous,pickup,
+        shortcuts:progressShortcuts(total,previous.received_qty,previous.delivered_qty)};
       app.pop(pickup?'Receção e levantamento':'Receção e entrega',progressForm(item,pickup));
     },
     'order-storage-position'(app,el) {
@@ -107,7 +107,7 @@ export default {
     'preparation-check': countPrepared,
     'status-select': (_,input) => { input.form.querySelector('[type=submit]').disabled=false; }
   },
-  inputs: editorInputs,
+  inputs: {...editorInputs,'progress-preview':previewProgress},
   forms: {
     ...commercialForms,
     ...advancedForms,

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fillProgress,progressForm,progressShortcuts,validateProgressDraft} from '../src/app/pages/order-progress-editor.js';
+import {fillProgress,progressForm,progressPreview,progressShortcuts,validateProgressDraft} from '../src/app/pages/order-progress-editor.js';
 
 test('shortcuts never infer more than the received quantities or show for invalid data',()=>{
   assert.deepEqual(progressShortcuts(10,6,2),{receive:10,deliver:6});
@@ -23,4 +23,14 @@ test('prefilling received quantity does not increase the delivery shortcut',()=>
   act('receive'); assert.equal(receive.value,'10');
   act('deliver'); assert.equal(deliver.value,'4');
   receive.value='3'; assert.throws(()=>act('deliver'),/Repõe/);
+});
+
+test('preview distinguishes this receipt or handoff from the stored totals',()=>{
+  const base={received_qty:5.25,delivered_qty:2};
+  assert.equal(progressPreview(10,base,{received_qty:'6.75',delivered_qty:'2'},false),'Receção: +1,5.');
+  assert.equal(progressPreview(10,base,{received_qty:'5.25',delivered_qty:'3.5'},true),'Levantamento: +1,5.');
+  assert.equal(progressPreview(10,base,{received_qty:'4.75',delivered_qty:'2'},false),'Correção de totais. Receção: −0,5.');
+  assert.equal(progressPreview(10,base,{received_qty:'5.25',delivered_qty:'2'},false),'Nenhuma alteração às quantidades.');
+  assert.match(progressPreview(10,base,{received_qty:'',delivered_qty:'2'},false),/Confere/);
+  assert.match(progressPreview(10,base,{received_qty:'3',delivered_qty:'4'},false),/Confere/);
 });

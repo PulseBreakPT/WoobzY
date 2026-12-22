@@ -10,14 +10,45 @@ export function progressShortcuts(total,received,delivered) {
   };
 }
 
+const signedQuantity=value=>Math.abs(value)<0.001?
+  (value<0?'redução':'aumento')+' inferior a 0,001':(value<0?'−':'+')+quantity(Math.abs(value));
+
+export function progressPreview(total,previous,data,pickup) {
+  let draft;
+  try { draft=validateProgressDraft(total,data); }
+  catch { return 'Confere os dois totais para veres o que vai mudar.'; }
+  const receive=draft.received_qty-previous.received_qty, deliver=draft.delivered_qty-previous.delivered_qty;
+  if (!receive && !deliver) return 'Nenhuma alteração às quantidades.';
+  const changes=[
+    receive? `Receção: ${signedQuantity(receive)}`: '',
+    deliver? `${pickup?'Levantamento':'Entrega'}: ${signedQuantity(deliver)}`: ''
+  ].filter(Boolean);
+  return (receive<0||deliver<0?'Correção de totais. ':'')+changes.join(' · ')+'.';
+}
+
+export function previewProgress(app,el) {
+  const edit=app.progressEdit, fieldset=el.form;
+  if (!edit || edit.id!==app.orderDetail?.order.id || fieldset?.id!=='progress-save') return;
+  const preview=fieldset.querySelector('[data-progress-preview]');
+  const fields=fieldset.elements;
+  if (!preview) return;
+  const caption=progressPreview(edit.total,edit.previous,{
+    received_qty:fields.namedItem('received_qty')?.value,
+    delivered_qty:fields.namedItem('delivered_qty')?.value
+  },edit.pickup);
+  if (preview.textContent!==caption) preview.textContent=caption;
+}
+
 export function progressForm(item,pickup) {
   const receive=Number(item.received_qty ?? 0), done=Number(item.delivered_qty ?? 0), total=Number(item.qty);
   const shortcuts=progressShortcuts(total,receive,done);
-  const attrs=`type="number" min="0" max="${Number.isFinite(total)?total:0}" step="any" required`;
+  const attrs=`type="number" min="0" max="${Number.isFinite(total)?total:0}" step="any" required data-input="progress-preview"`;
   return form('progress-save',`
     <p><strong>${html(item.name)}</strong> · ${quantity(total)} encomendadas</p>
+    <p class="field-help">Indica os totais acumulados deste artigo, não apenas a quantidade deste movimento.</p>
     <div class="form-grid">${field('received_qty','Total recebido',receive,attrs)}
     ${field('delivered_qty',pickup?'Total levantado':'Total entregue',done,attrs)}</div>
+    <p class="state-caption" role="status" data-progress-preview data-testid="progress-preview">Nenhuma alteração às quantidades.</p>
     ${Object.keys(shortcuts).length?`<p class="field-help">Usa os atalhos só depois de conferir as quantidades. Apenas preenchem o formulário.</p>
     <div class="actions">
       ${Object.hasOwn(shortcuts,'receive')?button('order-progress-fill','Preencher receção total','Check','secondary','receive','fill-receive'):''}
