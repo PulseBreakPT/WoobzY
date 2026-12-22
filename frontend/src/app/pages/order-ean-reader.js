@@ -1,4 +1,4 @@
-import {button} from '../ui.js';
+import {button,glyph} from '../ui.js';
 
 const MAX_PHOTO = 15 * 1024 * 1024;
 const sessions = new WeakMap();
@@ -34,8 +34,9 @@ export async function readEanPhoto(file, platform=globalThis) {
 
 export function eanPhotoControl(index) {
   if (!eanPhotoAvailable()) return '';
-  return button('order-ean-photo','Ler EAN por fotografia','Search','secondary',index)+
-    '<input type="file" accept="image/*" capture="environment" data-change="order-scan" data-ean-photo hidden>';
+  return glyph('order-ean-photo','Ler EAN por fotografia','ScanBarcode','','',index)+
+    '<input type="file" accept="image/*" capture="environment" data-change="order-scan" data-ean-photo hidden>'+
+    '<span class="ean-read" role="status" data-ean-status></span><span class="ean-read-results" data-ean-results></span>';
 }
 
 export function openEanPhoto(_,el) {
@@ -44,12 +45,12 @@ export function openEanPhoto(_,el) {
 
 export async function scanEanPhoto(app,input) {
   const file=input.files?.[0], row=input.closest('[data-item]'), wizard=app.orderWizard;
-  if (!file || !row || wizard?.step!==1) return;
+  if (!file || !row || !wizard) return;
   input.value='';
   const version=Symbol();
   sessions.set(input,version);
   const current=()=>input.isConnected && row.isConnected && app.orderWizard===wizard &&
-    wizard.step===1 && sessions.get(input)===version;
+    sessions.get(input)===version;
   const status=row.querySelector('[data-ean-status]'), preview=row.querySelector('[data-ean-results]');
   preview.replaceChildren();
   status.textContent='A ler a fotografia neste dispositivo…';
@@ -70,11 +71,10 @@ export async function scanEanPhoto(app,input) {
 
 export function useScannedEan(app,el) {
   const row=el.closest('[data-item]'), code=el.dataset.value;
-  if (!row?.isConnected || !el.closest('[data-ean-results]') || app.orderWizard?.step!==1 || !validEan13(code)) return;
+  if (!row?.isConnected || !el.closest('[data-ean-results]') || !app.orderWizard || !validEan13(code)) return;
   const field=row.querySelector('[name$="_ean13"]');
   row.querySelector('[data-ean-results]').replaceChildren();
   field.value=code;
   field.dispatchEvent(new Event('change',{bubbles:true}));
-  row.querySelector('[data-ean-status]').textContent='EAN13 preenchido. Use «Procurar pelo código» para consultar o catálogo.';
-  field.focus();
+  row.querySelector('[data-ean-status]').textContent='';
 }

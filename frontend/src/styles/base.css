@@ -43,7 +43,7 @@ progress::-moz-progress-bar{background:var(--success)}
 
 /* Marcas numéricas: a mesma voz das etiquetas de expedição. */
 .figure,.order-due time strong,.schedule-row time b,.day-column time,.metric-reading strong,.metric-amount b,.balance-amount>strong,.balance-month strong,
-.queue-situations strong,.wizard-summary-total strong,.dossier-key strong,.dossier-key time,.status-ring strong,.stock-balances dd,.payment-balance dd {
+.queue-situations strong,.order-total strong,.dossier-key strong,.dossier-key time,.status-ring strong,.stock-balances dd,.payment-balance dd {
   font-family:var(--display);font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1}
 
 .spread{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}

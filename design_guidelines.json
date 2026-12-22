@@ -202,17 +202,17 @@
       "path": "/app/frontend/src/app/pages/order-wizard-views.js",
       "supporting_modules": [
         "/app/frontend/src/app/pages/order-wizard-model.js",
-        "/app/frontend/src/app/pages/order-wizard-review.js"
+        "/app/frontend/src/app/pages/order-item-table.js"
       ],
       "css_files": [
         "/app/frontend/src/styles/wizard.css"
       ],
       "enhancements": [
-        "Fluxo em 4 etapas lineares: 1. Pedido e Cliente, 2. Artigos e Valor, 3. Entrega e Responsável, 4. Revisão Geral.",
-        "Barra de progresso de passos com números claros, ícones táteis e indicação de etapa ativa com cores semânticas.",
+        "Um único ecrã: cliente, prazo e entrega em cima; tabela de artigos ao centro; opções secundárias recolhidas em «Mais opções».",
+        "Tabela com EAN, Designação, Quantidade, PVP e Total. Preenche a partir do catálogo, soma leituras repetidas, aceita linhas coladas do Excel e avança com Enter.",
         "Criação rápida de cliente inline sem perder o rascunho da encomenda atual.",
         "Sugestão inteligente de responsável baseada em menor carga de trabalho e sugestão de prioridade em caso de prazos curtos.",
-        "Painel lateral de resumo sempre visível em desktop e expansível em mobile antes da confirmação final."
+        "Total sempre visível no rodapé, calculado pela soma dos artigos. Nunca é um campo editável."
       ]
     },
     "commercial_quotes_and_payments": {
@@ -346,11 +346,8 @@
       "order-status",
       "order-notes",
       "order-save",
-      "wizard-step-0",
-      "wizard-step-1",
-      "wizard-step-2",
-      "wizard-step-3",
-      "wizard-summary",
+      "order-items",
+      "order-total",
       "wizard-saving",
       "settings-panel"
     ]

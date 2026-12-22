@@ -10,7 +10,7 @@ const makeWizard = (draft={},canAssign=true,auto=true) => ({
   clock:{date:'2026-12-21'},session:{user:{name:'Patrícia'},tenant:{fields:{items:true},statuses:[],operational_rules:{auto_assign:auto}}},
   member:id=>id==='a'?{name:'Rita'}:undefined,status:()=>({name:'Registada'}),priority:()=>({name:'Normal'}),
   orderWizard:{step:3,draft:{title:'Pedido teste',items:[],custom:{},due_date:'2026-12-22',customer_id:'c',...draft},
-    customers:[{id:'c',name:'Cliente A'}],assistance:{can_assign:canAssign,members:[],duplicates:[]},suppliers:[]}
+    rows:[],products:[],customers:[{id:'c',name:'Cliente A'}],assistance:{can_assign:canAssign,members:[],duplicates:[]},suppliers:[]}
 });
 
 test('preview agrees with server: automatic on creation, explicit or preserved on editing',()=>{
@@ -22,10 +22,9 @@ test('preview agrees with server: automatic on creation, explicit or preserved o
   assert.equal(wizardOwner(makeWizard({},true,false)),'Patrícia');
   assert.equal(warnings(makeWizard()).some(([,title])=>title==='Sem responsável'),false);
 });
-test('review does not repeat the sidebar and retains the actual create action',()=>{
+test('single screen shows the automatic owner, the summed total and the create action',()=>{
   const text=wizardView(makeWizard());
-  assert.doesNotMatch(text,/data-testid="wizard-summary"/);
-  assert.match(text,/data-testid="wizard-review"/);
+  assert.match(text,/data-testid="wizard-summary-total"/);
   assert.match(text,/A atribuir automaticamente ao guardar/);
   assert.match(text,/Criar encomenda/);
   assert.equal((text.match(/Pedido teste/g)||[]).length,1);

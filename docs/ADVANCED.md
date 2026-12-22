@@ -12,7 +12,7 @@
 - Campos personalizados, logótipo, módulos ativáveis, exportação lógica administrativa, auditoria dos eventos e ações sensíveis adicionadas. Backup limitado a 5 000 registos por coleção, sem ficheiros binários, segredos ou restauro automático. Não é recuperação integral de desastre.
 - Planos manuais e período experimental configurados exclusivamente pelo Super-Admin autorizado. Limite de criação mensal, sem faturação ou cobrança automática; as empresas existentes mantêm acesso sem limite por defeito. Falhas de rede ambíguas podem consumir uma reserva de quota de forma conservadora.
 - O onboarding por setor, a demonstração, a ajuda rápida e o suporte existentes são preservados.
-- Rascunho local opcional protegido por frase-passe, PBKDF2/AES-GCM, associado à conta e empresa. Pode concluir o assistente já aberto quando a rede falha e retomar após autenticação online, sem sincronização automática. A cópia expira logicamente após 7 dias e é removida ao tentar recuperá-la; pode ser eliminada manualmente.
+- Rascunho local opcional protegido por frase-passe, PBKDF2/AES-GCM, associado à conta e empresa. Pode concluir o formulário já aberto quando a rede falha e retomar após autenticação online, sem sincronização automática. A cópia expira logicamente após 7 dias e é removida ao tentar recuperá-la; pode ser eliminada manualmente.
 
 ## Integrações
 - Criar uma chave de leitura de eventos em Definições. Guardar o token mostrado uma vez. GET /api/integration/events com Authorization: Bearer TOKEN. Paginar com next_after e next_after_id. Não disponibiliza dados pessoais, conteúdo de encomendas ou permissões de escrita.

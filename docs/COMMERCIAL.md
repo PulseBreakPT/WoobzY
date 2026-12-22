@@ -1,7 +1,7 @@
 # Operação comercial Cais
 
 - **Pagamentos**: registo manual de valores em EUR, por gestores/administradores. Reembolsos são movimentos contabilísticos internos, não transações bancárias; não há cobrança, faturação certificada ou recibo fiscal. A ficha guarda movimentos idempotentes e impede apagar encomendas com histórico.
-- **Orçamentos**: lista dentro de Encomendas, mesmo assistente de quatro passos, PDF e conversão confirmada em encomenda. Uma restrição única por orçamento evita duplicações mesmo se dois utilizadores tentarem converter.
+- **Orçamentos**: lista dentro de Encomendas, mesmo formulário de um só ecrã, com tabela de artigos e total somado, PDF e conversão confirmada em encomenda. Uma restrição única por orçamento evita duplicações mesmo se dois utilizadores tentarem converter.
 - **Estabelecimentos**: criar nas Definições e atribuir na criação/edição. Filtros e CSV por estabelecimento; acesso continua limitado à empresa e à função do colaborador, sem permissões específicas por loja nesta versão.
 - **Bloqueios**: motivo obrigatório na ficha; resolução explícita, filtro e indicador na dashboard.
 - **PDF**: documentos informativos de encomendas/orçamentos, sem observações internas; não são faturas.

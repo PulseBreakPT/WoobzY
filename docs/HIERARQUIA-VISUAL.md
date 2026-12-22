@@ -33,5 +33,5 @@ no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
   Condensed apenas em algarismos, datas e valores.
 - **Superfícies.** Um painel por assunto. Dentro dele, linhas finas, nunca outra caixa.
 - **Espaço.** O conteúdo responde à largura do painel (`@container workspace`), não à
-  do ecrã. Até 640 px os diálogos abrem a partir de baixo e o assistente ocupa o ecrã todo.
+  do ecrã. Até 640 px os diálogos abrem a partir de baixo e o formulário de encomenda ocupa o ecrã todo.
 - **Ficha.** A ordem no DOM é a sequência recebida do servidor; as duas colunas são só CSS.
