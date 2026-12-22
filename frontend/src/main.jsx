@@ -21,6 +21,7 @@ import "./styles/expedition.css";
 import "./styles/editorial.css";
 import "./styles/action-colors.css";
 import "./styles/operations.css";
+import "./styles/order-list.css";
 import "./styles/hierarchy.css";
 import "./styles/reflow.css";
 

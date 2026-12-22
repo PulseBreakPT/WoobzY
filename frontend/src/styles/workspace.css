@@ -207,13 +207,13 @@
 .period-switch button:hover {color:var(--ink)}
 .period-switch [aria-pressed=true] {background:var(--paper);color:var(--red-ink);box-shadow:0 1px 5px #25212214}
 .period-switch [aria-pressed=true] span {color:var(--red-ink);background:var(--warm)}
-.list-controls {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:start}
+.list-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(11rem,auto) auto auto;gap:12px;align-items:center}
 .filter-options, .other-details summary, .summary-switch {
   cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;
   min-height:46px;gap:8px;font-size:.875rem;font-weight:700
 }
 summary::-webkit-details-marker {display:none}
-.filter-options {grid-column:2;grid-row:1;background:var(--paper);border:1px solid var(--edge);padding-inline:16px;border-radius:9px}
+.filter-options {background:var(--paper);border:1px solid var(--edge);padding-inline:16px;border-radius:9px}
 .filter-options[aria-expanded=true], .filter-options:hover {background:var(--warm);color:var(--red-ink);border-color:var(--red)}
 .filter-options b {color:white;background:var(--red);border-radius:50%;width:21px;line-height:21px;text-align:center}
 .filter-fields, .list-controls > .form-error, .results-line {grid-column:1/-1}
@@ -229,12 +229,6 @@ summary::-webkit-details-marker {display:none}
 }
 .workspace .list-controls .density-toggle:is(:hover,[aria-pressed=true]) {
   color:var(--red-ink);background:var(--warm);border-color:var(--red)
-}
-@container workspace (max-width:38rem) {
-  .workspace .list-controls :is(.filter-options,.density-toggle) {
-    font-size:0;min-width:46px;padding:0 10px;gap:0;
-  }
-  .workspace .list-controls .filter-options b {font-size:.75rem;margin-left:4px}
 }
 .active-filters {display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;grid-column:1/-1;margin-block:-5px}
 .remove-choice {
@@ -280,8 +274,6 @@ summary::-webkit-details-marker {display:none}
 .quantity-preview progress::-moz-progress-bar {background:var(--fill);border-radius:5px}
 @container workspace (max-width:710px) {
   .fulfilment {margin-bottom:12px;font-size:.78rem}
-  .order-entry:has(.fulfilment) .order-line {padding-bottom:10px}
-  .order-book:not(.is-compact) .order-line.late .order-due {background:var(--warm);padding:4px 7px;border-radius:7px}
 }
 @container workspace (max-width:470px) {
   .fulfilment {grid-template-columns:18px minmax(0,1fr) 16px;padding:8px 11px}
@@ -290,76 +282,7 @@ summary::-webkit-details-marker {display:none}
   .fulfilment .icon:last-child {grid-column:3}
 }
 
-/* As duas densidades partilham a mesma linha e a mesma ordem de leitura. */
-.order-book {
-  --columns:minmax(0,12fr) minmax(0,32fr) minmax(0,17fr) minmax(0,25fr) minmax(0,12fr) 16px;
-  --space:16px;
-}
-.order-book.is-compact {--space:9px}
-.book-head, .order-line {
-  display:grid;grid-template-columns:var(--columns);align-items:center;text-align:left;
-  gap:4px 14px;padding:var(--space) var(--inset);color:var(--muted);overflow-wrap:anywhere;
-  border-bottom:1px solid var(--rule);font-size:.875rem;line-height:1.4
-}
-.book-head {
-  color:var(--muted);font-size:.78rem;font-weight:700;padding-block:12px;
-  background:var(--wash);border:1px solid var(--edge);
-  border-radius:var(--panel-radius) var(--panel-radius) 0 0
-}
-.book-head span:last-child {text-align:right}
-.order-entry {min-width:0;overflow-wrap:anywhere}
-.order-entry:not(:last-child) {border-bottom:1px solid var(--rule)}
-.order-line {width:100%;border:0;border-radius:inherit;grid-template-areas:"id name owner timing price arrow" "id client owner timing price arrow"}
-.order-line:hover {background:var(--wash)}
-.order-line:focus-visible {outline-offset:-3px}
-.order-line > * {min-width:0}
-.order-id {grid-area:id;display:flex;align-items:flex-start;gap:5px;flex-direction:column;font-size:.8125rem}
-.order-id b {color:var(--second);font-variant-numeric:tabular-nums}
-.workspace .order-id .badge {font-size:.75rem;min-height:21px;padding:2px 7px}
-.order-name {grid-area:name;color:var(--ink);font-size:.9375rem;align-self:end}
-.order-client {grid-area:client;align-self:start;font-size:.84375rem}
-.order-owner {grid-area:owner;display:flex;align-items:center;gap:8px;font-size:.84375rem}
-.order-owner b {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;font-size:.75rem;color:var(--ink);background:var(--hover)}
-.order-timing {grid-area:timing;display:flex;flex-direction:column;gap:6px}
-.order-state {display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-.order-due {display:flex;align-items:center;gap:5px;font-size:.78rem}
-.order-line.late .order-due {color:var(--red-ink);font-weight:700}
-.order-line.today .order-due {color:var(--warning);font-weight:700}
-.order-price {grid-area:price;color:var(--ink);font-size:.9375rem;text-align:right;font-variant-numeric:tabular-nums}
-.order-line > .icon {grid-area:arrow}
-.is-compact .order-line {row-gap:2px}
-.is-compact .order-name,.is-compact .order-client {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.is-compact .order-owner b, .is-compact .due-date {display:none}
-.is-compact .order-timing,.is-compact .order-id {gap:3px}
-.is-compact .order-name,.is-compact .order-price {font-size:.875rem}
-.is-compact .order-line .badge {min-height:20px;padding:1px 6px}
-@container workspace (min-width:966px) {
-  .order-book .record-list {border-radius:0 0 var(--panel-radius) var(--panel-radius);border-top:0;box-shadow:var(--surface-shadow)}
-}
-@container workspace (max-width:965px) {
-  .book-head {display:none}
-  .order-book {--columns:minmax(0,1fr) minmax(0,30%) minmax(0,17%) 14px}
-  .order-line {grid-template-areas:"id timing price arrow" "name timing price arrow" "client owner price arrow"}
-  .order-id {flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
-  .order-owner {font-size:.8125rem;align-self:start}
-  .order-owner b {display:none}
-}
 @container workspace (max-width:710px) {
-  .order-book {--columns:minmax(0,1fr) minmax(0,34%);--space:15px}
-  .order-book:not(.is-compact) .record-list {gap:12px;border:0;background:none}
-  .order-book:not(.is-compact) .order-entry {
-    border:1px solid var(--edge);background:var(--paper);border-radius:var(--panel-radius);box-shadow:var(--surface-shadow)
-  }
-  .order-line {grid-template-areas:"id price" "name name" "client client" "timing timing";column-gap:6px}
-  .order-book:not(.is-compact) .order-name {margin-top:4px;font-size:1rem}
-  .order-book:not(.is-compact) .order-price {font-size:1rem}
-  .order-timing {flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 8px;margin-top:6px}
-  .order-book:not(.is-compact) .order-timing {border-top:1px solid var(--rule);padding-top:10px}
-  .order-line > .icon, .order-owner,.order-due .due-date {display:none}
-  .order-client {font-size:.875rem}
-  .is-compact .order-client {font-size:.8125rem}
-  .is-compact .order-line {padding-inline:13px}
-  .is-compact .order-timing {margin-top:3px;column-gap:6px}
   .workspace .catalog-data-row {grid-template-columns:36px minmax(0,1fr) auto;gap:6px 10px}
   .workspace .catalog-data-row .record-symbol {width:36px;height:36px;grid-row:1}
   .workspace .catalog-data-row .catalog-links {grid-column:3;grid-row:1;gap:0}
@@ -404,7 +327,6 @@ summary::-webkit-details-marker {display:none}
   .workspace .create-noun {display:none}
   .workspace .page-heading .heading-actions .tools-trigger {padding:0}
   .workspace .filter-fields .filter-grid {gap:12px}
-  .workspace .order-line .order-due {font-size:.8125rem}
   .workspace .record-actions, .workspace .page-heading .heading-actions {gap:6px}
   .workspace .record-actions > .btn {padding-inline:9px}
   .workspace .record-actions > .btn:first-child {padding-inline:0}
@@ -415,8 +337,6 @@ summary::-webkit-details-marker {display:none}
   .workspace .detail-grid {gap:14px;font-size:.9375rem}
   .workspace .detail-grid dd {font-size:.9375rem}
   .workspace .detail-grid dt {font-size:.8125rem}
-}
-@container workspace (min-width:380px) and (max-width:520px) {
 }
 @container workspace (max-width:355px) {
   .workspace .quote-row {grid-template-areas:"key total" "text text" "state state" "date date"}

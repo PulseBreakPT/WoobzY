@@ -135,12 +135,7 @@ input[type=checkbox],input[type=radio] {accent-color:var(--red)}
   border-radius:12px 12px 0 0;
 }
 .workspace .order-book .book-head > span:first-child,.directory-table-head > span:first-child {color:var(--yellow)}
-.workspace .order-line {padding-block:16px;font-size:.875rem}
-.workspace .is-compact .order-line {padding-block:11px}
-.workspace .order-line .order-name {font-size:.9375rem;letter-spacing:0;line-height:1.5}
 .workspace .order-id b,.workspace .quote-key {color:var(--red-ink);font-weight:700}
-.workspace .order-price {font:700 1.25rem/1.25 var(--display)}
-.workspace .order-next-action {padding-top:10px;margin-top:6px;font-size:.8125rem}
 .workspace .record-row {padding:16px var(--inset);gap:16px}
 .workspace .record-row:nth-child(even):not(:hover) {background:var(--stripe)}
 .workspace .record-row:hover {background:var(--hover)}
@@ -330,7 +325,6 @@ dialog.order-wizard {border-radius:18px;width:min(1120px,calc(100% - 40px))}
   .workspace .dashboard-section,.workspace .attention {padding:20px}
   .workspace .schedule-row {padding-inline:2px}
   .workspace .order-book {box-shadow:none}
-  .workspace .order-line {padding-block:18px}
   .directory-table-head {display:none}
   .directory-table-head + .record-list {border-radius:14px!important;border-top:1px solid var(--edge)!important}
   .workspace .record-row {padding:18px 16px}

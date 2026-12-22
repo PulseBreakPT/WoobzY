@@ -242,3 +242,48 @@ test('avisa o administrador dos limites e da privacidade antes de exportar uma c
   admin.can=()=>false;
   assert.doesNotMatch(settings.view(admin),/JSON não cifrado|data-act="workspace-backup"/);
 });
+
+test('a lista mostra responsável, tipo de serviço e apenas janelas de horário válidas',()=>{
+  const app=workspace();
+  const order={id:'o',title:'Caixas',number:'E01',due_date:'2026-12-22',delivery_required:false,
+    delivery_from:'09:00',delivery_to:'11:30',assignee_name:'Ana & Pedro',total:22};
+  app.orderList.items=[order];
+  const render=()=>orderList(app,{period:'',sort:'due',offset:0});
+  assert.match(render(),/datetime="2026-12-22"/);
+  assert.match(render(),/Amanhã/);
+  assert.match(render(),/Levantamento/);
+  assert.match(render(),/Ana &amp; Pedro/);
+  assert.match(render(),/09:00–11:30/);
+  order.delivery_to='08:30';
+  assert.doesNotMatch(render(),/order-window/);
+  order.delivery_to='10:00';
+  order.delivery_completed=true;
+  assert.match(render(),/Levantamento concluído/);
+  assert.doesNotMatch(render(),/order-window|Amanhã/);
+});
+
+test('a pesquisa mostra o total filtrado sem reutilizar as contagens globais',()=>{
+  const app=workspace();
+  app.orderList.counts={all:98,open:90,today:8,late:2};
+  const page=orderList(app,{period:'late',q:'palete',sort:'priority',offset:0});
+  assert.match(page,/data-testid="order-result-count">0 encomendas/);
+  assert.doesNotMatch(page,/<strong>98<\/strong>|<strong>90<\/strong>/);
+  assert.match(page,/aria-pressed="true" data-testid="order-period-late"/);
+  assert.ok(page.indexOf('data-change="order-sort"')<page.indexOf('id="order-fields"'));
+  assert.match(page,/value="priority" selected/);
+  assert.match(page,/Sem correspondências/);
+});
+
+test('o saldo por receber só substitui o total na vista financeira autorizada',()=>{
+  const app=workspace(['payment:manage']);
+  const order={id:'o',number:'E03',title:'Artigos',total:50,payment:{outstanding_cents:1295}};
+  app.orderList.items=[order];
+  const render=()=>orderList(app,{period:'unpaid_open',sort:'due',offset:0});
+  assert.match(render(),/12,95/);
+  app.can=()=>false;
+  assert.match(render(),/50,00/);
+  assert.doesNotMatch(render(),/12,95/);
+  app.can=()=>true;
+  delete order.payment;
+  assert.match(render(),/Por receber<\/small>—/);
+});
