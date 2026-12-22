@@ -47,6 +47,30 @@ export function paymentOptions(order,rawKind) {
   return {limit, deposit:rawKind==='payment' && !order.is_closed && values.paid_cents===0 && limit>1};
 }
 
+export function paymentProjection(edit,raw) {
+  const {kind,limit,total,paid}=edit;
+  const amount=Math.round(Number(raw)*100);
+  if (!raw || !['payment','refund'].includes(kind) || ![limit,total,paid,amount].every(Number.isSafeInteger) ||
+      total<0 || paid<0 || amount<=0 || amount>limit) return null;
+  const net=paid+(kind==='payment'?amount:-amount);
+  if (net<0 || net>total) return null;
+  return {net,outstanding:total-net};
+}
+
+export function previewPayment(app,el) {
+  const edit=app.paymentEdit, form=el.form;
+  if (!edit || edit.id!==app.ui.params[0] || form?.id!=='payment-save' || !app.can('payment:manage')) return;
+  const preview=form.querySelector('[data-payment-preview]');
+  if (!preview) return;
+  const amount=form.elements.namedItem('amount');
+  const next=amount?.validity.valid?paymentProjection(edit,amount.value):null;
+  const fullDeposit=next && form.elements.namedItem('purpose')?.value==='deposit' && next.outstanding===0;
+  const caption=fullDeposit?'O sinal deve ser inferior ao saldo por receber.':next?
+    `Após o registo: ${money(next.net/100)} recebidos líquidos · ${money(next.outstanding/100)} por receber.`:
+    'Indica um valor válido para veres como fica o saldo.';
+  if (preview.textContent!==caption) preview.textContent=caption;
+}
+
 export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
   const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
   if (!p) return '';
@@ -112,11 +136,12 @@ export const commercialActions={
     const options=paymentOptions(o,kind);
     if (!options) return;
     const {limit,deposit}=options;
-    app.paymentEdit={id:o.id,version:o.updated_at,kind,limit,deposit,request_id:crypto.randomUUID()};
-    const choices=deposit ? select('purpose','Tipo de registo',[['standard','Pagamento'],['deposit','Sinal (adiantamento)']],'standard') : '';
+    app.paymentEdit={id:o.id,version:o.updated_at,kind,limit,deposit,total:o.payment.total_cents,paid:o.payment.paid_cents,request_id:crypto.randomUUID()};
+    const choices=deposit ? select('purpose','Tipo de registo',[['standard','Pagamento'],['deposit','Sinal (adiantamento)']],'standard','data-change="payment-preview"') : '';
     const settle=kind==='payment' ? button('payment-fill-balance','Preencher saldo total','Check','text-btn') : '';
     app.pop(kind==='payment'?'Registar pagamento':'Registar reembolso',form('payment-save',
-      choices+field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required')+
+      choices+field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required data-input="payment-preview"')+
+      '<p class="state-caption" role="status" data-payment-preview data-testid="payment-preview">Indica um valor válido para veres como fica o saldo.</p>'+
       settle+select('method','Método',Object.entries(methods),'transfer')+textField('reference','Referência / comprovativo','',120)+
       '<p class="field-help">Confirme apenas movimentos que já ocorreram fora do Cais.</p>','Confirmar registo'));
   },

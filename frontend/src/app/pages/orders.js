@@ -15,7 +15,7 @@ import {orderDetail} from './order-detail.js';
 import {countPrepared, hasPreparation, preparationDialog, preparationLines} from './order-preparation.js';
 import {changeLineFilter} from './order-line-filter.js';
 import {fillProgress,previewProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
-import {commercialActions,commercialForms,quoteList,quoteDetail} from './commercial.js';
+import {commercialActions,commercialForms,previewPayment,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
 
 const state = app => app.orderFilters ??= {q: '', period: '', status: '', priority: '', assignee: '', due_from: '', due_to: '', sort: 'due', offset: 0};
@@ -105,9 +105,10 @@ export default {
   changes: {
     ...editorChanges,
     'preparation-check': countPrepared,
+    'payment-preview': previewPayment,
     'status-select': (_,input) => { input.form.querySelector('[type=submit]').disabled=false; }
   },
-  inputs: {...editorInputs,'progress-preview':previewProgress},
+  inputs: {...editorInputs,'progress-preview':previewProgress,'payment-preview':previewPayment},
   forms: {
     ...commercialForms,
     ...advancedForms,
