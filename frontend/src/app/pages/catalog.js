@@ -1,7 +1,7 @@
 import {contactFactValue} from './order-customer-contact.js';
 import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
-import {customerContactHistory} from './customer-contact-history.js';
+import {changeContactHistoryView,customerContactHistory} from './customer-contact-history.js';
 import {dateTime, fold, initials, money} from '../model.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
@@ -187,6 +187,7 @@ export default {
   clientes: makePage('clientes'), fornecedores: makePage('fornecedores'), produtos: makePage('produtos'),
   shared: {
     actions: {
+      'contact-history-view': changeContactHistoryView,
       async 'customer-contact-history'(app,el) {
         if (app.ui.page!=='clientes' || !app.can('catalog:read') || !app.can('order:read')) return;
         const row=state(app,'clientes').items.find(item=>item.id===el.dataset.value);
