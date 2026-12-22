@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {countPrepared,hasPreparation,preparationDialog,preparationLines} from '../src/app/pages/order-preparation.js';
+import {countPrepared,hasPreparation,preparationDialog,preparationByLocation,preparationLines} from '../src/app/pages/order-preparation.js';
 import page from '../src/app/pages/orders.js';
 
 const sample={id:'a',number:'E-7',can_edit:true,delivery_required:false,items:[
@@ -74,4 +74,15 @@ test('a posição interna aparece só nas linhas disponíveis e é apresentada c
   const result=preparationDialog(order);
   assert.match(result,/Localização: A2 &lt;prateleira 3&gt;/);
   assert.doesNotMatch(result,/NÃO MOSTRAR/);
+});
+
+test('picking groups nearby location labels in natural order without modifying the line indices',()=>{
+  const rows=[{index:0,position:'A10'},{index:1},{index:2,position:'A2'},
+    {index:3,position:'a2'},{index:4,position:'  '},{index:5,position:'A1'}];
+  assert.deepEqual(preparationByLocation(rows).map(row=>row.index),[5,2,3,0,1,4]);
+  assert.deepEqual(rows.map(row=>row.index),[0,1,2,3,4,5]);
+  const order={items:rows.map((row,i)=>({name:'Artigo '+i,qty:2,received_qty:1,storage_position:row.position}))};
+  const text=preparationDialog(order);
+  assert.match(text,/Ordenado pela localização registada/);
+  assert.deepEqual([...text.matchAll(/prep-check-(\d)/g)].map(match=>+match[1]),[5,2,3,0,1,4]);
 });
