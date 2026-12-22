@@ -157,10 +157,13 @@ def run(root):
     assert quote["customer_contact"] == details
     quote = a.send(quote_path, "PUT", {**{k:v for k,v in quote.items() if k != "customer_contact"}, "expected_updated_at":quote["updated_at"]})
     assert quote["customer_contact"] == details
+    assert any(row["id"] == quote["id"] for row in a.send("/quotes?state=no_validity")["items"])
+    assert not b.send("/quotes?state=no_validity&q=Oficina+Exemplo")["items"]
     expiry = "2000-01-01"
     a.send(quote_path, "PUT", {**quote,"expected_updated_at":quote["updated_at"],"valid_until":"2026-02-30"}, error=422)
     expired = a.send(quote_path, "PUT", {**quote,"expected_updated_at":quote["updated_at"],"valid_until":expiry})
     assert expired["validity_expired"] is True
+    assert all(row["id"] != quote["id"] for row in a.send("/quotes?state=no_validity")["items"])
     assert a.send("/quotes?state=expired")["items"][0]["id"] == quote["id"]
     assert a.send("/quotes?state=expiring")["total"] == 0
     a.send(quote_path + "/convert", "POST", {"expected_updated_at":expired["updated_at"]}, error=409)
