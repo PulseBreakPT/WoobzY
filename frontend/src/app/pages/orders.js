@@ -140,9 +140,9 @@ export default {
       if (!p || p.id!==app.ui.params[0] || p.id!==app.orderDetail?.order.id)
         throw new Error('Abre novamente o artigo para confirmar as quantidades.');
       const values=validateProgressDraft(p.total,data,p.returned);
-      await api(`/orders/${encodeURIComponent(p.id)}/progress`, {method:'POST',
+      const result=await api(`/orders/${encodeURIComponent(p.id)}/progress`, {method:'POST',
         body:{index:p.index,...values,expected_updated_at:p.version}});
-      app.dismiss(); await app.reload(); app.toast('Quantidades atualizadas.');
+      app.dismiss(); await app.reload(); app.toast(result?.changed===false?'Nenhuma alteração às quantidades.':'Quantidades atualizadas.');
     },
     async 'document-upload'(app,el) { const data=new FormData(el); await api(`/orders/${app.orderDetail.order.id}/documents`,{method:'POST',form:data}); await app.reload(); app.toast('Documento carregado.'); },
     async 'order-note'(app, el, data) { if (!data.text.trim()) throw new Error('Escreva uma nota.'); await api(`/orders/${app.orderDetail.order.id}/notes`, {method: 'POST', body: {text: data.text}}); await app.reload(); app.toast('Nota adicionada.'); }

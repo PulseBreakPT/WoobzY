@@ -505,6 +505,11 @@ def run(root):
         a.send(extra_route + "/progress", "POST", {"index":0,"received_qty":quantity,
                "delivered_qty":0,"expected_updated_at":order["updated_at"]})
         return a.send(extra_route)["order"]
+    empty_detail = a.send(extra_route)
+    empty = a.send(extra_route + "/progress", "POST", {"index":0,"received_qty":0,"delivered_qty":0,
+                   "expected_updated_at":extra["updated_at"]})
+    assert empty == {"ok": True, "changed": False}
+    assert a.send(extra_route) == empty_detail
     full = receive(extra, 2)
     original_stamp = full["items"][0]["received_at"]
     assert original_stamp and full["items"][0]["received_on"]
@@ -521,7 +526,15 @@ def run(root):
     assert completed["items"][0]["received_qty"] == 3
     assert completed["items"][0]["received_at"] > original_stamp
     assert completed["items"][0]["received_on"]
-    reaffirmed = receive(completed, 3)
+    previous_detail = a.send(extra_route)
+    no_change = a.send(extra_route + "/progress", "POST", {"index":0,"received_qty":3,"delivered_qty":0,
+                       "expected_updated_at":completed["updated_at"]})
+    assert no_change == {"ok": True, "changed": False}
+    reaffirmed = a.send(extra_route)["order"]
+    assert reaffirmed["updated_at"] == completed["updated_at"], "unchanged quantities must not reset inactivity"
+    assert a.send(extra_route)["events"] == previous_detail["events"], "unchanged quantities must not generate a movement"
+    a.send(extra_route + "/progress", "POST", {"index":0,"received_qty":3,"delivered_qty":0,
+           "expected_updated_at":expanded["updated_at"]}, error=409)
     assert reaffirmed["items"][0]["received_at"] == completed["items"][0]["received_at"]
     assert reaffirmed["items"][0]["received_on"] == completed["items"][0]["received_on"]
 
