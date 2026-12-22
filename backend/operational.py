@@ -69,7 +69,11 @@ def risk(order, today, settings, supplier_history=None):
         return {"level": "high", "reason": "Prazo ultrapassado", "action": "Confirmar situação e acordar novo prazo."}
     if any(i.get("supplier_due") and i["supplier_due"] < today and i["received_qty"] < i["qty"] for i in lines):
         return {"level": "high", "reason": "Prazo de receção do fornecedor ultrapassado", "action": "Contactar o fornecedor dos artigos em falta."}
-    for stats in (supplier_history or {}).values():
+    pending_suppliers = {line["supplier_id"] for line in lines if line.get("supplier_id") and line["received_qty"] < line["qty"]}
+    for supplier_id in pending_suppliers:
+        stats = (supplier_history or {}).get(supplier_id)
+        if not stats:
+            continue
         if remaining <= settings["risk_days"] + 2 and stats["sample"] >= 5 and stats["late"] / stats["sample"] >= .4:
             return {"level": "high", "reason": "Fornecedor com histórico de receções em atraso", "action": "Confirmar disponibilidade e prazo com o fornecedor."}
     if remaining <= settings["risk_days"] and missing:
