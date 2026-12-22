@@ -12,7 +12,7 @@ import {editorActions, editorChanges, editorInputs, saveOrder} from './order-edi
 import {saveStatus, statusChooser} from './order-workflow.js';
 import {previewItems} from './fulfilment.js';
 import {orderDetail} from './order-detail.js';
-import {countPrepared, hasPreparation, preparationDialog, preparationLines} from './order-preparation.js';
+import {countPrepared, hasPreparation, preparationDialog, preparationLines, togglePreparationView} from './order-preparation.js';
 import {changeLineFilter} from './order-line-filter.js';
 import {fillProgress,previewProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
 import {commercialActions,commercialForms,previewPayment,quoteList,quoteDetail} from './commercial.js';
@@ -98,6 +98,7 @@ export default {
         '<p class="field-help">Usa uma referência que a equipa reconheça. Deixa em branco para remover. Não altera stock nem reservas.</p>'));
     },
     'order-progress-fill': fillProgress,
+    'preparation-toggle': togglePreparationView,
     'document-remove'(app,el) { app.confirm({title:'Remover documento',text:'Remover este ficheiro da encomenda?',label:'Remover',run:async()=>{await api('/documents/'+el.dataset.id,{method:'DELETE'}); await app.reload();}}); },
     'document-download': (app, el) => download('/documents/' + el.dataset.id + '/download', el.dataset.value),
     'order-delete'(app, el) { app.confirm({title: 'Eliminar encomenda', text: 'A encomenda deixará de aparecer nas listas. Confirmar?', label: 'Eliminar', run: async () => { await api('/orders/' + el.dataset.id, {method: 'DELETE'}); await app.go('encomendas'); }}); }
