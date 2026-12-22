@@ -47,15 +47,15 @@ function itemDetails(app, item, i, stats) {
       </div>
       ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count,tone])=>
         `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
-      <details class="supplier-info"><summary>Fornecedor e opções do artigo ${icon('ChevronDown',16)}</summary>
-        <div class="order-item-context">${info.map(label=>`<small>${html(label)}</small>`).join('')}
-          ${item.storage_position ? `<small><strong>${received>done?'Localização interna':'Última localização registada'}:</strong> ${html(item.storage_position)}</small>` : ''}
-          ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && (received>done || item.storage_position) ?
-            button('order-storage-position',received>done?(item.storage_position?'Alterar localização':'Localizar artigo'):'Remover localização','MapPin','secondary',i) : ''}
-          ${canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','secondary',i) : ''}
-          ${lineControls(app,item,i)}</div>
-      </details>
     </div>
+    <details class="supplier-info"><summary>Fornecedor e opções do artigo ${icon('ChevronDown',16)}</summary>
+      <div class="order-item-context">${info.map(label=>`<small>${html(label)}</small>`).join('')}
+        ${item.storage_position ? `<small><strong>${received>done?'Localização interna':'Última localização registada'}:</strong> ${html(item.storage_position)}</small>` : ''}
+        ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && (received>done || item.storage_position) ?
+          button('order-storage-position',received>done?(item.storage_position?'Alterar localização':'Localizar artigo'):'Remover localização','MapPin','secondary',i) : ''}
+        ${canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','secondary',i) : ''}
+        ${lineControls(app,item,i)}</div>
+    </details>
     <div class="item-move-actions">
       ${order.can_edit && !order.is_closed ? button('order-progress','Atualizar quantidades','Check','secondary',i) : ''}
       ${app.session.tenant.shared_inventory===true && order.location_id && item.line_id && item.product_id ?
@@ -148,6 +148,9 @@ function focusBand(app,order,focus,sections) {
   </section>`;
 }
 
+// Ocupam a coluna larga da ficha. As restantes ficam na guia lateral, sem alterar a ordem de leitura.
+const workSections = ['items','payments','history'];
+
 export function orderDetail(app) {
   const {order, events, documents} = app.orderDetail;
   const status = app.status(order.status_id), priority = app.priority(order.priority_id);
@@ -195,8 +198,7 @@ export function orderDetail(app) {
   const itemEditor = canAct && !order.delivery_completed && app.can('order:update') && app.session.tenant.fields?.items ?
     button('order-edit-items','Adicionar artigo','Plus','secondary') : '';
   const articles = order.items?.length || itemEditor ? `<section class="page-section dossier-section" tabindex="-1" id="items">
-    <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items?.length || 0} ${order.items?.length===1?'linha':'linhas'}</span>${itemEditor}</div>
-    ${prep ? `<div class="actions">${button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"')}</div>` : ''}
+    <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items?.length || 0} ${order.items?.length===1?'linha':'linhas'}</span><div class="heading-actions">${prep ? button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"') : ''}${itemEditor}</div></div>
     ${lineRoundingNote(order.items)}
     ${lineFilterBar(order,filtered)}
     <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || `<p class="muted">${filtered.active==='unlocated' ? 'Todos os artigos disponíveis têm localização registada.' : order.items?.length ? 'Nenhum artigo nesta situação. Escolhe «Todos» para voltar à lista completa.' : 'Ainda não há artigos detalhados nesta encomenda.'}</p>`}</div>
@@ -215,9 +217,8 @@ export function orderDetail(app) {
   const stages = {
     items:articles, payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
     history:`<section class="page-section dossier-section" tabindex="-1" id="history">
-      <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span></div>
+      <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span>${attemptButton || ''}</div>
       ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600), 'Adicionar nota') : ''}
-      ${attemptButton ? `<div class="actions">${attemptButton}</div>` : ''}
       ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
@@ -236,20 +237,21 @@ export function orderDetail(app) {
     <section class="order-summary dossier-cover" aria-labelledby="dossier-title">
       <div class="dossier-masthead${focus?' has-focus':''}">
         <header class="order-identity">
-          <div class="dossier-id-line"><span>${icon('Package',16)}Encomenda</span><strong>${html(order.number)}</strong></div>
+          <div class="dossier-id-line"><span class="sr-only">Encomenda</span><strong>${html(order.number)}</strong>${!order.is_closed && priority ? badge(priority.name,priority.tone) : ''}</div>
           <h1 id="dossier-title" data-testid="page-title">${html(order.title)}</h1>
           <p class="dossier-client">${icon('Contact',17)}<span><small>Cliente</small> <strong>${html(order.customer_name || 'Sem cliente')}</strong></span></p>
-          ${!order.is_closed && priority ? `<div class="tags order-tags">${badge(priority.name,priority.tone)}</div>` : ''}
         </header>
         ${focusBand(app,order,focus,sections)}
-        ${commitment(order,app.clock.date,focus)}
+        <div class="dossier-keys">
+          ${commitment(order,app.clock.date,focus)}
+          ${orderFacts(order)}
+        </div>
       </div>
       <div class="decision-panel dossier-state-band" data-testid="order-status">${stateBand}</div>
-      ${orderFacts(order)}
     </section>
     ${documentShortcut(app,sections)}
     <div class="dossier-body">
-      ${sections.map((key,index)=>`<div class="dossier-stage${key==='items'?' dossier-work':''}" data-section="${key}"${index===0?' data-first="true"':''}>${stages[key]}</div>`).join('')}
+      ${sections.map((key,index)=>`<div class="dossier-stage${workSections.includes(key)?' dossier-work':''}" data-section="${key}"${index===0?' data-first="true"':''}>${stages[key]}</div>`).join('')}
     </div>
   </div>`;
 }

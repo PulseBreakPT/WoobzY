@@ -87,10 +87,10 @@ export default function ClerkAuthProvider({ children }) {
     return () => { cancelled = true; };
   }, []);
 
-  if (unavailable) return <AuthLayout><section data-testid="auth-unavailable" role="status" style={{maxWidth:360,padding:24}}>
+  if (unavailable) return <AuthLayout><section className="auth-unavailable" data-testid="auth-unavailable" role="status">
     <h1>Início de sessão indisponível</h1>
-    <p style={{margin:"16px 0",lineHeight:1.55}}>A ligação ao serviço de autenticação ainda não está disponível. Tenta novamente mais tarde.</p>
-    <button type="button" onClick={()=>window.location.reload()} style={{background:"#c7102e",color:"white",border:0,borderRadius:10,padding:"12px 18px",cursor:"pointer"}}>Tentar novamente</button>
+    <p>A ligação ao serviço de autenticação ainda não está disponível. Tenta novamente mais tarde.</p>
+    <button type="button" className="btn primary" onClick={()=>window.location.reload()}>Tentar novamente</button>
   </section></AuthLayout>;
   if (!config) return null;
   if (config.demo === true && !config.enabled) return <Suspense fallback={null}><DemoWorkspace /></Suspense>;
