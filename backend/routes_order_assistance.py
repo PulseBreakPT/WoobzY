@@ -71,6 +71,14 @@ async def product_lookup(ean13: str = Query("", max_length=13), sku: str = Query
     return ProductMatches(matches=[ProductMatch(**row) for row in rows])
 
 
+def same_commercial_identity(record, title, reference, customer_id):
+    def normalized(value):
+        return (value or "").strip().casefold()
+    return (normalized(record.get("title")) == normalized(title)
+            and normalized(record.get("reference")) == normalized(reference)
+            and (record.get("customer_id") or "") == (customer_id or ""))
+
+
 @router.get("/order-assistance", response_model=Assistance)
 async def order_assistance(title: str = Query("", max_length=160), reference: str = Query("", max_length=80),
                            customer_id: str = Query("", max_length=64), exclude_id: str = Query("", max_length=64),
@@ -94,8 +102,12 @@ async def order_assistance(title: str = Query("", max_length=160), reference: st
         members.sort(key=lambda m: (m.workload, m.open_count, m.name.casefold()))
     matches = [{key: {"$regex": "^" + re.escape(value.strip()) + "$", "$options": "i"}}
                for key, value in (("title", title), ("reference", reference)) if value.strip()]
+    existing = None
+    if exclude_id and matches:
+        existing = await p.repo("orders").find_one({"$and": [p.order_scope(), {"id": exclude_id}]})
+    unchanged = existing is not None and p.can_edit(existing) and same_commercial_identity(existing, title, reference, customer_id)
     duplicates = []
-    if matches:
+    if matches and not unchanged:
         rows = await p.repo("orders").find({"$and": [p.order_scope(), {"customer_id": customer_id or None},
                                                      {"$or": matches}, {"id": {"$ne": exclude_id}}]},
                                              projection={"id": 1, "number": 1, "title": 1, "status_id": 1},

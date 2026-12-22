@@ -78,3 +78,5 @@ secções; o frontend mantém o mesmo percurso visual e por teclado.
 Em **Definições → Dados**, «Verificar cópia lógica» analisa um JSON v1 no navegador sem envio ou importação. Verifica coleções, IDs repetidos, limites declarados e referências de histórico/documentos. Não garante a autenticidade da cópia, não recupera anexos ou credenciais e não substitui um teste de restauro.
 
 A edição dos diretórios de clientes e fornecedores compara a versão aberta com a versão guardada. Em conflito, preserva a versão mais recente e não reaplica o formulário automaticamente.
+
+A deteção de encomendas semelhantes continua ativa na criação e nas alterações de título, referência ou cliente. Alterações apenas de prazo, janela horária ou outras informações operacionais não exigem confirmação de duplicado.

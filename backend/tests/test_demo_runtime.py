@@ -87,6 +87,18 @@ def run(root):
     assert len(a.send("/quotes")["items"]) == 2
     sample_orders = a.send("/orders")["items"]
     assert len(sample_orders) == 14
+    from urllib.parse import urlencode
+    existing = next(o for o in sample_orders if o["number"] == "ENC-0004")
+    other = next(o for o in sample_orders if o["number"] == "ENC-0005")
+    assert existing["customer_id"] == other["customer_id"]
+    common = {"title":existing["title"], "reference":existing["reference"],"customer_id":existing["customer_id"]}
+    fresh = a.send("/order-assistance?" + urlencode(common))
+    assert existing["id"] in {o["id"] for o in fresh["duplicates"]}
+    edit = a.send("/order-assistance?" + urlencode({**common,"exclude_id":existing["id"]}))
+    assert edit["duplicates"] == [] and edit["members"]
+    revised = a.send("/order-assistance?" + urlencode({**common,"title":other["title"],"exclude_id":existing["id"]}))
+    assert other["id"] in {o["id"] for o in revised["duplicates"]}
+
     roster = a.send("/team")
     for group in roster["teams"]:
         names = {m["user_id"] for m in roster["members"] if m.get("team_id") == group["id"]}

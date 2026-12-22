@@ -178,7 +178,7 @@ export async function saveOrder(app, element, _values, submitter) {
     if (w.step===0 || w.step===2) await assistance(app);
     w.step++; draw(app); return;
   }
-  if (w.assistance.duplicates.length && !w.duplicateConfirmed) throw new ApiError(422,'Confirme que se trata de outra encomenda ou volte atrás para rever o título e a referência.');
+  if (w.assistance.duplicates.length && !w.duplicateConfirmed) throw new ApiError(422,w.draft.id ? 'Confirma que as alterações não duplicam outro pedido ou revê o título e a referência.' : 'Confirma que se trata de outra encomenda ou revê o título e a referência.');
   const another=canCreateAnother(w,app.can('order:create')) && submitter?.form===element && submitter.dataset.afterSave==='another';
   w.saving=true;
   const d=w.draft, amount=totals(d);
