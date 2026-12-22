@@ -35,3 +35,13 @@ test('validade expirada tem filtro e revisão em vez de conversão',async()=>{
   assert.match(markup,/10\/01\/2027/);
   assert.doesNotMatch(markup,/data-act="quote-convert"/);
 });
+
+test('expiring view shows validity explicitly, keeps search, and resets pagination',()=>{
+  const app={can:()=>true,ui:{params:['orcamentos']},quoteFilters:{q:'Obra',offset:30},reload(){},
+    quoteList:{total:1,items:[{id:'q',number:'ORC-1',title:'Obra',state:'draft',valid_until:'2026-12-29',due_date:'2027-01-10'}]}};
+  commercialActions['quote-state'](app,{dataset:{value:'expiring'}});
+  assert.deepEqual(app.quoteFilters,{q:'Obra',state:'expiring',offset:0});
+  assert.match(quoteList(app),/aria-pressed="true" data-testid="quote-state-expiring"/);
+  assert.match(quoteList(app),/Válido até 29\/12\/2026/);
+  assert.doesNotMatch(quoteList(app),/10\/01\/2027/);
+});

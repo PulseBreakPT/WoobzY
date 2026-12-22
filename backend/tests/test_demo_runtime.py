@@ -155,7 +155,16 @@ def run(root):
     expired = a.send(quote_path, "PUT", {**quote,"expected_updated_at":quote["updated_at"],"valid_until":expiry})
     assert expired["validity_expired"] is True
     assert a.send("/quotes?state=expired")["items"][0]["id"] == quote["id"]
+    assert a.send("/quotes?state=expiring")["total"] == 0
     a.send(quote_path + "/convert", "POST", {"expected_updated_at":expired["updated_at"]}, error=409)
+    from core import day
+    tz = me["tenant"].get("timezone", "Europe/Lisbon")
+    for offset in (0, 7, 8):
+        expired = a.send(quote_path, "PUT", {**expired, "expected_updated_at":expired["updated_at"],
+                        "valid_until":day(tz, offset)})
+        upcoming = a.send("/quotes?state=expiring")
+        assert any(row["id"] == quote["id"] for row in upcoming["items"]) == (offset <= 7)
+        assert not b.send("/quotes?state=expiring")["items"]
     quote = a.send(quote_path, "PUT", {**expired,"expected_updated_at":expired["updated_at"],"valid_until":"2099-12-31"})
     assert quote["validity_expired"] is False
     assert a.send("/quotes?state=expired")["total"] == 0

@@ -1,5 +1,6 @@
 """Commercial workflows. Every company record uses an authenticated tenant scope."""
 import os
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -166,17 +167,22 @@ def proposal_body(body, p):
 
 @router.get("/quotes")
 async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_length=120),
-                      state: Literal["", "draft", "converting", "converted", "cancelled", "expired"] = "",
+                      state: Literal["", "draft", "converting", "converted", "cancelled", "expired", "expiring"] = "",
                       p: Principal = Depends(require("order:read"))):
     parts = [p.order_scope()]
     if q.strip():
         parts.extend(text_query(q))
     if state == "expired":
         parts.append({"state": "draft", "valid_until": {"$gte": "0001-01-01", "$lt": day_for(p)}})
+    elif state == "expiring":
+        today = date.fromisoformat(day_for(p))
+        end = today + timedelta(days=7)
+        parts.append({"state": "draft", "valid_until": {"$gte": today.isoformat(), "$lte": end.isoformat()}})
     elif state:
         parts.append({"state": state})
     query = {"$and": parts} if len(parts) > 1 else parts[0]
-    rows = await p.repo("quotes").find(query, sort=[("updated_at", -1), ("id", 1)], skip=offset, limit=30)
+    sort = [("valid_until", 1), ("id", 1)] if state == "expiring" else [("updated_at", -1), ("id", 1)]
+    rows = await p.repo("quotes").find(query, sort=sort, skip=offset, limit=30)
     return {"items": await decorate_quotes(p, rows), "total": await p.repo("quotes").count(query)}
 
 
