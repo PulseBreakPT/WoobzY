@@ -795,12 +795,17 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
     except ValueError as exc:
         raise HTTPException(422, str(exc))
     before = {key: item[key] for key in ("received_qty", "delivered_qty")}
+    if body.delivered_qty < item.get("returned_qty", 0):
+        raise HTTPException(422, "A quantidade entregue não pode ser inferior às devoluções registadas.")
+    # Saving identical accumulated totals is not an operational movement.
+    # In particular, do not reset inactivity or invent a missing historical
+    # receipt date for an older record simply because the form was opened.
+    if before == {"received_qty": body.received_qty, "delivered_qty": body.delivered_qty}:
+        return {"ok": True, "changed": False}
     item["received_qty"], item["delivered_qty"] = body.received_qty, body.delivered_qty
     was_complete = before["received_qty"] == item["qty"]
     item["received_at"] = ((item.get("received_at") if was_complete else None) or now_iso()) if body.received_qty == item["qty"] else None
     item["reserved_qty"] = min(item.get("reserved_qty", 0), body.received_qty-body.delivered_qty)
-    if body.delivered_qty < item.get("returned_qty", 0):
-        raise HTTPException(422, "A quantidade entregue não pode ser inferior às devoluções registadas.")
     item["received_on"] = ((item.get("received_on") if was_complete else None) or day(p.tenant.get("timezone", "Europe/Lisbon"))) if body.received_qty == item["qty"] else None
     for line in items:
         line["line_id"] = line.get("line_id") or new_id()
@@ -808,15 +813,16 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
     await validate_stock_links(p, order, {**order, "items": items, "delivery_completed": completed})
     if completed and order.get("blocked"):
         raise HTTPException(422, "Resolva o bloqueio antes de concluir a entrega.")
+    delivered_at = (order.get("delivered_at") or now_iso()) if completed else None
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
-        {"$set": {"items": items, "delivery_completed": completed, "delivered_at": (order.get("delivered_at") or now_iso()) if completed else None, "updated_at": now_iso()}})
+        {"$set": {"items": items, "delivery_completed": completed, "delivered_at": delivered_at, "updated_at": now_iso()}})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
     await add_event(p, order_id, "progress", f"{item['name']}: {body.received_qty:g} recebidas · {body.delivered_qty:g} entregues de {item['qty']:g}",
                     changes={"line_id": item["line_id"], "quantities": {"before": before,
                              "after": {"received_qty": body.received_qty, "delivered_qty": body.delivered_qty}}},
                     origin="order_progress")
-    return {"ok": True}
+    return {"ok": True, "changed": True}
 
 
 class StoragePositionIn(BaseModel):
