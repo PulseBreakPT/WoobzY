@@ -84,7 +84,7 @@ export default {
       if (!item || order.id!==app.ui.params[0] || !order.can_edit || order.is_closed || !app.can('order:update')) return;
       const total=Number(item.qty), pickup=order.delivery_required===false;
       const previous={received_qty:Number(item.received_qty ?? 0),delivered_qty:Number(item.delivered_qty ?? 0)};
-      app.progressEdit={id:order.id,index,version:order.updated_at,total,previous,pickup,
+      app.progressEdit={id:order.id,index,version:order.updated_at,total,previous,pickup,returned:Number(item.returned_qty ?? 0),
         shortcuts:progressShortcuts(total,previous.received_qty,previous.delivered_qty)};
       app.pop(pickup?'Receção e levantamento':'Receção e entrega',progressForm(item,pickup));
     },
@@ -137,7 +137,7 @@ export default {
       const p=app.progressEdit;
       if (!p || p.id!==app.ui.params[0] || p.id!==app.orderDetail?.order.id)
         throw new Error('Abre novamente o artigo para confirmar as quantidades.');
-      const values=validateProgressDraft(p.total,data);
+      const values=validateProgressDraft(p.total,data,p.returned);
       await api(`/orders/${encodeURIComponent(p.id)}/progress`, {method:'POST',
         body:{index:p.index,...values,expected_updated_at:p.version}});
       app.dismiss(); await app.reload(); app.toast('Quantidades atualizadas.');

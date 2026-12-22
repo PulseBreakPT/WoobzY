@@ -34,3 +34,14 @@ test('preview distinguishes this receipt or handoff from the stored totals',()=>
   assert.match(progressPreview(10,base,{received_qty:'',delivered_qty:'2'},false),/Confere/);
   assert.match(progressPreview(10,base,{received_qty:'3',delivered_qty:'4'},false),/Confere/);
 });
+
+test('preview and form respect quantities already returned while allowing valid corrections',()=>{
+  const base={received_qty:9,delivered_qty:6};
+  const corrected={received_qty:'8',delivered_qty:'2'};
+  assert.match(progressPreview(10,base,corrected,false,3),/3 unidades devolvidas/);
+  assert.throws(()=>validateProgressDraft(10,corrected,3),/3 unidades devolvidas/);
+  assert.equal(validateProgressDraft(10,{...corrected,delivered_qty:'3'},3).delivered_qty,3);
+  assert.match(progressForm({qty:10,...base,returned_qty:3},false),/min="3"/);
+  assert.match(progressForm({qty:10,...base,returned_qty:3},false),/Devoluções já registadas/);
+  assert.doesNotMatch(progressForm({qty:10,...base},false),/Devoluções já registadas/);
+});

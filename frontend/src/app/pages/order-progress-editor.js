@@ -13,9 +13,13 @@ export function progressShortcuts(total,received,delivered) {
 const signedQuantity=value=>Math.abs(value)<0.001?
   (value<0?'redução':'aumento')+' inferior a 0,001':(value<0?'−':'+')+quantity(Math.abs(value));
 
-export function progressPreview(total,previous,data,pickup) {
+const returnMinimum=returned=>`Já há ${quantity(returned)} ${returned===1?'unidade devolvida':'unidades devolvidas'}. O total entregue ou levantado não pode ser inferior.`;
+
+export function progressPreview(total,previous,data,pickup,returned=0) {
   let draft;
-  try { draft=validateProgressDraft(total,data); }
+  if (returned>0 && String(data.delivered_qty ?? '').trim() && Number(data.delivered_qty)<returned)
+    return returnMinimum(returned);
+  try { draft=validateProgressDraft(total,data,returned); }
   catch { return 'Confere os dois totais para veres o que vai mudar.'; }
   const receive=draft.received_qty-previous.received_qty, deliver=draft.delivered_qty-previous.delivered_qty;
   if (!receive && !deliver) return 'Nenhuma alteração às quantidades.';
@@ -35,19 +39,21 @@ export function previewProgress(app,el) {
   const caption=progressPreview(edit.total,edit.previous,{
     received_qty:fields.namedItem('received_qty')?.value,
     delivered_qty:fields.namedItem('delivered_qty')?.value
-  },edit.pickup);
+  },edit.pickup,edit.returned);
   if (preview.textContent!==caption) preview.textContent=caption;
 }
 
 export function progressForm(item,pickup) {
   const receive=Number(item.received_qty ?? 0), done=Number(item.delivered_qty ?? 0), total=Number(item.qty);
   const shortcuts=progressShortcuts(total,receive,done);
-  const attrs=`type="number" min="0" max="${Number.isFinite(total)?total:0}" step="any" required data-input="progress-preview"`;
+  const returned=Number(item.returned_qty ?? 0);
+  const attrs=(min=0)=>`type="number" min="${min}" max="${Number.isFinite(total)?total:0}" step="any" required data-input="progress-preview"`;
   return form('progress-save',`
     <p><strong>${html(item.name)}</strong> · ${quantity(total)} encomendadas</p>
     <p class="field-help">Indica os totais acumulados deste artigo, não apenas a quantidade deste movimento.</p>
-    <div class="form-grid">${field('received_qty','Total recebido',receive,attrs)}
-    ${field('delivered_qty',pickup?'Total levantado':'Total entregue',done,attrs)}</div>
+    <div class="form-grid">${field('received_qty','Total recebido',receive,attrs())}
+    ${field('delivered_qty',pickup?'Total levantado':'Total entregue',done,attrs(returned>0?returned:0))}</div>
+    ${returned>0?`<p class="field-help">Devoluções já registadas neste artigo: <strong>${quantity(returned)}</strong>.</p>`:''}
     <p class="state-caption" role="status" data-progress-preview data-testid="progress-preview">Nenhuma alteração às quantidades.</p>
     ${Object.keys(shortcuts).length?`<p class="field-help">Usa os atalhos só depois de conferir as quantidades. Apenas preenchem o formulário.</p>
     <div class="actions">
@@ -72,12 +78,13 @@ export function fillProgress(app,el) {
   field.focus();
 }
 
-export function validateProgressDraft(total,data) {
+export function validateProgressDraft(total,data,returned=0) {
   const received=Number(data.received_qty), delivered=Number(data.delivered_qty);
   if (!String(data.received_qty ?? '').trim() || !String(data.delivered_qty ?? '').trim() ||
       ![total,received,delivered].every(Number.isFinite) || received<0 || delivered<0)
     throw new Error('Indica quantidades válidas nos dois campos.');
   if (received>total) throw new Error('O total recebido não pode ultrapassar o total encomendado.');
   if (delivered>received) throw new Error('O total entregue ou levantado não pode ultrapassar o total recebido.');
+  if (delivered<returned) throw new Error(returnMinimum(returned));
   return {received_qty:received,delivered_qty:delivered};
 }
