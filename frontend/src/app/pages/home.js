@@ -12,36 +12,47 @@ function calendarDate(iso) {
   return [iso.slice(8,10), months[Number(iso.slice(5,7))-1] || ''];
 }
 const sectionHead = (title, action = '') => `<div class="section-heading"><h2 data-testid="section-${title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}">${title}</h2>${action}</div>`;
-function metrics(data) {
-  const items = [
-    ['late','Em atraso','Clock3','danger','Prazos por cumprir'],
-    ['blocked','Bloqueadas','Lock','warning','A aguardar resolução'],
-    ['open','Em aberto','Package','','Encomendas ativas']
+function metrics({counts,open_value}) {
+  const tiles = [
+    ['late','Em atraso','Clock3'],
+    ['blocked','Bloqueadas','Lock'],
+    ['open','Em aberto','Package']
   ];
   return `<section class="operations-strip" aria-label="Resumo de encomendas">
-    ${items.map(([period,title,symbol,tone,caption])=>`<button type="button" class="operations-indicator" data-act="dashboard-filter"
-      data-filter="period" data-value="${period}" data-testid="dashboard-${period}" ${tone && data.counts[period]>0 ? `data-operation-tone="${tone}"` : ''}>
-      <span class="operations-indicator-label" data-testid="dashboard-${period}-label">${icon(symbol,18)}${title}</span>
-      <strong data-testid="dashboard-${period}-count">${data.counts[period] ?? 0}</strong>
-      <small data-testid="dashboard-${period}-caption">${caption}</small></button>`).join('')}
+    ${tiles.map(([period,title,symbol])=>{
+      const count = counts[period] ?? 0;
+      const amount = period==='open' && Number.isFinite(open_value);
+      return `<button type="button" class="operations-indicator ${period}${count ? '' : ' is-empty'}" data-act="dashboard-filter"
+          data-filter="period" data-value="${period}" data-testid="dashboard-${period}">
+        <span class="operations-indicator-label" data-testid="dashboard-${period}-label">${icon(symbol,20)}${title}</span>
+        ${icon('ArrowUpRight',19)}
+        <span class="metric-reading">
+          <strong data-testid="dashboard-${period}-count">${count}</strong>
+          <span data-testid="dashboard-${period}-caption" ${amount?'class="sr-only"':''}>${count===1?'encomenda':'encomendas'}</span>
+          ${amount ? `<span class="metric-amount"><small>Valor total</small><b data-testid="dashboard-value">${money(open_value)}</b></span>` : ''}
+        </span>
+      </button>`;
+    }).join('')}
   </section>`;
 }
 
-function balances(data) {
-  const financial = data.financial;
-  return `<section class="dashboard-section balances">${sectionHead('Valores e fechos')}
-    ${financial ? `<dl><div data-ink="${financial.open_balance>0?'amber':'neutral'}"><dt>Por receber em aberto</dt><dd>${money(financial.open_balance / 100)}</dd>
-      ${financial.open_balance_count>0 ? button('dashboard-filter',financial.open_balance_count===1?'Ver 1 encomenda':`Ver ${financial.open_balance_count} encomendas`,'ArrowUpRight','text-btn','unpaid_open','open-balance','data-filter="period"') : ''}</div>
-      <div data-ink="${financial.paid_cents>0?'green':'neutral'}"><dt>Total recebido</dt><dd>${money(financial.paid_cents / 100)}</dd></div></dl>` : ''}
-    <button class="month-count" data-act="dashboard-filter" data-filter="period" data-value="closed_month" data-testid="dashboard-closed_month">
-      <span>Fechadas este mês<small>${data.counts.created_month} criadas este mês</small></span><strong>${data.counts.closed_month}</strong>${icon('ChevronRight',16)}
-    </button></section>`;
+function balances({financial,counts}) {
+  const outstanding = financial?.open_balance_count;
+  return `<section class="operations-financial" aria-label="Valores e fechos">
+    ${financial ? `<div class="balance-amount"><h3>Saldo por receber</h3><strong>${money(financial.open_balance / 100)}</strong>
+      ${outstanding ? button('dashboard-filter',outstanding===1?'Ver 1 encomenda':`Ver ${outstanding} encomendas`,'ArrowUpRight','text-btn','unpaid_open','open-balance','data-filter="period"') : '<small>Sem saldo em aberto</small>'}</div>
+      <div class="balance-amount"><h3>Total recebido</h3><strong>${money(financial.paid_cents / 100)}</strong><small>Pagamentos registados</small></div>` : ''}
+    <button type="button" class="balance-month" data-act="dashboard-filter" data-filter="period" data-value="closed_month" data-testid="dashboard-closed_month">
+      <span>Fechadas este mês</span>${icon('ArrowUpRight',19)}<strong>${counts.closed_month}</strong>
+      <small>${counts.created_month} ${counts.created_month===1?'criada':'criadas'} este mês</small>
+    </button>
+  </section>`;
 }
 
 function upcoming(app, data) {
   const {date:selected,items,total,busy,error} = app.agenda || {};
   const action = selected ? button('dashboard-filter','Ver dia','ArrowUpRight','text-btn',selected,'day','data-filter="date"')
-    : button('dashboard-filter', 'Ver esta semana', 'ArrowUpRight', 'text-btn', 'week', '', 'data-filter="period"');
+    : button('dashboard-filter', 'Ver 7 dias', 'ArrowUpRight', 'text-btn', 'week', '', 'data-filter="period"');
   const filter = selected ? `<div class="agenda-filter">
     <strong>${label(selected,{weekday:'long',day:'numeric',month:'short'})}</strong>
     ${button('agenda-date','Limpar','X','text-btn')}
@@ -61,7 +72,10 @@ function upcoming(app, data) {
       <span class="schedule-price">${money(order.total)}</span>${icon('ChevronRight',16)}
     </button>`;
   }).join('');
-  let contents = rows;
+  const columns = `<div class="agenda-columns" aria-hidden="true">
+    <span>${selected?'Tipo':'Prazo'}</span><span>Encomenda e cliente</span><span>Estado</span><span>Total</span>
+  </div>`;
+  let contents = columns + rows;
   if (busy) contents = '<div class="compact-empty"><span class="spinner"></span>A carregar o dia…</div>';
   else if (error) contents = `<div class="compact-empty"><p>${html(error)}</p>${button('agenda-date','Tentar novamente','RotateCcw','secondary',selected)}</div>`;
   else if (!rows) contents = `<div class="compact-empty" data-testid="dashboard-deadlines-empty">${icon('CalendarDays',28)}
@@ -71,7 +85,6 @@ function upcoming(app, data) {
   else if (selected && total>items.length) contents += button('dashboard-filter','Ver as '+total+' encomendas','ArrowUpRight','text-btn',selected,'more','data-filter="date"');
   return `<section class="dashboard-section deadline-section operations-agenda">
     ${sectionHead('Agenda', action)}
-    <p class="operations-caption">Escolhe um dia para ver as entregas e os levantamentos.</p>
     ${deadlineChart(data,selected)}
     <div class="deadline-table" id="agenda-table" aria-live="polite" aria-busy="${!!busy}">${filter}${contents}</div>
   </section>`;
@@ -132,27 +145,24 @@ export default {
         (app.can('order:export') ? button('dashboard-export','Exportar em aberto','Download') : ''), 'Ações do painel');
     const expanded=app.ui.dashboardOverview===true;
     const queue=guidance(app,data) || '<section class="attention operations-quiet" data-testid="daily-guidance"><h2>Sem outras pendências</h2><p>Consulta a agenda para preparar as próximas entregas e levantamentos.</p></section>';
-    const dateMeta=`<time datetime="${data.today}" data-testid="dashboard-date">${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time>`;
-    return `${pageHeading('Painel','',actions,{variant:'shift-heading operations-heading',noContext:true,meta:dateMeta})}
+    const dateMeta=`<time datetime="${data.today}" data-testid="dashboard-date">${icon('CalendarDays',16)}${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time>`;
+    return `${pageHeading('Painel','',actions,{variant:'operations-heading',accent:'Hoje',noContext:true,meta:dateMeta})}
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
       ${metrics(data)}
       <div class="operations-today" data-testid="operations-today">
-        <div class="operations-queue">${queue}</div>
+        ${queue}
         ${upcoming(app,data)}
+        ${workload(data)}
       </div>
       <section class="operations-overview" aria-labelledby="operations-overview-heading">
         <h2 id="operations-overview-heading">
           <button type="button" data-act="dashboard-overview" aria-expanded="${expanded}" aria-controls="operations-overview" data-testid="dashboard-overview">
-            ${icon('ChartNoAxesCombined',21)}<span><strong>Indicadores e atividade</strong><small>Valores, estados, equipa e histórico recente</small></span>${icon('ChevronDown',19)}
+            ${icon('ChartBar',21)}<span><strong>Indicadores e atividade</strong><small>Valores, estados e últimos movimentos</small></span>${icon('ChevronDown',19)}
           </button>
         </h2>
         <div id="operations-overview" ${expanded?'':'hidden'}>
-          <div class="operations-financial">${balances(data)}<section class="dashboard-section operations-open-value">
-            ${sectionHead('Valor em aberto')}<strong data-testid="dashboard-value">${money(data.open_value)}</strong>
-            <p>Total das encomendas em aberto, não o saldo por receber.</p>
-          </section></div>
+          ${balances(data)}
           <div class="dashboard-analysis"><section class="dashboard-section">${sectionHead('Encomendas por estado')}${statusChart(app,data)}</section>${activity(data)}</div>
-          ${workload(data)}
         </div>
       </section>`;
   },
@@ -165,7 +175,8 @@ export default {
       app.orderFilters = {q:'',period:'',status:'',priority:'',assignee:'',due_from:'',due_to:'',sort:'due',offset:0};
       if (filter === 'date') Object.assign(app.orderFilters, {due_from:value,due_to:value,period:'pending'});
       else if (filter === 'unassigned') Object.assign(app.orderFilters, {assignee:'none',period:'open'});
-      else if (['period','status','assignee'].includes(filter)) app.orderFilters[filter] = value;
+      else if (filter === 'assignee') Object.assign(app.orderFilters, {assignee:value,period:'open'});
+      else if (['period','status'].includes(filter)) app.orderFilters[filter] = value;
       return app.go('encomendas');
     }
   }

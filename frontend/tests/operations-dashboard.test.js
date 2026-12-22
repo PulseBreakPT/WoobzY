@@ -30,3 +30,28 @@ test('analysis is collapsed by default and toggles without touching agenda or or
   assert.equal(app.agenda,agenda);
   assert.equal(renders,1);
 });
+
+test('shows open value once and keeps payment data out of restricted views',()=>{
+  const app=sample();
+  const view=home.view(app);
+  assert.equal(view.match(/data-testid="dashboard-value"/g)?.length,1);
+  assert.ok(view.indexOf('dashboard-value')<view.indexOf('daily-guidance'));
+  assert.match(view,/Saldo por receber/);
+  app.dashboard.financial=null;
+  app.dashboard.open_value=null;
+  const limited=home.view(app);
+  assert.doesNotMatch(limited,/dashboard-value|Saldo por receber|Total recebido/);
+  assert.match(limited,/dashboard-closed_month/);
+});
+
+test('team shortcuts open the same open orders as the workload counter',()=>{
+  const app=sample();
+  app.go=route=>assert.equal(route,'encomendas');
+  app.orderFilters={period:'closed',q:'ontem',priority:'high',offset:30};
+  home.actions['dashboard-filter'](app,{dataset:{filter:'assignee',value:'member-1'}});
+  assert.equal(app.orderFilters.period,'open');
+  assert.equal(app.orderFilters.assignee,'member-1');
+  assert.equal(app.orderFilters.offset,0);
+  assert.equal(app.orderFilters.q,'');
+  assert.equal(app.orderFilters.priority,'');
+});

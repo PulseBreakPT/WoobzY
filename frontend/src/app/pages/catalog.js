@@ -130,7 +130,7 @@ function rowActions(app,page,row) {
     const label=html('Desempenho de '+row.name);
     links.push(`<button type="button" class="catalog-orders" data-act="supplier-performance"
       data-value="${html(row.id)}" data-testid="supplier-performance-${html(row.id)}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
-      ${icon('ChartNoAxesCombined',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
+      ${icon('ChartBar',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
   }
   if (page!=='produtos' && app.can('catalog:read') && additionalContacts(row).length) {
     const found=matchingNamedContacts(row,state(app,page).q).length;

@@ -31,7 +31,7 @@ export function pageHeading(title, note='', actions='', options={}) {
   return `<header class="page-heading editorial-heading hierarchy-heading ${html(options.variant || '')}">
     <div class="page-title">
       ${context?`<span class="expedition-kicker" data-testid="page-eyebrow">${icon(context[0],14)}${context[1]}</span>`:''}
-      <h1 data-testid="page-title">${html(title)}</h1>
+      <h1 data-testid="page-title">${html(title)}${options.accent ? ` <span aria-hidden="true">·</span> <b>${html(options.accent)}</b>` : ''}</h1>
       ${note?`<p data-testid="page-description">${html(note)}</p>`:''}
       ${options.meta || ''}
     </div>

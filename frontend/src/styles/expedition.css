@@ -15,7 +15,6 @@
 .workspace .sidebar .brand {border-bottom:1px solid var(--rule)}
 .workspace .sidebar .section-label {color:var(--second)}
 .workspace .sidebar .nav-link[aria-current="page"] {
-  outline:1px solid var(--warm-edge,var(--edge));
   outline-offset:-1px;
   box-shadow:inset 3px 0 var(--red-ink);
 }
@@ -50,7 +49,6 @@
 .workspace .expedition-heading .heading-actions {align-self:center}
 .workspace .expedition-heading .page-title p,.workspace .expedition-heading time {color:var(--second)}
 .workspace .expedition-heading time {font-variant-numeric:tabular-nums}
-.workspace .dispatch-open {border-radius:var(--panel-radius);box-shadow:0 14px 28px -23px #292125cc}
 .workspace .dashboard-section {box-shadow:var(--expedition-shadow)}
 .workspace .attention {border-top:3px solid var(--yellow);border-radius:var(--panel-radius)}
 .workspace .dashboard-section .section-heading > h2 {font-size:clamp(1rem,1.3vw,1.25rem)}
@@ -76,7 +74,6 @@
 @media (max-width:760px) {
   .workspace .expedition-heading {align-items:center;gap:10px}
   .workspace .queue-heading .page-title p {font-size:.875rem;max-width:31ch}
-  .workspace .dispatch-open {border-bottom-left-radius:0;border-bottom-right-radius:0}
 }
 @media (max-width:400px) {
   .workspace .expedition-heading .heading-actions {flex-wrap:wrap}

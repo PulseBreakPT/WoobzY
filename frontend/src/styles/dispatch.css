@@ -1,92 +1,5 @@
-/* Painel de expedição. A data acompanha cada encomenda até à ficha. */
-.shift-heading .page-title time {display:block;font-size:.875rem;margin-top:5px;color:var(--muted)}
-.shift-heading .page-title > span, .shift-heading time span:first-child {display:none}
-.dispatch-totals {
-  display:grid;
-  grid-template-columns:minmax(0,2.4fr) repeat(3,minmax(0,1fr));
-  gap:var(--gap);
-}
-.dispatch-open, .dispatch-count {
-  min-width:0;min-height:166px;display:grid;align-content:center;
-  text-align:left;overflow-wrap:anywhere;position:relative;
-  border-radius:var(--panel-radius);padding:var(--inset);
-  box-shadow:var(--surface-shadow);border:1px solid var(--edge);
-  font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;
-}
-.dispatch-open {
-  isolation:isolate;overflow:hidden;color:white;gap:4px;
-  background:radial-gradient(ellipse at 85% 85%,#493f40,transparent 70%),var(--carbon);
-  grid-template-columns:minmax(0,53%);border-color:#ffffff12;
-}
-.dispatch-open strong, .dispatch-count strong {font:700 2.75rem/1.1 var(--big);letter-spacing:-.05em}
-.dispatch-open strong {font-size:3.25rem}
-.dispatch-open span:last-of-type {display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--yellow);font-size:1rem}
-.parcel-art {position:absolute;right:0;top:50%;transform:translateY(-50%);width:57%;max-height:100%;z-index:-1}
-.dispatch-count {
-  background:var(--paper);grid-template-columns:1fr auto;
-  grid-template-areas:"badge arrow" "title title" "count count";gap:4px;
-}
-.metric-title {grid-area:title;color:var(--muted)}
-.dispatch-count strong {grid-area:count}
-.metric-icon {grid-area:badge;display:grid;place-items:center;background:var(--hover);color:var(--second);width:38px;height:38px;border-radius:12px;margin-bottom:6px}
-.dispatch-count.today .metric-icon {color:var(--warning);background:var(--warning-bg)}
-.dispatch-count.late .metric-icon {background:var(--warm)}
-.dispatch-count.late .metric-icon,.dispatch-count.late strong {color:var(--red-ink)}
-.dispatch-count > .icon {grid-area:arrow;margin-top:10px;color:var(--muted)}
-.dispatch-count:hover {border-color:var(--red)}
-.dispatch-open:hover .icon, .dispatch-count:hover > .icon {transform:translate(2px,-2px)}
-@media(prefers-reduced-motion:no-preference) {
-  .dispatch-count,.dispatch-totals .icon {transition:transform .18s ease,border-color .18s ease}
-}
-@container workspace (max-width:970px) {
-  .dispatch-totals {grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:12px}
-  .dispatch-count, .dispatch-open {padding:16px;min-height:145px}
-  .dispatch-open strong {font-size:2.55rem}
-  .dispatch-open {grid-template-columns:minmax(0,55%)}
-  .dispatch-open span:first-child {font-size:.8125rem}
-  .dispatch-open span:last-of-type {font-size:.9rem}
-  .dispatch-count strong {font-size:2.15rem}
-  .dispatch-count .metric-icon {width:32px;height:32px}
-}
-@container workspace (max-width:710px) {
-  .shift-heading time span:last-child {display:none}
-  .shift-heading time span:first-child {display:inline}
-  .dispatch-totals {
-    grid-template-columns:repeat(3,minmax(0,1fr));gap:0;isolation:isolate;
-    border-radius:var(--panel-radius);background:var(--paper);border:1px solid var(--edge);
-    box-shadow:var(--surface-shadow);
-  }
-  .dispatch-open {grid-column:1/-1;min-height:120px;border:0;border-radius:15px 15px 0 0}
-  .dispatch-open strong {font-size:2.3rem}
-  .dispatch-count {
-    min-height:76px;box-shadow:none;background:none;border:0;padding:13px clamp(8px,4vw,24px);
-    grid-template-areas:"title title" "count badge";gap:4px 0;
-  }
-  .dispatch-count + .dispatch-count:before {
-    content:"";position:absolute;left:0;top:19%;height:62%;border-left:1px solid var(--edge)
-  }
-  .dispatch-count .metric-icon {width:24px;height:24px;border-radius:8px;margin:0;align-self:center}
-  .metric-icon .icon {width:14px;height:14px}
-  .dispatch-count strong {font-size:1.65rem}
-  .metric-title {font-size:.8125rem}
-  .dispatch-count > .icon {display:none}
-  .dispatch-count:hover {background:var(--hover)}
-}
-@container workspace (max-width:370px) {
-  .dispatch-count {padding:10px 6px}
-  .metric-title {font-size:min(.75rem,3.8vw)}
-  .dispatch-count .metric-icon {display:none}
-  .dispatch-count {grid-template-columns:1fr 0}
-  .dispatch-open {grid-template-columns:minmax(0,52%)}
-}
-.dispatch-layout {
-  display:grid;
-  grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr);
-  gap:var(--gap);
-  align-items:start
-}
-.dispatch-schedule, .dispatch-insights, .dashboard-analysis {min-width:0}
-.dispatch-insights {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+/* Agenda e distribuição do trabalho no painel. */
+.dashboard-analysis {min-width:0}
 .workspace .dashboard-section, .attention {
   min-width:0;
   background:var(--paper);
@@ -99,17 +12,7 @@
 .workspace .deadline-section .section-heading .btn {padding-inline:0;gap:6px;color:var(--red-ink);font-size:.8125rem}
 .workspace .deadline-section .section-heading .icon {width:17px}
 .schedule-row {
-  color:var(--ink);
-  display:grid;
-  grid-template-columns:48px minmax(0,1fr) minmax(0,27%) 16px;
-  grid-template-areas:"date order state arrow";
-  align-items:center;
-  text-align:left;
-  gap:14px;
-  width:100%;
-  border-top:1px solid var(--rule);
-  padding:15px 0;
-  overflow-wrap:anywhere;
+  color:var(--ink); text-align:left; width:100%; border-top:1px solid var(--rule); overflow-wrap:anywhere;
 }
 .schedule-row:hover {background:var(--wash)}
 .schedule-row:last-child {padding-bottom:2px}
@@ -134,7 +37,7 @@
 .schedule-row > .icon {grid-area:arrow;color:var(--muted)}
 .attention {display:flex;flex-direction:column;gap:2px}
 .attention h2 {margin-bottom:8px}
-.attention-link, .risk-list summary, .week-count, .month-count {
+.attention-link, .risk-list summary {
   min-height:44px;
   display:flex;
   align-items:center;
@@ -150,20 +53,10 @@
 .attention-link > .icon:last-child, .risk-list summary > .icon:last-child {color:var(--muted)}
 .attention-link span, .risk-list summary span {font-weight:400}
 .attention-link b, .risk-list summary b {margin-left:auto;text-align:center;min-width:26px;padding:4px 6px;border-radius:7px;background:var(--hover);color:var(--second);font-size:.8125rem}
-.attention-link:hover, .risk-list summary:hover, .month-count:hover, .week-count:hover {color:var(--red-ink)}
+.attention-link:hover, .risk-list summary:hover {color:var(--red-ink)}
 .risk-list[open] summary > .icon:last-child, .other-details[open] summary .icon, .summary-switch[aria-expanded=true] .icon {transform:rotate(180deg)}
 .risk-list button {display:block;text-align:left;width:100%;padding-block:10px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
 .risk-list button span {display:block;margin-top:3px;color:var(--muted);font-size:.8125rem}
-.week-count {font-size:.8125rem;gap:4px;color:var(--red-ink)}
-.workspace .deadline-chart {gap:5px}
-.dispatch-schedule {display:contents}
-.dispatch-schedule .deadline-section {grid-row:1/3;grid-column:1}
-.dispatch-schedule .week-plan {grid-row:1;grid-column:2}
-.dispatch-layout {grid-template-rows:auto 1fr}
-.dispatch-insights {grid-row:2;grid-column:2}
-.week-plan .day-column {border-radius:11px}
-.week-plan .day-column[aria-pressed=true] {background:var(--warm);box-shadow:inset 0 0 0 1px var(--red-ink)}
-.week-plan .day-column[aria-pressed=true] :is(strong,small,.bar-day) {color:var(--red-ink)}
 .agenda-filter {display:flex;justify-content:space-between;align-items:center;gap:6px;border-radius:10px;padding-inline:12px 4px;background:var(--wash);margin-bottom:8px;font-size:.875rem}
 .workspace .agenda-filter .btn {padding:4px 8px;gap:5px;font-size:.8125rem}
 .agenda-filter .icon {width:15px}
@@ -171,86 +64,8 @@
 .deadline-table .compact-empty {display:grid;justify-items:center;gap:10px}
 .deadline-table > .text-btn {margin:8px auto 0}
 .deadline-table[aria-busy=true] {min-height:190px}
-@media (prefers-reduced-motion:no-preference) {
-  .week-plan .day-column {transition:background-color .15s,box-shadow .15s}
-}
-
-.workspace .deadline-chart .bar-track {height:90px;max-width:25px;border-radius:7px}
-.workspace .deadline-chart .bar-fill {border-radius:7px}
-.workspace .day-column > strong {color:var(--ink);font-size:.875rem}
-.workspace .bar-day, .workspace .day-column>small {font-size:.75rem}
-.workspace .dashboard-section:has(.week-count) .section-heading {margin-block:-6px 6px}
-.balances dl {margin:0}
-.balances dl > div, .month-count {display:flex;width:100%;align-items:center;justify-content:space-between;font-size:.875rem;gap:10px;padding-block:9px}
-.balances dl > div:first-child dd {font:700 1.25rem/1.15 var(--big);letter-spacing:-.035em}
-.balances dt {color:var(--muted)}
-.balances dd {margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.month-count {border-top:1px solid var(--edge);margin-top:5px;padding-bottom:0}
-.month-count small {display:block;color:var(--muted);font-size:.8125rem;font-weight:400}
-.month-count strong {font:700 1.25rem/1.15 var(--big);letter-spacing:-.035em;margin-left:auto}
-@container workspace (width > 970px) {
-  .short-agenda .deadline-section {grid-row:1;align-self:stretch}
-  .short-agenda .week-plan {align-self:stretch;display:flex;flex-direction:column}
-  .short-agenda .deadline-chart {flex:1;align-items:center}
-  .short-agenda .balances:only-child {grid-column:1/-1}
-  .short-agenda .dispatch-insights {grid-column:1/-1;grid-template-columns:inherit;align-items:stretch}
-}
-@container workspace (min-width:1280px) {
-  .schedule-row {grid-template-columns:46px minmax(0,1fr) minmax(0,23%) minmax(0,15%) 16px;grid-template-areas:"date order state price arrow"}
-  .schedule-price {display:block}
-}
 @container workspace (max-width:970px) {
-  .dispatch-layout, .workspace .dashboard-analysis {grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:var(--gap)}
-  .dispatch-insights {grid-column:auto;grid-row:auto;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}
-  .dispatch-schedule {
-    display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--edge);
-    border-radius:var(--panel-radius);box-shadow:var(--surface-shadow);padding:var(--inset)
-  }
-  .workspace .dispatch-schedule .dashboard-section {display:contents}
-  .week-plan .deadline-chart {order:2;margin:3px -4px 12px}
-  .dispatch-schedule .deadline-table {order:3}
-  .workspace .week-plan.dashboard-section .section-heading {
-    order:4;margin:12px 0 -7px;border-top:1px solid var(--rule);padding-top:5px
-  }
-  .workspace .week-plan .section-heading h2 {font:400 .875rem var(--body);letter-spacing:0;color:var(--muted)}
-  .workspace .deadline-chart .day-column {
-    background:var(--wash);padding:7px 1px;display:grid;justify-items:center;
-    grid-template-columns:minmax(0,1fr);gap:2px;min-height:68px
-  }
-  .workspace .deadline-chart .day-column:hover {background:var(--hover)}
-  .workspace .deadline-chart .day-column .bar-day {grid-row:1;font-size:.71875rem}
-  .workspace .deadline-chart .day-column small {grid-row:2;font:700 1rem/1.26 var(--big);letter-spacing:-.03em}
-  .workspace .deadline-chart .day-column strong {
-    grid-row:3;min-width:20px;max-width:100%;padding-inline:3px;border-radius:6px;
-    font:700 .6875rem/1.55 var(--body);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--muted)
-  }
-  .week-plan .bar-track {display:none}
-  .workspace .deadline-chart .day-column:has(.bar-fill:not(.zero)) strong {color:var(--ink);background:var(--edge)}
-  .workspace .deadline-chart .is-today {background:var(--warm)}
-  .workspace .deadline-chart .is-today small {color:var(--red-ink)}
-  .workspace .deadline-chart .is-today:has(.bar-fill:not(.zero)) strong {background:var(--red);color:white}
-  .workspace .deadline-chart .day-column[aria-pressed=true] {background:var(--carbon);box-shadow:none}
-  .workspace .deadline-chart .day-column[aria-pressed=true] :is(small,.bar-day) {color:white}
-  .workspace .deadline-chart .day-column[aria-pressed=true] strong {background:var(--yellow);color:var(--carbon)}
-  .schedule-row .agenda-method {align-self:start}
-  .workspace .workload-grid {grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
-}
-@container workspace (max-width:710px) {
-  .shift-heading .page-title time {font-size:.8125rem}
-  .dispatch-insights {grid-template-columns:minmax(0,1fr)}
-  .schedule-row {grid-template-areas:"date order arrow" "date state state";grid-template-columns:40px minmax(0,1fr) 14px;gap:8px 12px}
-  .schedule-state {align-items:center;flex-direction:row;flex-wrap:wrap;text-align:left;gap:5px 10px}
-  .schedule-row time {min-height:50px;align-self:start}
-  .workspace .deadline-section .section-heading h2 {font-size:1.04rem}
-  .workspace .deadline-section .section-heading .btn {font-size:.8125rem}
-}
-@container workspace (max-width:365px) {
-  .schedule-row {gap:8px;grid-template-columns:35px minmax(0,1fr) 14px}
-  .workspace .deadline-section .section-heading .btn .icon {display:none}
-  .workspace .day-column {min-width:0}
-  .workspace .dispatch-schedule .deadline-chart {gap:3px;margin-inline:-7px}
-  .workspace .deadline-chart .day-column .bar-day {font-size:min(.7rem,3.55vw)}
-  .workspace .bar-day, .workspace .day-column > small {font-size:.6875rem}
+  .workspace .dashboard-analysis {grid-template-columns:minmax(0,1fr); gap:var(--gap)}
 }
 
 /* Ficha da encomenda e navegação dentro do registo. */
@@ -320,8 +135,8 @@
   .order-notice {grid-template-columns:auto minmax(0,1fr);gap:8px 10px}
   .workspace .order-notice .btn {grid-column:2;justify-self:start}
 }
-@container workspace (max-width:540px) {
-  .workspace .order-toolbar:has(.order-neighbours) {gap:4px}
+@container workspace (max-width:38rem) {
+  .workspace .order-toolbar {gap:4px}
   .workspace .order-toolbar:has(.order-neighbours) > .btn:is(:first-child,[data-act=order-pdf]) {
     font-size:0;gap:0;min-width:44px;padding:0
   }
@@ -334,9 +149,14 @@
   .workspace .order-summary .detail-grid dt {font-size:.8125rem}
   .order-caption {column-gap:5px}
 }
-@container workspace (max-width:374px) {
-  .workspace .order-toolbar:has(.order-neighbours) > .btn[data-act=order-edit] {font-size:0;gap:0;min-width:44px;padding:0}
+@container workspace (max-width:28rem) {
+  .workspace .order-toolbar:has(.order-neighbours) > .btn[data-act=order-edit],
+  .workspace .order-toolbar > .btn:is(:first-child,[data-act=order-pdf]) {font-size:0;gap:0;min-width:44px;padding:0}
+}
+@container workspace (max-width:21rem) {
   .order-neighbours span {display:none}
+}
+@container workspace (max-width:374px) {
   .order-jumps strong {font-size:.74rem}
   .order-jumps small {font-size:.7rem}
 }
@@ -731,8 +551,6 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
 [data-ink="amber"] {--signal:var(--warning);--signal-wash:var(--warning-bg)}
 [data-ink="green"] {--signal:var(--success);--signal-wash:var(--positive-bg)}
 [data-ink="blue"] {--signal:var(--info-ink);--signal-wash:var(--info-wash)}
-.dispatch-count[data-ink] :is(.metric-title,strong,.metric-icon) {color:var(--signal)}
-.dispatch-count[data-ink] .metric-icon {background:var(--signal-wash)}
 .month-count strong {color:var(--success)}
 .schedule-row.today .schedule-state small {color:var(--warning);font-weight:700}
 .risk-list summary > .icon:first-child {color:var(--warning)}
@@ -755,17 +573,6 @@ dialog.search-dialog .page-result:hover {background:var(--warm);border-color:var
   .order-line:is(.late,.today) {box-shadow:none}
 }
 
-/* Painel inspirado em briefings de operação: números dourados, títulos recortados
-   a vermelho e listas em papel quente, sem pintar a grelha inteira. */
-.dispatch-open strong {
-  color:var(--yellow);
-  font-size:clamp(2.4rem,4.2vw,3.8rem);
-}
-.dispatch-open span:last-of-type {color:#f5eede}
-.dispatch-open::before {
-  content:"";position:absolute;inset:0 auto auto 0;width:clamp(40px,10%,88px);
-  height:3px;background:var(--yellow);border-radius:0 0 4px 0;
-}
 :is(.dashboard-section,.workspace .page-section) .section-heading > h2 {
   border-inline-start:3px solid var(--red-ink);
   padding-inline-start:9px;

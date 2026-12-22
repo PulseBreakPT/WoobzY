@@ -71,9 +71,10 @@ function filters(app, selection, total, scoped) {
   }
   const active = selected.length || selection.q;
   return `<form id="order-filter" class="list-controls" data-testid="order-filter">
-    ${searchBox('Pesquisar encomendas',selection.q,'N.º, cliente, telefone ou email','order-filter-submit')}
-    <button type="button" class="filter-options" data-act="toggle-filters" aria-expanded="false" aria-controls="order-fields" data-testid="advanced-filters-toggle">
+    ${searchBox('Pesquisar encomendas por número, cliente, telefone ou email',selection.q,'N.º ou cliente','order-filter-submit')}
+    <button type="button" class="filter-options" title="Filtros" data-act="toggle-filters" aria-expanded="false" aria-controls="order-fields" data-testid="advanced-filters-toggle">
       ${icon('SlidersHorizontal',18)}Filtros${selected.length ? `<b>${selected.length}</b>` : ''}</button>
+    ${button('order-density','Compacta','ListChecks','density-toggle','','',`aria-label="Vista compacta" title="Vista compacta" aria-pressed="${!!app.ui.compactOrders}"`)}
     <div class="filter-fields" id="order-fields" hidden><div class="filter-grid">
         ${fields.map(([name,label,options]) => select(name,label,options,name==='period' && tabs.some(([v])=>v===selection.period) ? '' : selection[name]||'')).join('')}
         ${field('due_from','Data prevista desde',selection.due_from,'type="date"')}
@@ -85,9 +86,8 @@ function filters(app, selection, total, scoped) {
       ${selection.q ? filterChip(['q','Pesquisa · '+selection.q]) : ''}
       ${selected.length + Number(!!selection.q)>1 ? button('order-reset','Limpar tudo','','text-btn','all') : ''}
     </div>` : ''}
-    <div class="results-line">${scoped || !tabs.some(([id])=>id===selection.period) ? `<span role="status" data-testid="order-result-count">${total} ${total===1?'encomenda':'encomendas'}</span>` : ''}
-      ${button('order-density','Compacta','ListChecks','density-toggle','','',`aria-label="Vista compacta" title="Vista compacta" aria-pressed="${!!app.ui.compactOrders}"`)}
-    </div>
+    ${scoped || !tabs.some(([id])=>id===selection.period) ?
+      `<span class="results-line" role="status" data-testid="order-result-count">${total} ${total===1?'encomenda':'encomendas'}</span>` : ''}
   </form>`;
 }
 

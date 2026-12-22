@@ -14,7 +14,7 @@ export function quoteList(app) {
   const active=f.state || '', filters=Boolean(active || f.q);
   return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
     `<section class="queue-tools" aria-label="Consulta de orçamentos">
-      <div class="period-switch" role="group" aria-label="Filtrar orçamentos por estado">
+      <div class="period-switch quote-states" role="group" aria-label="Filtrar orçamentos por estado">
       ${[['','Todos'],...Object.entries(states),['expiring','A expirar'],['expired','Validade expirada'],['no_validity','Sem validade']].map(([key,title])=>
         `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
       </div>

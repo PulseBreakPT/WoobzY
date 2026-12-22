@@ -9,10 +9,10 @@ export function deadlineChart(data, selected='') {
       return `<button type="button" class="day-column ${index===0?'is-today':''}" data-act="agenda-date"
         data-value="${day.date}" data-testid="deadline-day-${day.date}" aria-label="${html(title)}"
         aria-pressed="${selected===day.date}" aria-controls="agenda-table">
-        <strong>${day.count}</strong>
-        <span class="bar-track"><span style="--bar:${Math.round(day.count / max * 100)}%" class="bar-fill ${day.count === 0 ? 'zero' : ''}"></span></span>
         <span class="bar-day">${index === 0 ? 'Hoje' : label(day.date,{weekday:'long'}).slice(0,3)}</span>
-        <small>${day.date.slice(8)}</small>
+        <time datetime="${day.date}">${day.date.slice(8)}</time>
+        <strong>${day.count}</strong>
+        <span class="bar-track" aria-hidden="true"><span style="--bar:${Math.round(day.count / max * 100)}%" class="bar-fill"></span></span>
       </button>`;
     }).join('')}
   </div>`;
@@ -52,5 +52,18 @@ export function statusChart(app, data) {
 export function workload(data) {
   const assigned = data.by_assignee.filter(person => person.assignee_id);
   const max = Math.max(1, ...assigned.map(person => person.open));
-  return `<section class="dashboard-section workload-section"><div class="section-heading"><div><h2>Carga da equipa</h2><p>Encomendas em aberto por responsável</p></div>${icon('Users',20)}</div><div class="workload-grid">${assigned.map(person => `<button class="workload-person${person.late ? ' has-delay' : ''}" data-act="dashboard-filter" data-filter="assignee" data-value="${html(person.assignee_id || 'none')}" data-testid="workload-${html(person.assignee_id || 'unassigned')}"><span class="activity-avatar">${html(initials(person.name))}</span><span class="workload-info"><strong>${html(person.name)}</strong><span class="workload-track" aria-hidden="true"><span style="width:${Math.round(person.open/max*100)}%;--late:${person.open ? Math.round(person.late/person.open*100) : 0}%"></span></span><small>${person.late ? `${person.late} em atraso` : 'Sem atrasos'}</small></span><b>${person.open}</b></button>`).join('') || '<p class="muted" data-testid="workload-empty">Sem encomendas em aberto atribuídas à equipa.</p>'}</div></section>`;
+  return `<section class="dashboard-section workload-section">
+    <div class="section-heading"><h2>Carga da equipa</h2>${icon('Users',20)}</div>
+    <div class="workload-grid">${assigned.map(person => `
+      <button type="button" class="workload-person${person.late ? ' has-delay' : ''}" data-act="dashboard-filter"
+          data-filter="assignee" data-value="${html(person.assignee_id)}" data-testid="workload-${html(person.assignee_id)}">
+        <span class="activity-avatar" aria-hidden="true">${html(initials(person.name))}</span>
+        <span class="workload-info"><strong>${html(person.name)}</strong>
+          <span class="workload-track" aria-hidden="true"><span style="width:${Math.round(person.open/max*100)}%;--late:${person.open ? Math.round(person.late/person.open*100) : 0}%"></span></span>
+          <small>${person.late ? `${person.late} em atraso` : 'Sem atrasos'}</small>
+        </span>
+        <b>${person.open}<span class="sr-only"> em aberto</span></b>${icon('ChevronRight',15)}
+      </button>`).join('') || '<p class="muted" data-testid="workload-empty">Sem encomendas em aberto atribuídas à equipa.</p>'}
+    </div>
+  </section>`;
 }
