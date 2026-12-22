@@ -496,7 +496,16 @@ async def update_role(role_id:str, body:RoleIn, p:Principal=Depends(require("tea
         not_found("Cargo personalizado")
     name, perms=_validated_role(p,body,role_id)
     if "order:update" in role.get("permissions",[]) and "order:update" not in perms:
-        impacted=[m["user_id"] for m in await tenant_members(p.tenant_id) if m.get("custom_role_id")==role_id]
+        # Do not use the bounded roster used by the interface. Check every
+        # holder of this role, batching the order queries for large teams.
+        holders = db.users.find({"tenant_id":p.tenant_id,"custom_role_id":role_id,**in_env()}, {"_id":0,"user_id":1})
+        impacted = []
+        async for member in holders:
+            impacted.append(member["user_id"])
+            if len(impacted) >= 500:
+                if await p.repo("orders").count({"assignee_id":{"$in":impacted},"is_closed":False}):
+                    raise HTTPException(409,"Reatribua as encomendas em aberto dos titulares antes de retirar a permissão de edição.")
+                impacted.clear()
         if impacted and await p.repo("orders").count({"assignee_id":{"$in":impacted},"is_closed":False}):
             raise HTTPException(409,"Reatribua as encomendas em aberto dos titulares antes de retirar a permissão de edição.")
     changed={**role,"name":name,"permissions":perms,"updated_at":now_iso()}
@@ -576,9 +585,15 @@ async def update_member(user_id: str, body: MemberIn, p: Principal = Depends(req
     if body.location_ids is not None:
         if any(i not in {l["id"] for l in p.tenant.get("locations", [])} for i in body.location_ids):
             raise HTTPException(422, "Estabelecimento inválido.")
-        if body.location_ids and (changes.get("role",target.get("role"))=="member") and await p.repo("orders").count({"assignee_id":user_id,"is_closed":False,"location_id":{"$nin":body.location_ids}}):
-            raise HTTPException(409,"Existem encomendas abertas fora dos estabelecimentos selecionados. Reatribua-as primeiro.")
         changes["location_ids"] = list(dict.fromkeys(body.location_ids))
+    # A role-only edit can make saved locations effective for the first time.
+    # Validate the resulting member scope even when locations were omitted.
+    if "role" in changes or "location_ids" in changes:
+        resulting = {**target, **changes}
+        restricted = resulting.get("custom_role_id") or effective_role(resulting.get("role")) == "member"
+        locations = resulting.get("location_ids") or []
+        if restricted and locations and await p.repo("orders").count({"assignee_id":user_id,"is_closed":False,"location_id":{"$nin":locations}}):
+            raise HTTPException(409,"Existem encomendas abertas fora dos estabelecimentos selecionados. Reatribua-as primeiro.")
     if body.team_id is not None:
         await _team_exists(p, body.team_id)
         changes["team_id"] = body.team_id or None

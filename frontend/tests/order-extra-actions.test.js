@@ -2,11 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {paymentOptions} from '../src/app/pages/commercial.js';
 import {contactAttemptNote, contactAttemptButton, orderContactActions, orderContactForms} from '../src/app/pages/order-contact-attempt.js';
+import orders from '../src/app/pages/orders.js';
 import {internalSummary} from '../src/app/pages/order-summary.js';
 
 test('payment suggestions distinguish first deposit, remaining balance and recorded refund',()=>{
   const base={payment:{outstanding_cents:500,paid_cents:0}};
   assert.deepEqual(paymentOptions(base,'payment'),{limit:500,deposit:true});
+  const refunded=[{kind:'payment',purpose:'deposit',amount_cents:100},{kind:'refund',amount_cents:100}];
+  assert.deepEqual(paymentOptions(base,'payment',refunded),{limit:500,deposit:false});
+
   assert.equal(paymentOptions(base,'refund'),null);
   const partial={payment:{outstanding_cents:200,paid_cents:300}};
   assert.deepEqual(paymentOptions(partial,'payment'),{limit:200,deposit:false});
@@ -49,4 +53,21 @@ test('summary uses existing order facts and limits financial and identifying dat
   assert.match(basic,/1 de 2/);
   assert.doesNotMatch(basic,/saldo|Privado|Morada|Nome do cliente/i);
   assert.match(internalSummary(order,{includeFinance:true}),/Saldo por receber: 7/);
+});
+
+
+test('a localização histórica só permite remoção explícita e não abrir edição impossível',()=>{
+  const order={id:'a',can_edit:true,updated_at:'v',items:[{name:'Peça',received_qty:1,delivered_qty:1,storage_position:'A2 <estante>'}]};
+  let content='',title='';
+  const app={orderDetail:{order},ui:{params:['a']},can:()=>true,pop:(t,c)=>{title=t;content=c;}};
+  orders.actions['order-storage-position'](app,{dataset:{value:'0'}});
+  assert.equal(title,'Remover última localização');
+  assert.match(content,/A2 &lt;estante&gt;/);
+  assert.match(content,/Remover localização/);
+  assert.doesNotMatch(content,/name="position"/);
+  assert.equal(app.storagePositionEdit.removeOnly,true);
+  order.items[0].delivered_qty=0;
+  orders.actions['order-storage-position'](app,{dataset:{value:'0'}});
+  assert.match(content,/name="position"/);
+  assert.equal(app.storagePositionEdit.removeOnly,false);
 });

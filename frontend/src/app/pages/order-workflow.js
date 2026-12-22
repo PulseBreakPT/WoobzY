@@ -9,6 +9,8 @@ export function transitionHint(order, status) {
   const delivery = status.closed && (status.requires_delivery || ['entregue','levantado','levantada'].includes(fold(status.name).trim()));
   if (delivery && order.blocked) return {text:'Resolva primeiro o bloqueio',disabled:true};
   if (delivery && !order.delivery_completed) return {text:'Falta confirmar a entrega ou o levantamento',disabled:true};
+  if (delivery && !order.is_closed && Number(order.payment?.outstanding_cents)>0)
+    return {text:'Regularize o saldo antes de concluir',disabled:true};
   if (status.closed && !order.is_closed) return {text:'Fecha a encomenda'};
   if (!status.closed && order.is_closed) return {text:'Reabre a encomenda'};
   return {text:status.closed ? 'Mantém a encomenda fechada' : ''};

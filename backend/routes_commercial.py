@@ -53,8 +53,9 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
         if any(previous[k] != getattr(body, k) for k in ("kind", "amount_cents", "method")) or previous["reference"] != body.reference.strip() or previous.get("purpose", "standard") != body.purpose:
             raise HTTPException(409, "Este identificador já foi utilizado para outro movimento.")
         return payment_summary(order)
+    # A full refund can zero the balance, but does not erase the first payment.
     if body.purpose == "deposit" and (body.kind != "payment" or order.get("is_closed") or order.get("paid_cents", 0)
-            or body.amount_cents >= payment_summary(order)["outstanding_cents"]):
+            or order.get("payment_movements") or body.amount_cents >= payment_summary(order)["outstanding_cents"]):
         raise HTTPException(422, "O sinal tem de ser o primeiro pagamento parcial de uma encomenda em aberto.")
     if order.get("cancellation"):
         raise HTTPException(409, "Não pode registar movimentos numa encomenda cancelada.")

@@ -178,6 +178,10 @@ test('apenas um utilizador com permissão e uma ficha editável podem mudar o es
   assert.ok(!transitionHint(order,{...done,name:'Cancelada'}).disabled);
   order.delivery_completed=true;
   assert.ok(!transitionHint(order,done).disabled);
+  assert.match(transitionHint({...order,payment:{outstanding_cents:1}},done).text,/Regularize o saldo/);
+  assert.ok(transitionHint({...order,payment:{outstanding_cents:1}},done).disabled);
+  assert.ok(!transitionHint({...order,payment:{outstanding_cents:0}},done).disabled);
+
   assert.match(transitionHint({status_id:'final',is_closed:true},open).text,/Reabre/);
 });
 

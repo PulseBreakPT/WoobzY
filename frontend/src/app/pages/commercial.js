@@ -42,12 +42,12 @@ export function quoteDetail(app) {
     pageHeading(q.title || q.number,q.number,'',{section:'Orçamentos',variant:'quote-detail-heading'}) +
     `<div class="tags">${badge(states[q.state],tones[q.state])}${q.validity_expired?badge('Validade expirada','red'):''}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Válido até</dt><dd>${html(localDate(q.valid_until)||'Sem validade definida')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${lineRoundingNote(q.items)}${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${lineSubtotal(i)}</strong></div>`,'artigos')}</section>`;
 }
-export function paymentOptions(order,rawKind) {
+export function paymentOptions(order,rawKind,movements=[]) {
   const values = order.payment;
   if (!values || order.cancellation || !['payment','refund'].includes(rawKind)) return null;
   const limit=rawKind==='payment'?values.outstanding_cents:values.paid_cents;
   if (!Number.isSafeInteger(limit) || limit<=0) return null;
-  return {limit, deposit:rawKind==='payment' && !order.is_closed && values.paid_cents===0 && limit>1};
+  return {limit, deposit:rawKind==='payment' && !order.is_closed && values.paid_cents===0 && !movements.length && limit>1};
 }
 
 export function paymentProjection(edit,raw) {
@@ -136,7 +136,7 @@ export const commercialActions={
   'payment-new'(app,el) {
     const o=app.orderDetail?.order,kind=el.dataset.value;
     if (!o?.can_edit || !app.can('payment:manage') || app.ui.params[0]!==o.id) return;
-    const options=paymentOptions(o,kind);
+    const options=paymentOptions(o,kind,app.orderDetail.payment_movements || []);
     if (!options) return;
     const {limit,deposit}=options;
     app.paymentEdit={id:o.id,version:o.updated_at,kind,limit,deposit,total:o.payment.total_cents,paid:o.payment.paid_cents,request_id:crypto.randomUUID()};
@@ -168,7 +168,7 @@ export const commercialForms={
     if (!b || b.id!==app.ui.params[0] || !app.can('payment:manage')) return;
     const amount=Math.round(Number(data.amount)*100), purpose=data.purpose || 'standard';
     if (!Number.isSafeInteger(amount) || amount<=0 || amount>b.limit) throw new Error('Indique um valor dentro do saldo disponível.');
-    if (purpose==='deposit' && (!b.deposit || amount>=b.limit)) throw new Error('O sinal deve ser inferior ao saldo por receber.');
+    if (purpose==='deposit' && (!b.deposit || amount>=b.limit)) throw new Error('O sinal tem de ser o primeiro pagamento parcial, inferior ao saldo por receber.');
     await api('/orders/'+encodeURIComponent(b.id)+'/payments',{method:'POST',body:{kind:b.kind,purpose,method:data.method,amount_cents:amount,
       reference:data.reference||'',request_id:b.request_id,expected_updated_at:b.version}});
     app.dismiss(); await app.reload(); app.toast('Movimento registado.');
