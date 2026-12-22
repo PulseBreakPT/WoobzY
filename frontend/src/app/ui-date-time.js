@@ -48,6 +48,16 @@ function present(control) {
   if(button.disabled!==(input.readOnly||input.matches(':disabled')))button.disabled=input.readOnly||input.matches(':disabled');
 }
 const place=menu=>positionPopup(menu.button,menu.panel,'picker');
+function focusPickerControl(panel,control) {
+  if(!control)return;
+  control.focus({preventScroll:true});
+  // Mantém a opção focada visível sem deslocar a página por trás do calendário.
+  const bounds=panel.getBoundingClientRect();
+  const top=bounds.top+panel.clientTop+4, bottom=top+panel.clientHeight-8;
+  const target=control.getBoundingClientRect();
+  if(target.top<top)panel.scrollTop+=target.top-top;
+  else if(target.bottom>bottom)panel.scrollTop+=target.bottom-bottom;
+}
 function close(menu=current,restore=false) {
   if(!menu)return;
   if(menu.topLayer&&menu.panel.matches(':popover-open'))menu.panel.hidePopover();
@@ -108,7 +118,7 @@ function apply(picker,value) {
     (value===''||(kind==='date'?allowedDate(value,input.min,input.max):parseTimeText(value)===value));
   if(!valid) {
     panel.querySelector('.picker-error').textContent=kind==='date'?'Indica uma data válida dentro do intervalo permitido.':'Indica uma hora válida entre 00:00 e 23:59.';
-    panel.querySelector('[data-typed]').focus({preventScroll:true});
+    focusPickerControl(panel,panel.querySelector('[data-typed]'));
     return;
   }
   const old=input.value;
@@ -134,10 +144,9 @@ function open(picker,edit=false) {
   picker.button.setAttribute('aria-expanded','true');
   if(picker.topLayer)picker.panel.showPopover();else picker.panel.hidden=false;
   place(picker);
-  if(edit)picker.panel.querySelector('[data-typed]').focus({preventScroll:true});
   // O toque não abre o teclado enquanto só se está a escolher no calendário.
-  else (picker.panel.querySelector('[aria-pressed=true]:not(:disabled)')||
-    picker.panel.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
+  focusPickerControl(picker.panel,edit?picker.panel.querySelector('[data-typed]'):
+    picker.panel.querySelector('[aria-pressed=true]:not(:disabled)')||picker.panel.querySelector('button:not(:disabled)'));
 }
 function enhance(input) {
   const kind=input.type, wrap=document.createElement('span'), button=document.createElement('button'),
@@ -182,7 +191,7 @@ function enhance(input) {
     if(month){
       picker.month=monthOf(shiftMonth(picker.month,Number(month)));
       draw(picker);place(picker);
-      (panel.querySelector('[data-month="'+month+'"]:not(:disabled)')||panel.querySelector('[data-typed]')).focus({preventScroll:true});
+      focusPickerControl(panel,panel.querySelector('[data-month="'+month+'"]:not(:disabled)')||panel.querySelector('[data-typed]'));
       return;
     }
     if(action.hasAttribute('data-clear'))apply(picker,'');
@@ -206,7 +215,7 @@ function enhance(input) {
     const next=shift(e.target.dataset.day,delta);
     if(!allowedDate(next,input.min,input.max))return;
     if(monthOf(next)!==picker.month){picker.month=monthOf(next);draw(picker);place(picker);}
-    panel.querySelector('.picker-calendar [data-day="'+next+'"]')?.focus({preventScroll:true});
+    focusPickerControl(panel,panel.querySelector('.picker-calendar [data-day="'+next+'"]'));
   });
 }
 function sync() {
