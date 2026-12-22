@@ -1,6 +1,6 @@
 import {api} from '../api.js';
 import {badge, button, field, html, pageHeading, select, moreActions} from '../ui.js';
-import {fold, initials, ROLE_LABELS} from '../model.js';
+import {dateTime, fold, initials, ROLE_LABELS} from '../model.js';
 import {blankChoice, checkbox, form, recordList, textField} from './shared.js';
 
 const roleLabel=row=>row.role_label||ROLE_LABELS[row.role]||'Cargo indisponível';
@@ -64,7 +64,8 @@ export default {
     return pageHeading('Equipa',`${data.members.length} ${data.members.length===1?'pessoa':'pessoas'} · ${data.teams.length} ${data.teams.length===1?'equipa':'equipas'}`,manage?button('team-invite',app.demo?'Nova pessoa':'Convidar pessoa','UserPlus','primary'):'')+
       peopleList(app,data,manage)+(manage?rolesSection(app,data):'')+
       `<section class="page-section"><div class="section-heading"><h2>Equipas</h2>${manage?button('team-new','Nova equipa','Users','secondary'):''}</div>${recordList(data.teams,team=>`<div class="record-row team-group-row" data-testid="team-${html(team.id)}"><span class="record-main"><strong>${html(team.name)}</strong>${openOrderCount(app,team)}</span><div class="heading-actions">${linkedOrders(app,'team',team)}${manage?button('team-rename','Editar','Pencil','secondary','',team.id)+moreActions(button('team-delete','Eliminar equipa','Trash2','secondary','',team.id),'Ações da equipa'):''}</div></div>`,'equipas')}</section>`+
-      (manage&&!app.demo?`<section class="page-section"><h2>Convites pendentes</h2>${recordList(data.invites||[],invite=>`<div class="record-row team-invite-row" data-testid="pending-invite-${html(invite.id)}"><span class="record-main"><strong>${html(invite.name||invite.email)}</strong><small>${html(invite.email)} · ${html(roleLabel(invite))}</small></span>${button('invite-revoke','Revogar','X','text-btn','',invite.id)}</div>`,'convites pendentes')}</section>`:'');
+      (manage&&!app.demo?`<section class="page-section"><h2>Convites pendentes</h2><p class="field-help">Mostra apenas convites ainda válidos, por ordem de expiração. Após o prazo de 14 dias, cria um novo convite se necessário.</p>${recordList(data.invites||[],invite=>`<div class="record-row team-invite-row" data-testid="pending-invite-${html(invite.id)}"><span class="record-main"><strong>${html(invite.name||invite.email)}</strong><small>${html(invite.email)} · ${html(roleLabel(invite))}</small>${invite.expires_at?`<small>Expira ${html(dateTime(invite.expires_at))}</small>`:''}</span>${button('invite-revoke','Revogar','X','text-btn','',invite.id)}</div>`,'convites pendentes')}
+      ${data.processing_invites?.length?`<h3>Aceitação em processamento</h3><p class="field-help">Não é possível revogar estes convites enquanto a aceitação está em processamento. Se a situação persistir, contacta o suporte.</p>${recordList(data.processing_invites,invite=>`<div class="record-row team-invite-row" data-testid="processing-invite-${html(invite.id)}"><span class="record-main"><strong>${html(invite.name||invite.email)}</strong><small>${html(invite.email)} · ${html(roleLabel(invite))}</small></span></div>`,'convites em processamento')}`:''}</section>`:'');
   },
   inputs:{'team-search'(app,el){app.teamSearch=el.value;app.render();}},
   changes:{'team-role-filter'(app,el){app.teamRoleFilter=el.value;app.render();}},

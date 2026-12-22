@@ -385,7 +385,12 @@ async def delete_demo(p: Principal = Depends(require("settings:manage"))):
 @router.get("/team")
 async def team(p: Principal = Depends(require("team:read"))):
     manage = p.can("team:manage")
-    invites = await p.repo("invites").find({"status": "pending"}, sort=[("created_at", -1)]) if manage else []
+    # Match the validity test used during sign-in. Expired invitations remain
+    # in the database, but are no longer advertised as actionable pending ones.
+    invites = await p.repo("invites").find({"status": "pending", "expires_at": {"$gt": now_iso()}, **in_env()},
+                                             sort=[("expires_at", 1), ("id", 1)]) if manage else []
+    processing = await p.repo("invites").find({"status": "accepting", **in_env()},
+                                               sort=[("created_at", -1)]) if manage else []
     members = await tenant_members(p.tenant_id)
     teams = await p.repo("teams").find(sort=[("name", 1)])
     extra = {}
@@ -414,11 +419,11 @@ async def team(p: Principal = Depends(require("team:read"))):
         row["role_key"] = row.get("custom_role_id") or row["role"]
         row["protected"] = (row["user_id"] in (p.tenant.get("created_by"),p.user_id)
                             or (row["role"]=="admin" and p.user_id!=p.tenant.get("created_by")))
-    for invite in invites:
+    for invite in [*invites, *processing]:
         invite["role_label"] = user_role_label(invite, p.tenant)
     custom = p.tenant.get("custom_roles", []) if manage else []
     roles = _roles(p.role) + [{"key": r["id"], "label": r["name"]} for r in custom] if manage else []
-    return {"members": members, "teams": teams, "invites": invites, "roles": roles,
+    return {"members": members, "teams": teams, "invites": invites, "processing_invites": processing, "roles": roles,
             "custom_roles": custom, "roles_revision": p.tenant.get("roles_revision", 0),
             "permission_options": [{"key": key, "label": PERMISSION_LABELS[key]} for key in sorted(CUSTOM_PERMS)] if manage else [],
             "system_roles": [{"key": r, "name": ROLE_LABELS[r], "permissions": [PERMISSION_LABELS[k] for k in sorted(PERMS[r])]} for r in ROLES] if manage else [], **extra}

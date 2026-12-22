@@ -505,12 +505,22 @@ def run(root):
                             await db.orders.insert_one({"tenant_id":tenant,"id":f"{tenant}-{location}-{uid}-{i}",
                                 "assignee_id":uid,"location_id":location,"is_closed":i==0,"is_deleted":i==1})
                 await db.orders.insert_one({"tenant_id":tenant,"id":"unknown"+tenant,"assignee_id":"departed","is_closed":False})
+            for id, tenant, status, expires, env in (
+                ("active","A","pending","2999-01-01T00:00:00+00:00","preview"),
+                ("expired","A","pending","2000-01-01T00:00:00+00:00","preview"),
+                ("processing","A","accepting","2000-01-01T00:00:00+00:00","preview"),
+                ("foreign","B","pending","2999-01-01T00:00:00+00:00","preview"),
+                ("different-env","A","pending","2999-01-01T00:00:00+00:00","live"),
+            ):
+                await db.invites.insert_one({"tenant_id":tenant,"id":id,"role":"member","email":"teste@example.invalid","status":status,"expires_at":expires,"env":env})
             for role in ("member", "admin"):
                 for access in ("own_only", "view_all_edit_own", "edit_all"):
                     for locations in (None, ["Faro"], ["Outra"]):
                         for uid in ("u", "v"):
                             p = Principal(uid,"","Pessoa",role,None,{},{"id":"A","member_access":access},locations)
                             result = await team(p)
+                            assert [i["id"] for i in result["invites"]] == (["active"] if role=="admin" else [])
+                            assert [i["id"] for i in result["processing_invites"]] == (["processing"] if role=="admin" else [])
                             assert {person["user_id"] for person in result["members"]} == {"u","v"}
                             for person in result["members"]:
                                 expected = await p.repo("orders").count(await order_query(p,period="open",assignee=person["user_id"]))
@@ -520,6 +530,43 @@ def run(root):
         finally:
             store.current.reset(token)
     asyncio.run(verify_team_scope())
+
+    async def verify_portal_opt_in():
+        from mongomock_motor import AsyncMongoMockClient
+        from demo_store import store
+        from routes_advanced import check_module, portal_context
+        from integration import ModuleFlags
+        from advanced import token_hash
+        from authz import env_name
+        db = AsyncMongoMockClient()["portal_opt_in"]
+        token = store.current.set(db)
+        try:
+            assert ModuleFlags().portals is False
+            raw="isolated-test-token-with-no-real-access-0000"
+            await db.tenants.insert_one({"id":"A","name":"Synthetic"})
+            await db.orders.insert_one({"id":"a","tenant_id":"A","title":"Synthetic"})
+            await db.order_links.insert_one({"id":"l","tenant_id":"A","order_id":"a","token_hash":token_hash(raw),
+                "env":env_name(),"expires_at":"2999-01-01T00:00:00+00:00"})
+            for flags in ({}, {"portals":False}, {"portals":1}, {"portals":"true"}):
+                tenant={"id":"A","module_flags":flags}
+                await db.tenants.update_one({"id":"A"},{"$set":{"module_flags":flags}})
+                try:
+                    check_module(tenant,"portals")
+                    assert False,"implicit or malformed flag must not enable portals"
+                except HTTPException as error:
+                    assert error.status_code==403
+                try:
+                    await portal_context("Bearer "+raw)
+                    assert False,"existing link must not bypass disabled module"
+                except HTTPException as error:
+                    assert error.status_code==404
+            await db.tenants.update_one({"id":"A"},{"$set":{"module_flags":{"portals":True}}})
+            check_module({"module_flags":{"portals":True}},"portals")
+            assert (await portal_context("Bearer "+raw))[1]["id"]=="a"
+            check_module({},"recurrences")
+        finally:
+            store.current.reset(token)
+    asyncio.run(verify_portal_opt_in())
 
     async def verify_role_obligations():
         from mongomock_motor import AsyncMongoMockClient

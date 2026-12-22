@@ -91,3 +91,7 @@ Os cargos de sistema (Administrador, Gestor, Colaborador) são protegidos. Os ad
 A alteração de cargos usa uma revisão da configuração; as alterações de pessoas usam a revisão da associação. O administrador fundador permanece protegido. A remoção retira o acesso à empresa, não apaga a conta de autenticação nem o histórico. Exige reatribuir encomendas abertas e parar rotinas em curso; o histórico permanece ligado ao responsável original. Cargos em utilização e convites pendentes bloqueiam a eliminação. Alterações são registadas na auditoria. As pessoas da demonstração são fictícias; numa empresa real, o administrador cria convites que exigem autenticação com o email verificado, sem envio automático de mensagens.
 
 Validação autenticada com duas empresas, aceitação de convites concorrentes, revogação de sessões, recuperação após falhas entre documentos, proteção de dados e ensaios de carga são pré-requisitos para lançamento com clientes reais. Não confundir a demonstração com uma instalação de produção pronta.
+
+### Gestão interna por predefinição
+
+O acesso externo de cliente e fornecedor permanece desativado quando não existe configuração explícita. A criação e utilização de ligações externas exigem que o módulo esteja explicitamente ativo; as ligações antigas sem esta autorização deixam de funcionar. Nenhuma ligação externa é criada automaticamente. A demonstração continua isolada, sem acesso a dados reais.

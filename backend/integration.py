@@ -24,7 +24,7 @@ def module_enabled(tenant):
     return (tenant.get("module_flags") or {}).get("integration",True)
 
 class ModuleFlags(BaseModel):
-    portals: bool=True
+    portals: bool=False
     recurrences: bool=True
     imports: bool=True
     integration: bool=True

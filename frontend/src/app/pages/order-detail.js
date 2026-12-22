@@ -180,7 +180,7 @@ export function orderDetail(app) {
     toolGroup('Comunicação e resumo',[
       app.can('order:read') ? button('order-message-open','Preparar mensagem','Mail','secondary',order.id,'','aria-haspopup="dialog"') : '',
       app.can('order:read') ? button('order-summary-open','Gerar resumo','FileText','secondary',order.id,'','aria-haspopup="dialog"') : '',
-      !app.demo && order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : ''
+      !app.demo && order.can_edit && app.session.tenant.module_flags?.portals===true ? button('portal-links','Acesso externo','Users') : ''
     ]),
     toolGroup('Encerrar ou remover',[
       focus?.code!=='close' && canCompleteOrder(app,order) ? button('order-complete-open','Concluir encomenda','Check','secondary',order.id,'','aria-haspopup="dialog"') : '',

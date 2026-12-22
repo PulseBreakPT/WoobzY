@@ -257,7 +257,7 @@ export function mountApp(host, bridge) {
       },
       menu: () => pop('Menu', menuBody(app), 'drawer'),
       quick: () => pop('Criar registo', quickBody(app), 'create-dialog'),
-      account: () => pop('A minha conta', accountBody(app)),
+      account: () => pop('A minha conta', accountBody(app), 'account-dialog'),
       help: () => pop('Ajuda rápida', helpBody),
       'text-size': () => {
         app.ui.textSize = app.ui.textSize === 'large' ? 'normal' : 'large';

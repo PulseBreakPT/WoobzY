@@ -146,3 +146,13 @@ test('a última localização não é apresentada como stock disponível nem edi
   text=orderDetail(appFor({can_edit:false,items:[{...base,delivered_qty:5}]},()=>false));
   assert.doesNotMatch(text,/Remover localização/);
 });
+
+test('acesso externo exige ativação explícita, sem afetar ações internas',()=>{
+  const app=appFor({can_edit:true},()=>true,false);
+  assert.doesNotMatch(orderDetail(app),/data-act="portal-links"/);
+  app.session.tenant.module_flags.portals=false;
+  assert.doesNotMatch(orderDetail(app),/data-act="portal-links"/);
+  app.session.tenant.module_flags.portals=true;
+  assert.match(orderDetail(app),/data-act="portal-links"/);
+  assert.match(orderDetail(app),/data-act="order-edit"/);
+});

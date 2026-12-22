@@ -100,10 +100,12 @@ export function dialogFrame(title, body) {
 }
 export function accountBody(app) {
   const {user, tenant, role} = app.session;
-  return `<div class="account-card"><span class="avatar">${html(initials(user.name))}</span>
-      <div><strong data-testid="account-name">${html(user.name)}</strong><small data-testid="account-email">${html(user.email)}</small>
-      <small>${html(app.session.role_label||ROLE_LABELS[role])} · ${html(tenant.name)}</small></div></div>
-    <div class="quick menu-quick">
+  return `<div class="account-card"><span class="avatar" aria-hidden="true">${html(initials(user.name))}</span>
+      <div class="account-identity"><strong data-testid="account-name">${html(user.name)}</strong>
+        ${user.email?`<small data-testid="account-email">${html(user.email)}</small>`:''}
+        <div class="account-meta"><span class="account-role">${html(app.session.role_label||ROLE_LABELS[role])}</span>
+          <span class="account-company">${html(tenant.name)}</span></div></div></div>
+    <div class="quick menu-quick account-actions">
       ${button('go','Preferências e notificações','Settings','quick-btn neutral','definicoes/conta')}
       ${app.demo ? button('demo-info','Opções da demonstração','Layers','quick-btn neutral') : button('manage-account','Email, palavra-passe e segurança','Shield','quick-btn neutral')}
       ${button('sign-out',app.demo?'Sair da demonstração':'Terminar sessão','LogOut','quick-btn red','','account')}

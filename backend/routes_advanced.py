@@ -23,8 +23,14 @@ MAX_PORTAL_DAYS = 30
 async def audit(p,kind,text):
     await p.repo("security_events").insert({"id":new_id(),"kind":kind,"text":text,"user_name":p.name,"at":now_iso()})
 
+def portal_enabled(tenant):
+    # Internal workspaces must not enable an external access channel by omission.
+    return (tenant.get("module_flags") or {}).get("portals") is True
+
+
 def check_module(tenant,name):
-    if not (tenant.get("module_flags") or {}).get(name,True):
+    enabled = portal_enabled(tenant) if name == "portals" else (tenant.get("module_flags") or {}).get(name, True)
+    if not enabled:
         forbid("Este módulo está desativado nas definições da empresa.")
 
 
@@ -78,7 +84,7 @@ async def portal_context(authorization):
         not_found("Acesso")
     order = await db.orders.find_one({"tenant_id":link["tenant_id"],"id":link["order_id"],"is_deleted":{"$ne":True}},{"_id":0})
     tenant = await db.tenants.find_one({"id":link["tenant_id"]},{"_id":0,"name":1,"statuses":1,"module_flags":1})
-    if not order or not tenant or not (tenant.get("module_flags") or {}).get("portals",True):
+    if not order or not tenant or not portal_enabled(tenant):
         not_found("Acesso")
     return link,order,tenant
 

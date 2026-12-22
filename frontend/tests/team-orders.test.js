@@ -58,3 +58,19 @@ test('cargos personalizados e gestão de pessoas respeitam os controlos administ
   app.can=()=>false;
   assert.doesNotMatch(team.view(app),/role-new|role-edit|role-delete|team-invite|member-remove|team-unassigned/);
 });
+
+test('distingue convites válidos de aceitações em processamento sem oferecer revogação destas',()=>{
+  const app=makeApp(['team:manage']);
+  app.session={tenant:{locations:[]}};
+  app.demo=false;
+  app.teamData.invites=[{id:'active',role:'member',email:'teste@example.invalid',expires_at:'2027-01-01T00:00:00Z'}];
+  app.teamData.processing_invites=[{id:'in-progress',role:'member',email:'processo@example.invalid'}];
+  let output=team.view(app);
+  assert.match(output,/Expira /);
+  assert.match(output,/Aceitação em processamento/);
+  assert.match(output,/data-testid="processing-invite-in-progress"/);
+  assert.equal((output.match(/data-act="invite-revoke"/g)||[]).length,1);
+  app.can=()=>false;
+  output=team.view(app);
+  assert.doesNotMatch(output,/processo@example.invalid|teste@example.invalid|Convites pendentes/);
+});

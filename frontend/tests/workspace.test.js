@@ -8,7 +8,7 @@ import {transitionHint,statusControl} from '../src/app/pages/order-workflow.js';
 import {searchResults} from '../src/app/overlays.js';
 import {orderList,removeFilter} from '../src/app/pages/order-list.js';
 import {orderDetail} from '../src/app/pages/order-detail.js';
-import {mobileBar, quickBody, shell} from '../src/app/shell.js';
+import {accountBody, mobileBar, quickBody, shell} from '../src/app/shell.js';
 
 function workspace(permissions = []) {
   const tenant = {
@@ -300,4 +300,20 @@ test('o saldo por receber só substitui o total na vista financeira autorizada',
   app.can=()=>true;
   delete order.payment;
   assert.match(render(),/Por receber<\/small>—/);
+});
+
+test('modal de conta separa identidade, email, cargo e empresa preservando ações',()=>{
+  const app=workspace();app.session.user={name:'Alex <Silva>',email:'alex@example.invalid'};app.session.role_label='Administrador';app.session.tenant.name='Armazéns do Sul';
+  const markup=accountBody(app);
+  assert.match(markup,/class="account-identity"/);
+  assert.match(markup,/data-testid="account-name">Alex &lt;Silva&gt;<\/strong>\s*<small data-testid="account-email">alex@example.invalid<\/small>/);
+  assert.match(markup,/class="account-role">Administrador<\/span>/);
+  assert.match(markup,/class="account-company">Armazéns do Sul<\/span>/);
+  assert.match(markup,/class="quick menu-quick account-actions"/);
+  assert.match(markup,/Preferências e notificações/);
+  assert.match(markup,/Opções da demonstração/);
+  assert.match(markup,/Sair da demonstração/);
+  app.demo=false;
+  assert.match(accountBody(app),/Email, palavra-passe e segurança/);
+  assert.match(accountBody(app),/Terminar sessão/);
 });
