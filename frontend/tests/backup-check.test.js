@@ -98,3 +98,15 @@ test('distinguishes references missing from the copy from optional or present li
   assert.match(result.warnings[0],/1 cliente; 1 fornecedor; 2 produtos; 1 encomenda convertida/);
   assert.doesNotMatch(backupReport(result),/cliente-ausente|produto-ausente|Dado reservado/);
 });
+
+test('warns when explicit article lists cannot be read, without exposing their contents',()=>{
+  const data=sample(), c=data.collections;
+  c.orders.push({id:'sem-lista-legado'},{id:'vazia',items:[]},
+    {id:'corrompida',items:'dados-reservados'},{id:'lista-nula',items:null});
+  c.quotes.push({id:'quote-legado'},{id:'quote-invalido',items:[{qty:2},false,null]});
+  const result=inspectBackup(data);
+  assert.equal(result.readable,true);
+  assert.equal(result.warnings.length,1);
+  assert.match(result.warnings[0],/Listas de artigos incompatíveis em 2 encomendas e 1 orçamento/);
+  assert.doesNotMatch(backupReport(result),/corrompida|dados-reservados|lista-nula|quote-invalido/);
+});

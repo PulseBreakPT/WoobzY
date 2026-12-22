@@ -20,7 +20,7 @@ function orderQuantityIssues(orders) {
     if (!Array.isArray(order.items)) continue;
     let invalid=0;
     for (const item of order.items) {
-      if (!isObject(item)) {invalid++; continue;}
+      if (!isObject(item)) continue; // Reported as an incompatible list below.
       const {qty}=item;
       const fulfilled=order.delivery_completed===true ? qty : 0;
       const read=(key,fallback)=>Object.hasOwn(item,key) ? item[key] : fallback;
@@ -32,6 +32,15 @@ function orderQuantityIssues(orders) {
     if (invalid) {invalidLines+=invalid; affectedOrders++;}
   }
   return {invalidLines,affectedOrders};
+}
+
+function hasInvalidArticleList(row) {
+  return Object.hasOwn(row,'items') && (!Array.isArray(row.items) || row.items.some(item=>!isObject(item)));
+}
+
+function affectedRecords(orderCount,quoteCount) {
+  return [orderCount?orderCount+(orderCount===1?' encomenda':' encomendas'):'',
+    quoteCount?quoteCount+(quoteCount===1?' orçamento':' orçamentos'):''].filter(Boolean).join(' e ');
 }
 
 function present(value) { return value!==null && value!==undefined && value!==''; }
@@ -109,12 +118,16 @@ export function inspectBackup(data) {
   if (orphaned) warnings.push(`${orphaned} referências do histórico ou dos documentos apontam para encomendas ausentes deste ficheiro.`);
   const links=missingLinks(data.collections,ids);
   if (links.length) warnings.push('Referências a registos que não constam desta cópia: '+links.join('; ')+'. Os totais contam referências, não registos únicos. Um registo pode ter sido eliminado ou não estar incluído na exportação.');
+  const invalidOrderLists=data.collections.orders.filter(hasInvalidArticleList).length;
+  const invalidQuoteLists=data.collections.quotes.filter(hasInvalidArticleList).length;
+  if (invalidOrderLists || invalidQuoteLists) {
+    warnings.push('Listas de artigos incompatíveis em '+affectedRecords(invalidOrderLists,invalidQuoteLists)+'. Algumas linhas não puderam ser verificadas.');
+  }
   const {invalidLines,affectedOrders}=orderQuantityIssues(data.collections.orders);
   if (invalidLines) warnings.push(`Quantidades incompatíveis: ${invalidLines} ${invalidLines===1?'linha':'linhas'} em ${affectedOrders} ${affectedOrders===1?'encomenda':'encomendas'}. Revê as receções, entregas, reservas e devoluções antes de usar a cópia.`);
   const {orderCount,quoteCount}=backupDates(data.collections.orders,data.collections.quotes);
   if (orderCount || quoteCount) {
-    const affected=[orderCount?orderCount+(orderCount===1?' encomenda':' encomendas'):'',quoteCount?quoteCount+(quoteCount===1?' orçamento':' orçamentos'):''].filter(Boolean).join(' e ');
-    warnings.push('Datas ou horários incompatíveis em '+affected+'. Revê prazos, janelas horárias e validade das propostas.');
+    warnings.push('Datas ou horários incompatíveis em '+affectedRecords(orderCount,quoteCount)+'. Revê prazos, janelas horárias e validade das propostas.');
   }
   const ledgerCount=data.collections.orders.filter(hasLedgerIssue).length;
   if (ledgerCount) warnings.push('Saldos ou movimentos inválidos em '+ledgerCount+(ledgerCount===1?' encomenda.':' encomendas.')+' Revê os valores e os identificadores repetidos.');
