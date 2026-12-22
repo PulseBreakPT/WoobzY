@@ -35,3 +35,17 @@ test('pontualidade mostra quantas linhas recebidas tinham prazo do fornecedor',(
   assert.match(supplierPerformance('E',{...base,sample:0,complete_dated_lines:5}),/0 de 5 linhas recebidas com prazo registado/);
   assert.doesNotMatch(supplierPerformance('E',base),/Cobertura dos prazos/);
 });
+
+test('separates overdue pending lines from completed receipts and links to open orders',()=>{
+  const text=supplierPerformance('E',{sample:2,late:1,pending_receipts:{lines:5,late:2,without_date:1}},'one');
+  assert.match(text,/Receções pendentes[\s\S]*Linhas por receber<\/dt><dd>5/);
+  assert.match(text,/Já fora do prazo<\/dt><dd>2/);
+  assert.match(text,/Ver encomendas em aberto/);
+  const a=app(['order:read']);
+  a.dismiss=()=>{a.closed=true;};
+  a.go=dest=>{a.dest=dest;};
+  catalog.shared.actions['catalog-orders'](a,{dataset:{value:'fornecedores',id:'one',period:'open'}});
+  assert.equal(a.orderFilters.period,'open');
+  assert.equal(a.orderFilters.supplier,'one');
+  assert.equal(a.dest,'encomendas');
+});
