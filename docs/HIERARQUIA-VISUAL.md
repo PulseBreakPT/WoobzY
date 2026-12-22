@@ -1,6 +1,6 @@
 # Hierarquia visual do Cais
 
-- Nas rotas principais, a identificação da área, o título, a explicação e a ação aparecem sempre na mesma ordem visual e de leitura. O título da encomenda ou da proposta tem precedência sobre a sua referência.
+- Nas rotas principais, o título, a explicação e a ação aparecem sempre na mesma ordem visual e de leitura. O título da encomenda ou da proposta tem precedência sobre a sua referência.
 - Destacar uma ação principal por tarefa; navegação, exportação e outras ações complementares mantêm menor intensidade. Não usar cor isolada para comunicar estado. Preservar os cinco estados da ficha e não reintroduzir os cinco atalhos retirados.
 - No Painel, os prazos e bloqueios vêm primeiro; gráficos e indicadores continuam disponíveis na área expansível. Nas Definições, a categoria atual tem texto e realce.
 - A 320 px, título e ações passam para linhas separadas sem mudar a ordem do teclado. Nomes longos, moradas e valores quebram antes de causar deslocamento horizontal.
@@ -17,3 +17,21 @@ e os controlos continuam acessíveis quando a altura disponível diminui.
 
 Referências adicionais: [ampliação de texto](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html)
 e [tamanho mínimo dos alvos](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), W3C WAI.
+
+## Sistema visual
+
+Os estilos vivem em doze ficheiros de `frontend/src/styles`, importados por
+`main.jsx` nesta ordem: `tokens` (cores, tipos, medidas), `base`, `controls`,
+`action-colors`, `shell`, `dashboard`, `orders`, `dossier`, `records`,
+`dialogs`, `wizard` e `public`. Cada componente tem uma única definição: altere-a
+no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
+
+- **Cor.** Grafite dá estrutura (navegação, «Próxima ação», totais). O vermelho
+  fica para a ação principal e para o atraso real; o amarelo assinala o que está
+  ativo ou a seguir, sobre grafite. Os tons dos estados vêm de `--mark`, `--tint` e `--dot`.
+- **Tipografia.** Manrope nos títulos, em caixa de frase; DM Sans no texto; Barlow
+  Condensed apenas em algarismos, datas e valores.
+- **Superfícies.** Um painel por assunto. Dentro dele, linhas finas, nunca outra caixa.
+- **Espaço.** O conteúdo responde à largura do painel (`@container workspace`), não à
+  do ecrã. Até 640 px os diálogos abrem a partir de baixo e o assistente ocupa o ecrã todo.
+- **Ficha.** A ordem no DOM é a sequência recebida do servidor; as duas colunas são só CSS.

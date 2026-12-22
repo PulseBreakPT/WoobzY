@@ -9,51 +9,10 @@
   --signal-warning-ink:#ffda8a; --signal-warning-bg:#402f1d;
   --signal-success-ink:#a4e5bf; --signal-success-bg:#203a2b;
 }
-:is([data-action-tone=danger], .badge.red, .state-indicator.red, [data-act=order-line-filter][data-value=inconsistent]) {
-  --signal-ink:var(--signal-danger-ink); --signal-bg:var(--signal-danger-bg)
-}
-:is([data-action-tone=warning], .badge.amber, .state-indicator.amber, [data-act=order-line-filter][data-value=waiting]) {
-  --signal-ink:var(--signal-warning-ink); --signal-bg:var(--signal-warning-bg)
-}
-:is([data-action-tone=success], .badge.green, .badge.complete, .state-indicator.green, [data-act=order-line-filter][data-value=available]) {
-  --signal-ink:var(--signal-success-ink); --signal-bg:var(--signal-success-bg)
-}
-:is(.workspace,dialog,.setup-page,.portal-shell) :is(.btn,.catalog-orders)[data-action-tone]:not(:disabled),
-.workspace .period-switch [data-act=order-line-filter]:not([data-value=all]) {
-  color:var(--signal-ink); background:var(--signal-bg);
-  border:1px solid color-mix(in srgb,var(--signal-ink) 44%,var(--signal-bg));
-  box-shadow:none;
-}
-:is(.workspace,dialog,.setup-page,.portal-shell) :is(.btn,.catalog-orders)[data-action-tone]:not(:disabled):hover,
-.workspace .period-switch [data-act=order-line-filter]:not([data-value=all]):hover {
-  color:var(--signal-ink);
-  background:color-mix(in srgb,var(--signal-bg) 92%,var(--signal-ink));
-  border-color:var(--signal-ink);
-}
-.workspace .period-switch [data-act=order-line-filter]:not([data-value=all])[aria-pressed=true] {
-  outline:2px solid var(--signal-ink); outline-offset:-3px;
-}
-.workspace .period-switch [data-act=order-line-filter]:not([data-value=all])[aria-pressed=true] span {
-  color:inherit; background:transparent;
-}
-:is(.workspace,dialog,.portal-shell) .badge:is(.red,.amber,.green,.complete) {
-  color:var(--signal-ink); background:var(--signal-bg);
-  border:1px solid color-mix(in srgb,var(--signal-ink) 30%,var(--signal-bg));
-}
-:is(.workspace,dialog,.portal-shell) .badge:is(.red,.amber,.green,.complete) i,
-dialog .state-indicator:is(.red,.amber,.green) {background:var(--signal-ink)}
-:is(.workspace,dialog,.setup-page,.portal-shell) :is(.btn,.catalog-orders)[data-action-tone]:focus-visible,
-.workspace .period-switch [data-act=order-line-filter]:focus-visible {
-  outline:2px solid var(--focus); outline-offset:2px;
-}
-@media (forced-colors:active) {
-  :is(.workspace,dialog) [data-action-tone] {border-color:ButtonText}
-  .workspace .period-switch [data-act=order-line-filter][aria-pressed=true] {outline:2px solid Highlight}
-}
-
-/* Informação ou trabalho em curso usa a superfície neutra, não mais uma cor de ação. */
-:is(.workspace,dialog,.portal-shell) .badge.blue {
-  color:var(--second); background:var(--wash); border:1px solid var(--edge);
-}
-:is(.workspace,dialog,.portal-shell) .badge.blue i,
-dialog .state-indicator.blue {background:var(--muted)}
+[data-action-tone=danger]{--signal-ink:var(--signal-danger-ink);--signal-bg:var(--signal-danger-bg)}
+[data-action-tone=warning]{--signal-ink:var(--signal-warning-ink);--signal-bg:var(--signal-warning-bg)}
+[data-action-tone=success]{--signal-ink:var(--signal-success-ink);--signal-bg:var(--signal-success-bg)}
+/* As ações complementares ficam neutras e só ganham superfície quando são apontadas. */
+.btn[data-action-tone]:not(.primary),.btn[data-action-tone]:not(.primary) .icon{color:var(--signal-ink)}
+.btn[data-action-tone]:not(.primary):hover:not(:disabled){background:var(--signal-bg);border-color:color-mix(in srgb,var(--signal-ink) 40%,var(--signal-bg))}
+.btn.icon-btn[data-action-tone=danger]:not(:hover,:focus-visible),.btn.icon-btn[data-action-tone=danger]:not(:hover,:focus-visible) .icon{color:var(--muted)}

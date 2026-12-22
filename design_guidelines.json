@@ -2,7 +2,7 @@
   "project_name": "Cais · Gestão de Encomendas para PMEs",
   "design_tier": "SSS",
   "design_archetype": "ARCHETYPE 2: THE PERFORMANCE PRO & SWISS EDITORIAL TACTICAL PRECISION",
-  "identity_evolution": "Evolução profunda da identidade atual (Cais). Preserva o vermelho industrial característico (#c7102e), o grafite obsidiana (#252122/#181617) e o acento amarelo sinalizador (#ffda08), elevando todo o ecossistema para padrão SSS Tier com refinamento suíço, acabamentos táteis de 1px, tipografia condensada de alto impacto e ergonomia operacional de topo de mercado para faixas etárias de 18 a 65 anos.",
+  "identity_evolution": "Estruturas em grafite, superfícies de papel e dois sinais: vermelho para a ação principal e o atraso real; amarelo para o que está ativo ou a seguir. Títulos em caixa de frase, algarismos condensados e linhas finas em vez de caixas dentro de caixas.",
   "target_audience_accessibility_18_65": {
     "principle": "Ergonomia operacional universal e alta legibilidade. Conecta velocidade e impacto visual contemporâneo com clareza cristalina para veteranos de armazém e operadores de escritório, sem texto minúsculo, sem opacidades lamacentas e sem ambiguidades de interface.",
     "core_rules": [
@@ -15,7 +15,10 @@
     ]
   },
   "colors": {
-    "theme_modes": ["light", "dark"],
+    "theme_modes": [
+      "light",
+      "dark"
+    ],
     "palette": {
       "brand_primary": "#c7102e",
       "brand_crimson_ink": "#b50926",
@@ -77,11 +80,11 @@
     },
     "hierarchy": {
       "h1": {
-        "scale": "clamp(1.75rem, 2.5vw, 2.5rem)",
-        "font": "var(--display)",
+        "scale": "tokens.css",
+        "font": "var(--big)",
         "weight": "700",
-        "case": "uppercase",
-        "tracking": "0.01em",
+        "case": "sentence",
+        "tracking": "-0.03em",
         "line_height": "1.08"
       },
       "h2": {
@@ -101,7 +104,7 @@
       "metric_hero": {
         "scale": "clamp(2.2rem, 3.2vw, 3rem)",
         "font": "var(--display)",
-        "weight": "700",
+        "weight": "600",
         "features": "tabular-nums",
         "line_height": "1"
       },
@@ -135,18 +138,26 @@
   "routes_and_component_blueprints": {
     "shell_and_navigation": {
       "path": "/app/frontend/src/app/shell.js",
-      "css_files": ["/app/frontend/src/styles/styles.css", "/app/frontend/src/styles/workspace.css"],
+      "css_files": [
+        "/app/frontend/src/styles/shell.css"
+      ],
       "enhancements": [
-        "A barra lateral (aside.sidebar) organiza links em secções 'OPERAÇÃO', 'REGISTOS', 'EMPRESA' e utilitários com rótulos em 'Barlow Condensed' 0.75rem tracking-[0.08em].",
-        "Links ativos recebem pill com fundo 'var(--warm)', cor 'var(--red-ink)', peso 700 e contorno subtil, sem artefactos de desalinhamento.",
+        "A barra lateral é grafite, com secções em caixa de frase (DM Sans).",
+        "O link ativo usa fundo grafite mais claro, texto branco e ícone amarelo.",
         "A barra superior (header.topbar) consolida o caminho de migalhas ('breadcrumb-home' com ícone de armazém/prédio e nome da empresa), atalho de pesquisa rápida com kbd 'Ctrl K' e badge de conta de alto contraste.",
         "A barra móvel inferior (nav.mobile) tem botões com 48px de área de toque, ícones centrados opticamente e botão de ação rápida destacado 'quick-order'."
       ]
     },
     "dashboard_and_calendar": {
       "path": "/app/frontend/src/app/pages/home.js",
-      "supporting_modules": ["/app/frontend/src/app/pages/dashboard-charts.js", "/app/frontend/src/app/pages/dashboard-guidance.js", "/app/frontend/src/app/pages/parcels.js"],
-      "css_files": ["/app/frontend/src/styles/dispatch.css", "/app/frontend/src/styles/styles.css"],
+      "supporting_modules": [
+        "/app/frontend/src/app/pages/dashboard-charts.js",
+        "/app/frontend/src/app/pages/dashboard-guidance.js",
+        "/app/frontend/src/app/pages/parcels.js"
+      ],
+      "css_files": [
+        "/app/frontend/src/styles/dashboard.css"
+      ],
       "enhancements": [
         "Faixa de pulso diário com contadores de encomendas abertas, para hoje, em atraso e bloqueadas. Cada bloco funciona como atalho com affordance visual elevada para a lista filtrada correspondente.",
         "Agenda dos próximos 7 dias com gráfico de barras de prazos e seleção interativa de data. Ao clicar num dia, a tabela de entregas/levantamentos isola imediatamente os pedidos previstos.",
@@ -156,8 +167,13 @@
     },
     "orders_list_and_filters": {
       "path": "/app/frontend/src/app/pages/orders.js",
-      "supporting_modules": ["/app/frontend/src/app/pages/order-list.js", "/app/frontend/src/app/pages/order-workflow.js"],
-      "css_files": ["/app/frontend/src/styles/orders.css", "/app/frontend/src/styles/workspace.css"],
+      "supporting_modules": [
+        "/app/frontend/src/app/pages/order-list.js",
+        "/app/frontend/src/app/pages/order-workflow.js"
+      ],
+      "css_files": [
+        "/app/frontend/src/styles/orders.css"
+      ],
       "enhancements": [
         "Seletor de período em abas (Todas em aberto, Para hoje, Em atraso, Bloqueadas, Concluídas) com contadores em tempo real.",
         "Pesquisa de encomendas com suporte a número, cliente e referências com debounce refinado.",
@@ -167,8 +183,14 @@
     },
     "order_dossier_detail": {
       "path": "/app/frontend/src/app/pages/order-detail.js",
-      "supporting_modules": ["/app/frontend/src/app/pages/order-decision.js", "/app/frontend/src/app/pages/order-focus.js", "/app/frontend/src/app/pages/order-workflow.js"],
-      "css_files": ["/app/frontend/src/styles/order-detail.css", "/app/frontend/src/styles/workspace.css"],
+      "supporting_modules": [
+        "/app/frontend/src/app/pages/order-decision.js",
+        "/app/frontend/src/app/pages/order-focus.js",
+        "/app/frontend/src/app/pages/order-workflow.js"
+      ],
+      "css_files": [
+        "/app/frontend/src/styles/dossier.css"
+      ],
       "enhancements": [
         "Cabeçalho de dossiê industrial: Número de encomenda proeminente, cliente, badges de estado e prioridade, e prazo de entrega/levantamento destacado com ícone de modalidade.",
         "Banda de Decisão e Próxima Ação ('dossier-focus'): realça a ação que a equipa deve tomar agora (e.g. 'Rever prazo', 'Resolver bloqueio', 'Atribuir responsável') com botão de atalho direto.",
@@ -178,8 +200,13 @@
     },
     "order_creation_wizard": {
       "path": "/app/frontend/src/app/pages/order-wizard-views.js",
-      "supporting_modules": ["/app/frontend/src/app/pages/order-wizard-model.js", "/app/frontend/src/app/pages/order-wizard-review.js"],
-      "css_files": ["/app/frontend/src/styles/order-wizard.css"],
+      "supporting_modules": [
+        "/app/frontend/src/app/pages/order-wizard-model.js",
+        "/app/frontend/src/app/pages/order-wizard-review.js"
+      ],
+      "css_files": [
+        "/app/frontend/src/styles/wizard.css"
+      ],
       "enhancements": [
         "Fluxo em 4 etapas lineares: 1. Pedido e Cliente, 2. Artigos e Valor, 3. Entrega e Responsável, 4. Revisão Geral.",
         "Barra de progresso de passos com números claros, ícones táteis e indicação de etapa ativa com cores semânticas.",
@@ -190,7 +217,9 @@
     },
     "commercial_quotes_and_payments": {
       "path": "/app/frontend/src/app/pages/commercial.js",
-      "css_files": ["/app/frontend/src/styles/workspace.css", "/app/frontend/src/styles/app.css"],
+      "css_files": [
+        "/app/frontend/src/styles/records.css"
+      ],
       "enhancements": [
         "Lista e detalhe de orçamentos com indicação visual de estado ('Em preparação', 'Conversão pendente', 'Convertido').",
         "Ação de um clique para converter orçamento aprovado em encomenda de produção.",
@@ -199,7 +228,9 @@
     },
     "catalog_customers_suppliers_products": {
       "path": "/app/frontend/src/app/pages/catalog.js",
-      "css_files": ["/app/frontend/src/styles/workspace.css", "/app/frontend/src/styles/app.css"],
+      "css_files": [
+        "/app/frontend/src/styles/records.css"
+      ],
       "enhancements": [
         "Diretório unificado de Clientes, Fornecedores e Produtos com avatares visuais de iniciais e pesquisa instantânea.",
         "Acesso direto a 'Ver encomendas' deste parceiro a partir de cada linha do catálogo.",
@@ -209,7 +240,9 @@
     },
     "team_and_permissions": {
       "path": "/app/frontend/src/app/pages/team.js",
-      "css_files": ["/app/frontend/src/styles/app.css", "/app/frontend/src/styles/workspace.css"],
+      "css_files": [
+        "/app/frontend/src/styles/records.css"
+      ],
       "enhancements": [
         "Grelha de membros com identificação de função (Administrador, Gestor, Colaborador) através de badges de alta clareza.",
         "Gestão de equipas e restrição de acesso por estabelecimento operacional.",
@@ -218,7 +251,9 @@
     },
     "settings_and_system": {
       "path": "/app/frontend/src/app/pages/settings.js",
-      "css_files": ["/app/frontend/src/styles/app.css", "/app/frontend/src/styles/workspace.css"],
+      "css_files": [
+        "/app/frontend/src/styles/records.css"
+      ],
       "enhancements": [
         "Navegação lateral de categorias de definições: Conta, Empresa, Operação, Módulos, Dados e Plataforma.",
         "Definições de regras operacionais com ajuste de limites de dias de risco, escalamento e pesos de prioridade algorítmica.",
@@ -227,7 +262,9 @@
     },
     "global_search_and_notifications": {
       "path": "/app/frontend/src/app/overlays.js",
-      "css_files": ["/app/frontend/src/styles/styles.css"],
+      "css_files": [
+        "/app/frontend/src/styles/dialogs.css"
+      ],
       "enhancements": [
         "Diálogo de pesquisa global (Ctrl K) com categorização instantânea de Encomendas, Clientes, Fornecedores, Produtos e Páginas de navegação rápida.",
         "Apoio para teclado com navegação por setas (ArrowUp, ArrowDown, Enter para abrir e Esc para fechar).",
@@ -237,7 +274,9 @@
     "onboarding_and_auth": {
       "path": "/app/frontend/src/app/pages/onboarding.js",
       "auth_layout": "/app/frontend/src/auth/AuthLayout.jsx",
-      "css_files": ["/app/frontend/src/styles/app.css"],
+      "css_files": [
+        "/app/frontend/src/styles/public.css"
+      ],
       "enhancements": [
         "Fluxo de boas-vindas claro para criação da empresa e escolha do setor de atividade com opção de dados de demonstração.",
         "Layout de autenticação em ecrã duplo com imagem de logística de alta resolução, mensagem de marca confiável e cartão de login/registo acessível."
@@ -245,7 +284,9 @@
     },
     "public_portal": {
       "path": "/app/frontend/src/Portal.jsx",
-      "css_files": ["/app/frontend/src/styles/app.css"],
+      "css_files": [
+        "/app/frontend/src/styles/public.css"
+      ],
       "enhancements": [
         "Portal externo limpo para clientes acompanharem o estado da encomenda e fornecedores confirmarem disponibilidade e prazos de artigos sem necessidade de login de sistema.",
         "Design centrado no telemóvel com botões de confirmação imediatos e feedback de expiração de acesso seguro."
@@ -315,20 +356,15 @@
     ]
   },
   "media_and_image_assets": {
-    "warehouse_hero": {
+    "dock_scene": {
       "category": "auth_and_welcome",
-      "image_url": "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1920&q=85",
-      "description": "Armazém logístico moderno com estantes industriais e iluminação profissional, ideal para o ecrã de entrada e painel de acolhimento"
+      "source": "/app/frontend/src/auth/DockScene.jsx",
+      "description": "Ilustração SVG própria, sem pedidos a serviços externos."
     },
-    "warehouse_operations": {
-      "category": "logistics_stock",
-      "image_url": "https://images.unsplash.com/photo-1553413077-190dd305871c?crop=entropy&cs=srgb&fm=jpg&q=85",
-      "description": "Corredor de expedição e paletes industriais com grande profundidade de campo"
-    },
-    "packaging_and_boxes": {
-      "category": "inventory_parcels",
-      "image_url": "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?crop=entropy&cs=srgb&fm=jpg&q=85",
-      "description": "Caixas de envio organizadas prontas para expedição e distribuição"
+    "parcel": {
+      "category": "dashboard",
+      "source": "/app/frontend/src/styles/parcel.svg",
+      "description": "Caixa isométrica do indicador «Em aberto»."
     }
   },
   "instructions_to_main_agent": [

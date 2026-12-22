@@ -40,7 +40,7 @@ function clientFields(row,writable) {
   const types=[['no','Não, particular'],['yes','Sim, empresa'],...(legacy?[['unknown','Por definir']]:[])];
   return `<input type="hidden" name="name" value="${html(row.name)}">
     ${legacy?`<p><strong>Nome registado:</strong> ${html(row.name)}</p>`:''}
-    <fieldset><legend>Cliente empresa?</legend>${types.map(([key,title])=>`<label class="check-line"><input type="radio" name="company_type" value="${key}" ${kind===key?'checked':''} data-change="catalog-customer-kind">${title}</label>`).join('')}</fieldset>
+    <fieldset class="choice-row"><legend>Cliente empresa?</legend>${types.map(([key,title])=>`<label class="check-line"><input type="radio" name="company_type" value="${key}" ${kind===key?'checked':''} data-change="catalog-customer-kind">${title}</label>`).join('')}</fieldset>
     <div class="form-grid">${textField('first_name','Primeiro nome',row.first_name,120)}${textField('last_name','Último nome',row.last_name,120)}</div>
     <fieldset data-company-fields ${company?'':'hidden disabled'}><legend>Empresa</legend>${textField('company_name','Nome da empresa',row.company_name,120,true)}</fieldset>
     <fieldset><legend>Contacto principal</legend>${contactFields(row)}</fieldset>${namedContacts(row,writable,company)}`;
@@ -78,7 +78,7 @@ async function editor(app, page, id = '') {
   if (page==='clientes' && id && app.can('payment:manage') && app.can('order:read')) content+=button('catalog-debt','Ver saldo por receber','FileText','secondary','clientes',id);
   if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
-  app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`);
+  app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`,'record-dialog');
 }
 function additionalContacts(row) {
   return Array.isArray(row?.contacts) ? row.contacts.filter(c=>c?.name && (c.email||c.phone)).slice(0,20) : [];
