@@ -2,7 +2,7 @@ import {contactFactValue} from './order-customer-contact.js';
 import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
 import {customerContactHistory} from './customer-contact-history.js';
-import {dateTime, initials, money} from '../model.js';
+import {dateTime, fold, initials, money} from '../model.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
 const specs = {
@@ -84,17 +84,31 @@ function additionalContacts(row) {
   return Array.isArray(row?.contacts) ? row.contacts.filter(c=>c?.name && (c.email||c.phone)).slice(0,20) : [];
 }
 
-export function contactDirectory(row, page) {
+export function matchingNamedContacts(row,query='') {
+  const criteria=String(query||'').trim();
+  if (!criteria || /^pt[ .-]*[0-9]/i.test(criteria)) return [];
+  const tokens=fold(criteria).split(/\s+/).filter(Boolean).slice(0,8);
+  const number=/^\+?[0-9(][0-9 \t().-]*$/.test(criteria) ? criteria.replace(/\D/g,'') : '';
+  return additionalContacts(row).filter(entry=>{
+    if (number.length>=6 && number.length<=15) return String(entry.phone||'').replace(/\D/g,'').includes(number);
+    const contact=fold([entry.name,entry.email,entry.phone].filter(Boolean).join(' '));
+    return tokens.length>0 && tokens.every(token=>contact.includes(token));
+  });
+}
+
+export function contactDirectory(row,page,query='') {
   const principal=page==='fornecedores' ? 'Contacto geral' : 'Contacto principal';
   const person=page==='fornecedores' ? row.contact_person : [row.first_name,row.last_name].filter(Boolean).join(' ');
   const card=(entry,title='')=>`<div class="record-row"><div class="record-main">
     ${title?`<small>${title}</small>`:''}<strong>${html(entry.name || principal)}</strong>
     <div class="heading-actions">${entry.phone?contactFactValue('Telemóvel',entry.phone):''}
     ${entry.email?contactFactValue('Email',entry.email):''}</div></div></div>`;
-  const contacts=additionalContacts(row);
+  const contacts=additionalContacts(row), matches=matchingNamedContacts(row,query);
+  const other=contacts.filter(entry=>!matches.includes(entry));
   return `<div data-testid="catalog-directory-contacts"><p class="state-caption"><b>${html(row.name)}</b></p>
+    ${matches.length?`<h3>Contactos encontrados na pesquisa</h3>${recordList(matches,entry=>card(entry),'contactos encontrados')}`:''}
     ${row.email||row.phone?card({name:person,phone:row.phone,email:row.email},person?principal:''):''}
-    <h3>Contactos adicionais</h3>${recordList(contacts,entry=>card(entry),'contactos adicionais')}
+    ${other.length||!matches.length?`<h3>${matches.length?'Outros contactos adicionais':'Contactos adicionais'}</h3>${recordList(other,entry=>card(entry),'contactos adicionais')}`:''}
     <p class="field-help">O telefone e o email abrem a aplicação do dispositivo. Não é feita nenhuma chamada nem enviado um email automaticamente.</p></div>`;
 }
 
@@ -119,8 +133,9 @@ function rowActions(app,page,row) {
       ${icon('ChartNoAxesCombined',18)}<span>Desempenho</span>${icon('ArrowUpRight',15)}</button>`);
   }
   if (page!=='produtos' && app.can('catalog:read') && additionalContacts(row).length) {
-    const label='Contactos de '+row.name;
-    links.push(button('catalog-directory-contacts','','Contact','icon-btn',page,row.id,
+    const found=matchingNamedContacts(row,state(app,page).q).length;
+    const label='Contactos de '+row.name+(found?' · '+found+(found===1?' contacto encontrado':' contactos encontrados'):'');
+    links.push(button('catalog-directory-contacts',found?String(found):'','Contact',found?'catalog-orders':'icon-btn',page,row.id,
       `aria-label="${html(label)}" title="${html(label)}" aria-haspopup="dialog"`));
   }
   if (app.can('catalog:delete')) links.push(glyph('catalog-delete','Eliminar registo','Trash2','catalog-remove',row.id,page));
@@ -198,7 +213,7 @@ export default {
         if (!['clientes','fornecedores'].includes(page) || app.ui.page!==page || !app.can('catalog:read')) return;
         const row=state(app,page).items.find(entry=>entry.id===id);
         if (!row || !additionalContacts(row).length) return;
-        app.pop('Contactos',contactDirectory(row,page),'state-dialog');
+        app.pop('Contactos',contactDirectory(row,page,state(app,page).q),'state-dialog');
       },
       'catalog-contact-add'(app,el) {
         const form=el.closest('#catalog-save'), group=el.closest('[data-company-contacts]'), list=group?.querySelector('[data-contact-list]');
