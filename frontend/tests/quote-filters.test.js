@@ -58,3 +58,10 @@ test('offers a queue and a direct validity action without requiring a date to co
   app.quoteDetail.valid_until='2026-12-29';
   assert.doesNotMatch(quoteDetail(app),/Definir validade/);
 });
+
+test('quote detail rounds the line subtotal in decimal cents',async()=>{
+  const {quoteDetail}=await import('../src/app/pages/commercial.js');
+  const text=quoteDetail({quoteDetail:{id:'q',number:'ORC-1',total:.06,state:'draft',items:[{name:'Material à medida',qty:.011,unit_price:5}]}});
+  assert.match(text,/<strong>0,06/);
+  assert.doesNotMatch(text,/<strong>0,05/);
+});

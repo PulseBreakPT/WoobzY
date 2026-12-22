@@ -1,3 +1,4 @@
+import {lineSubtotal,lineRoundingNote} from './order-wizard-model.js';
 import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {api,download,query} from '../api.js';
 import {badge,button,field,html,icon,pageHeading,select,createButton,searchBox,moreActions,glyph} from '../ui.js';
@@ -18,7 +19,7 @@ export function quoteList(app) {
         `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
       </div>
       ${active==='expiring'?'<p class="field-help">Propostas em preparação que expiram entre hoje e daqui a 7 dias, inclusive.</p>':active==='no_validity'?'<p class="field-help">Propostas em preparação que ainda não têm data de validade.</p>':''}
-      <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
+      <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, cliente, telefone ou email','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
       ${filters?button('quote-reset','Limpar filtros','','text-btn'):''}
     </section>` +
     recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
@@ -39,7 +40,7 @@ export function quoteDetail(app) {
     q.order_id ? button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id) : '';
   return `<div class="record-actions">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
     pageHeading(q.title || q.number,q.number,'',{section:'Orçamentos',variant:'quote-detail-heading'}) +
-    `<div class="tags">${badge(states[q.state],tones[q.state])}${q.validity_expired?badge('Validade expirada','red'):''}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Válido até</dt><dd>${html(localDate(q.valid_until)||'Sem validade definida')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${money(i.qty*i.unit_price)}</strong></div>`,'artigos')}</section>`;
+    `<div class="tags">${badge(states[q.state],tones[q.state])}${q.validity_expired?badge('Validade expirada','red'):''}</div><dl class="detail-grid"><div><dt>Cliente</dt><dd>${html(q.customer_name||'—')}</dd></div>${contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>`<div><dt>${label}</dt><dd>${contactFactValue(label,value)}</dd></div>`).join('')}<div><dt>Estabelecimento</dt><dd>${html(q.location_name||'—')}</dd></div><div><dt>Prazo previsto</dt><dd>${html(localDate(q.due_date)||'—')}</dd></div><div><dt>Válido até</dt><dd>${html(localDate(q.valid_until)||'Sem validade definida')}</dd></div><div><dt>Total</dt><dd>${money(q.total)}</dd></div></dl><section class="page-section"><h2>Artigos</h2>${lineRoundingNote(q.items)}${recordList(q.items||[],i=>`<div class="record-row"><span>${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${lineSubtotal(i)}</strong></div>`,'artigos')}</section>`;
 }
 export function paymentOptions(order,rawKind) {
   const values = order.payment;

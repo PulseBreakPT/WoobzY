@@ -71,13 +71,14 @@ function hasLedgerIssue(order) {
 }
 
 function missingLinks(collections,ids) {
-  const links={customers:0,suppliers:0,products:0,orders:0};
+  const links={customers:0,suppliers:0,products:0,orders:0,quotes:0};
   const check=(id,key)=>{ if (usableId(id) && !ids[key].has(id)) links[key]++; };
   for (const [type,rows] of [['orders',collections.orders],['quotes',collections.quotes]]) {
     for (const row of rows) {
       check(row.customer_id,'customers');
       check(row.supplier_id,'suppliers');
       if (type==='quotes') check(row.order_id,'orders');
+      else check(row.quote_id,'quotes');
       if (Array.isArray(row.items)) for (const line of row.items) {
         if (!isObject(line)) continue;
         check(line.product_id,'products');
@@ -87,8 +88,25 @@ function missingLinks(collections,ids) {
   }
   for (const product of collections.products) check(product.supplier_id,'suppliers');
   const labels={customers:['cliente','clientes'],suppliers:['fornecedor','fornecedores'],
-    products:['produto','produtos'],orders:['encomenda convertida','encomendas convertidas']};
+    products:['produto','produtos'],orders:['encomenda convertida','encomendas convertidas'],quotes:['orçamento de origem','orçamentos de origem']};
   return Object.entries(links).flatMap(([key,count])=>count?[count+' '+labels[key][count===1?0:1]]:[]);
+}
+
+function inconsistentConversions(collections) {
+  const orders=new Map(collections.orders.map(row=>[row.id,row]));
+  const quotes=new Map(collections.quotes.map(row=>[row.id,row]));
+  let count=0;
+  // A missing reverse field alone may be legacy data. Only flag explicit
+  // contradictory IDs; missing targets are reported by missingLinks.
+  for (const order of collections.orders) {
+    const quote=quotes.get(order.quote_id);
+    if (quote && usableId(quote.order_id) && quote.order_id!==order.id) count++;
+  }
+  for (const quote of collections.quotes) {
+    const order=orders.get(quote.order_id);
+    if (order && usableId(order.quote_id) && order.quote_id!==quote.id) count++;
+  }
+  return count;
 }
 
 export function inspectBackup(data) {
@@ -118,6 +136,8 @@ export function inspectBackup(data) {
   if (orphaned) warnings.push(`${orphaned} referências do histórico ou dos documentos apontam para encomendas ausentes deste ficheiro.`);
   const links=missingLinks(data.collections,ids);
   if (links.length) warnings.push('Referências a registos que não constam desta cópia: '+links.join('; ')+'. Os totais contam referências, não registos únicos. Um registo pode ter sido eliminado ou não estar incluído na exportação.');
+  const conflicting=inconsistentConversions(data.collections);
+  if (conflicting) warnings.push(conflicting+(conflicting===1?' referência de conversão não coincide':' referências de conversão não coincidem')+' com a ligação registada no outro documento. Revê a origem das encomendas.');
   const invalidOrderLists=data.collections.orders.filter(hasInvalidArticleList).length;
   const invalidQuoteLists=data.collections.quotes.filter(hasInvalidArticleList).length;
   if (invalidOrderLists || invalidQuoteLists) {

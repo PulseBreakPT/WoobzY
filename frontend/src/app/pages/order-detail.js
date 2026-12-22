@@ -1,3 +1,4 @@
+import {lineSubtotal,lineRoundingNote} from './order-wizard-model.js';
 import {deliveryWindowLabel} from './order-delivery-window.js';
 import {canReportDamage} from './order-damage.js';
 import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
@@ -38,7 +39,7 @@ function itemDetails(app, item, i, stats) {
       <strong>${html(item.name)}</strong>
       <small>${quantity(item.qty)} × ${money(item.unit_price)}</small>
     </div>
-    <strong class="item-price">${money(item.qty*item.unit_price)}</strong>
+    <strong class="item-price">${lineSubtotal(item)}</strong>
     <div class="item-progress">
       <div class="item-counts">
         ${quantityMeter('Recebidas',item.received_qty,item.qty)}
@@ -196,6 +197,7 @@ export function orderDetail(app) {
   const articles = order.items?.length || itemEditor ? `<section class="page-section dossier-section" tabindex="-1" id="items">
     <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items?.length || 0} ${order.items?.length===1?'linha':'linhas'}</span>${itemEditor}</div>
     ${prep ? `<div class="actions">${button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"')}</div>` : ''}
+    ${lineRoundingNote(order.items)}
     ${lineFilterBar(order,filtered)}
     <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || `<p class="muted">${filtered.active==='unlocated' ? 'Todos os artigos disponíveis têm localização registada.' : order.items?.length ? 'Nenhum artigo nesta situação. Escolhe «Todos» para voltar à lista completa.' : 'Ainda não há artigos detalhados nesta encomenda.'}</p>`}</div>
   </section>` : '';

@@ -8,10 +8,12 @@ from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
 from authz import Principal, require, current_user, current_principal, forbid, not_found, env_name, in_env
-from core import db, day, new_id, now_iso, fold, text_query, valid_date
+from core import db, day, new_id, now_iso, fold, valid_date
 from commercial import payment_balance, payment_summary
 from routes_orders import OrderIn, order_fields, decorate, load_order, editable_order, add_event, _create_order, _search
 from commercial_pdf import make_pdf
+
+from contact_search import order_search_parts
 
 router = APIRouter(prefix="/api")
 
@@ -171,7 +173,7 @@ async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_lengt
                       p: Principal = Depends(require("order:read"))):
     parts = [p.order_scope()]
     if q.strip():
-        parts.extend(text_query(q))
+        parts.extend(order_search_parts(q))
     if state == "expired":
         parts.append({"state": "draft", "valid_until": {"$gte": "0001-01-01", "$lt": day_for(p)}})
     elif state == "expiring":

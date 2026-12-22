@@ -29,3 +29,17 @@ test('team and person shortcuts scoped to open orders, clearing previous custome
   run({value:'team',id:'unknown'});
   assert.equal(app.orderFilters.assignee,'u1');
 });
+
+test('shows only server-provided counts for orders visible to the caller',()=>{
+  const app=makeApp(['order:read']);
+  app.teamData.members[0].open_orders=3;
+  app.teamData.teams[0].open_orders=0;
+  let html=team.view(app);
+  assert.match(html,/3 encomendas abertas/);
+  assert.match(html,/0 encomendas abertas/);
+  assert.match(html,/Contagens limitadas às encomendas a que tens acesso/);
+  app.can=()=>false;
+  html=team.view(app);
+  assert.doesNotMatch(html,/3 encomendas abertas|0 encomendas abertas|Contagens limitadas/);
+  assert.doesNotMatch(team.view(makeApp(['order:read'])),/0 encomendas abertas/);
+});

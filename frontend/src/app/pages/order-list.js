@@ -71,7 +71,7 @@ function filters(app, selection, total, scoped) {
   }
   const active = selected.length || selection.q;
   return `<form id="order-filter" class="list-controls" data-testid="order-filter">
-    ${searchBox('Pesquisar encomendas',selection.q,'Pesquisar…','order-filter-submit')}
+    ${searchBox('Pesquisar encomendas',selection.q,'N.º, cliente, telefone ou email','order-filter-submit')}
     <button type="button" class="filter-options" data-act="toggle-filters" aria-expanded="false" aria-controls="order-fields" data-testid="advanced-filters-toggle">
       ${icon('SlidersHorizontal',18)}Filtros${selected.length ? `<b>${selected.length}</b>` : ''}</button>
     <div class="filter-fields" id="order-fields" hidden><div class="filter-grid">

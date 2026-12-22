@@ -373,7 +373,26 @@ async def delete_demo(p: Principal = Depends(require("settings:manage"))):
 async def team(p: Principal = Depends(require("team:read"))):
     manage = p.can("team:manage")
     invites = await p.repo("invites").find({"status": "pending"}, sort=[("created_at", -1)]) if manage else []
-    return {"members": await tenant_members(p.tenant_id), "teams": await p.repo("teams").find(sort=[("name", 1)]),
+    members = await tenant_members(p.tenant_id)
+    teams = await p.repo("teams").find(sort=[("name", 1)])
+    if p.can("order:read"):
+        # Match the open-order list's tenant, visibility and status before
+        # grouping; counts must not expose another colleague's restricted work.
+        grouped = await p.repo("orders").aggregate([
+            {"$match": {"$and": [p.order_scope(), {"is_closed": False,
+                          "assignee_id": {"$in": [member["user_id"] for member in members]}}]}},
+            {"$group": {"_id": "$assignee_id", "count": {"$sum": 1}}},
+        ])
+        counts = {row["_id"]: row["count"] for row in grouped}
+        team_counts = {}
+        for member in members:
+            member["open_orders"] = counts.get(member["user_id"], 0)
+            team_id = member.get("team_id")
+            if team_id:
+                team_counts[team_id] = team_counts.get(team_id, 0) + member["open_orders"]
+        for group in teams:
+            group["open_orders"] = team_counts.get(group["id"], 0)
+    return {"members": members, "teams": teams,
             "invites": invites, "roles": _roles(p.role) if manage else []}
 
 
