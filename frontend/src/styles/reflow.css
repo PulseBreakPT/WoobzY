@@ -35,9 +35,6 @@
 .auth-form .demo-welcome {width:100%}
 .auth-form .demo-welcome .btn {max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
 @container workspace (max-width:640px) {
-  .workspace .operations-strip {
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
-  }
   .workspace :is(.settings-links,.settings-panel .form-grid,.settings-panel #operational-save) {
     grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
   }

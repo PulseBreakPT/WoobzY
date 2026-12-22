@@ -207,7 +207,7 @@
 .period-switch button:hover {color:var(--ink)}
 .period-switch [aria-pressed=true] {background:var(--paper);color:var(--red-ink);box-shadow:0 1px 5px #25212214}
 .period-switch [aria-pressed=true] span {color:var(--red-ink);background:var(--warm)}
-.list-controls {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.list-controls {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:start}
 .filter-options, .other-details summary, .summary-switch {
   cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;
   min-height:46px;gap:8px;font-size:.875rem;font-weight:700
@@ -222,18 +222,20 @@ summary::-webkit-details-marker {display:none}
 .filter-fields .filter-grid {gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 .filter-fields label {margin:0}
 .filter-fields .actions {flex-wrap:wrap}
-.results-line {display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;row-gap:4px;font-size:.8125rem;color:var(--muted)}
-.results-line {margin-block:-5px calc(2px - var(--gap))}
-.results-line .btn {padding:4px 8px}
-.workspace .results-line .density-toggle {
-  margin-left:auto;position:relative;isolation:isolate;min-height:44px;font-size:.8125rem;gap:6px;
-  border:0;background:transparent;color:var(--muted);font-weight:700;
+.results-line {font-size:.8125rem;color:var(--muted)}
+.workspace .list-controls .density-toggle {
+  min-height:46px;color:var(--second);background:var(--paper);border:1px solid var(--edge);
+  border-radius:9px;gap:8px;padding-inline:16px;font-size:.875rem;
 }
-.density-toggle .icon {width:17px}
-.density-toggle:before {content:"";position:absolute;inset:6px 0;border-radius:9px;z-index:-1}
-.density-toggle:hover:before {background:var(--hover)}
-.workspace .density-toggle[aria-pressed=true] {color:var(--red-ink)}
-.density-toggle[aria-pressed=true]:before {background:var(--warm);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.workspace .list-controls .density-toggle:is(:hover,[aria-pressed=true]) {
+  color:var(--red-ink);background:var(--warm);border-color:var(--red)
+}
+@container workspace (max-width:38rem) {
+  .workspace .list-controls :is(.filter-options,.density-toggle) {
+    font-size:0;min-width:46px;padding:0 10px;gap:0;
+  }
+  .workspace .list-controls .filter-options b {font-size:.75rem;margin-left:4px}
+}
 .active-filters {display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;grid-column:1/-1;margin-block:-5px}
 .remove-choice {
   display:flex;align-items:center;gap:8px;position:relative;isolation:isolate;max-width:100%;
@@ -247,9 +249,9 @@ summary::-webkit-details-marker {display:none}
 .order-book .empty {padding:40px 18px;background:var(--paper);border:1px solid var(--edge);border-radius:var(--panel-radius)}
 .order-book .empty .btn {margin:16px auto 0}
 @container workspace (max-width:374px) {
-  .workspace .catalog-data-row:has(.catalog-orders) {grid-template-columns:minmax(0,1fr) auto}
-  .workspace .catalog-data-row:has(.catalog-orders) .record-symbol {display:none}
-  .workspace .catalog-data-row:has(.catalog-orders) .catalog-links {grid-column:2}
+  .workspace .catalog-data-row:has(.catalog-orders):not(:has(.product-price)) {grid-template-columns:minmax(0,1fr) auto}
+  .workspace .catalog-data-row:has(.catalog-orders):not(:has(.product-price)) .record-symbol {display:none}
+  .workspace .catalog-data-row:has(.catalog-orders):not(:has(.product-price)) .catalog-links {grid-column:2}
 }
 
 .fulfilment {
@@ -415,8 +417,6 @@ summary::-webkit-details-marker {display:none}
   .workspace .detail-grid dt {font-size:.8125rem}
 }
 @container workspace (min-width:380px) and (max-width:520px) {
-  .workspace .shift-heading .create-noun {display:inline}
-  .workspace .shift-heading .create-record {font-size:.8125rem}
 }
 @container workspace (max-width:355px) {
   .workspace .quote-row {grid-template-areas:"key total" "text text" "state state" "date date"}

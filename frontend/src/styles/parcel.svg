@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 132" fill="none" stroke="#252122" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Perspetiva da embalagem da marca, sobre a palete do cais. -->
+  <g stroke="#837c78" stroke-width="1" opacity=".58">
+    <path d="m0 71 121 60m-103-36 71 36M48 53l147 73m-18-35-80 40M63 131l133-66M6 105l50-25m91-5 41-20" />
+    <path d="M37 67V10m120 64V23m-60 95v13" stroke-dasharray="3 5"/>
+  </g>
+  <path d="m29 79 66-33 68 33-68 34z" fill="#77706d"/>
+  <path d="m29 79 66 34v9l-66-34zm66 34 68-34v9l-68 34z" fill="#554f4e"/>
+  <path d="M35 85v5m26 8v5m28 8v6m12-5v6m25-19v6m30-21v6" stroke-width="6"/>
+  <path d="m39 34 56 28v45L39 79z" fill="#ffc609"/>
+  <path d="m95 62 57-28v45l-57 28z" fill="#d99808"/>
+  <path d="M39 34 95 6l57 28-57 28z" fill="#ffdc22"/>
+  <path d="m39 34 56 28 57-28" stroke="#ffe46e" stroke-width="1.5"/>
+  <path d="m60 23 14-7 58 28v19l-13 6V51z" fill="#302b2a" stroke="none"/>
+  <path d="m46 55 25 12v20L46 75z" fill="#fffdf7" stroke-width="1"/>
+  <path d="M50 61v9m3-8v10m4-8v9m3-7v9m2-8v9m4-7v9" stroke-width="1.5"/>
+  <path d="m134 74 9-5m-8 1v-8m-2 4 2-4 2 2m4 3v-8m-2 4 2-4 2 2" stroke-width="1.7"/>
+</svg>

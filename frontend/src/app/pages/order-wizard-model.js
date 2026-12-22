@@ -6,7 +6,6 @@ export function canCreateAnother(wizard, canCreate) {
 }
 
 export const STEP_LABELS = ['Pedido', 'Artigos e valor', 'Entrega', 'Revisão'];
-export const STEP_ICONS = ['Contact', 'Package', 'CalendarDays', 'CircleCheck'];
 export const STEP_TONES = ['blue', 'amber', 'teal', 'green'];
 
 export function initialDraft(app, old) {

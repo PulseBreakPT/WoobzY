@@ -5,7 +5,7 @@ import {isCancellationStatus} from './order-cancellation.js';
 import {badge, button, field, html, icon, select, submit} from '../ui.js';
 import {money} from '../model.js';
 import {blankChoice, checkbox, choices, errorBox, textarea, textField} from './shared.js';
-import {STEP_ICONS, STEP_LABELS, STEP_TONES, canCreateAnother, completionFromDraft, suggestedPriority, titleSuggestion, totals, wizardOwner} from './order-wizard-model.js';
+import {STEP_LABELS, STEP_TONES, canCreateAnother, completionFromDraft, suggestedPriority, titleSuggestion, totals, wizardOwner} from './order-wizard-model.js';
 import {review, summary} from './order-wizard-review.js';
 
 export function customerCard(app) {
@@ -78,8 +78,8 @@ export function wizardView(app) {
   const final = w.draft.id ? 'Guardar alterações' : w.quote ? 'Criar orçamento' : 'Criar encomenda';
   const another = canCreateAnother(w,app.can?.('order:create'));
   return `<nav class="wizard-progress" aria-label="Passos da encomenda">
-    ${labels.map((title,index) => `<button type="button" class="wizard-progress-step ${STEP_TONES[index]} ${index === w.step ? 'current' : index < w.step ? 'complete' : ''}" data-act="order-step" data-value="${index}" data-testid="wizard-step-${index}" ${index > w.step ? 'disabled' : ''} ${index === w.step ? 'aria-current="step"' : ''}>
-      <span>${index < w.step ? icon('Check',18) : icon(STEP_ICONS[index],18)}</span><strong>${index+1}. ${title}</strong><b>${compact[index]}</b>
+    ${labels.map((title,index) => `<button type="button" class="wizard-progress-step ${STEP_TONES[index]} ${index === w.step ? 'current' : index < w.step ? 'complete' : ''}" data-act="order-step" aria-label="Passo ${index+1} de ${labels.length}, ${title}" data-value="${index}" data-testid="wizard-step-${index}" ${index > w.step ? 'disabled' : ''} ${index === w.step ? 'aria-current="step"' : ''}>
+      <span aria-hidden="true">${index < w.step ? icon('Check',18) : index+1}</span><strong>${title}</strong><b>${compact[index]}</b>
     </button>`).join('')}
   </nav>
   <form id="order-save" data-guard data-testid="order-save">
