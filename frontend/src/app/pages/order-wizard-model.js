@@ -17,11 +17,30 @@ export function initialDraft(app, old) {
     assignee_id:'',due_date:'',delivery_required:false,delivery_completed:false,commercial_commitment:false,delivery_address:'',notes:'',custom:{}, ...structuredClone(old),
     items:(old.items || []).map(item => ({sku:'',ean13:'',supplier_id:'',...structuredClone(item)}))};
 }
+function decimalParts(value) {
+  const number=Number(value || 0);
+  if (!Number.isFinite(number) || number<0) return null;
+  // A API também calcula a partir da representação decimal dos números enviados.
+  const [mantissa,exponent='0']=String(number).split('e');
+  const [whole,fraction='']=mantissa.split('.');
+  return {coefficient:BigInt(whole+fraction),scale:fraction.length-Number(exponent)};
+}
+const power10=exponent=>10n**BigInt(exponent);
+
 export function totals(draft) {
-  const lines = draft.items || [];
-  const raw = lines.length ? lines.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.unit_price || 0), 0) : Number(draft.total || 0);
-  return {lines:lines.length, quantity:lines.reduce((sum, item) => sum + Number(item.qty || 0),0),
-    value:Math.round((raw + Number.EPSILON) * 100) / 100, valid:Number.isFinite(raw) && raw >= 0 && raw <= 10000000000};
+  const lines=draft.items || [];
+  const quantity=lines.reduce((sum,item)=>sum+Number(item.qty || 0),0);
+  const terms=lines.length?lines.map(({qty,unit_price})=>{
+    const a=decimalParts(qty), b=decimalParts(unit_price);
+    return a&&b?{coefficient:a.coefficient*b.coefficient,scale:a.scale+b.scale}:null;
+  }):[decimalParts(draft.total)];
+  if (terms.some(term=>!term)) return {lines:lines.length,quantity,value:NaN,valid:false};
+  const scale=Math.max(2,...terms.map(term=>term.scale));
+  const sum=terms.reduce((total,term)=>total+term.coefficient*power10(scale-term.scale),0n);
+  const divisor=power10(scale-2);
+  // Soma todas as linhas primeiro; arredonda só o total, com meio cêntimo para cima.
+  const cents=(sum+divisor/2n)/divisor;
+  return {lines:lines.length,quantity,value:Number(cents)/100,valid:cents<=1_000_000_000_000n};
 }
 export function completionFromDraft(draft) {
   if (!draft.items.length) return !!draft.delivery_completed;
