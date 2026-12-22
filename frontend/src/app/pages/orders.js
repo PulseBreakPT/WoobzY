@@ -96,8 +96,14 @@ export default {
     'order-storage-position'(app,el) {
       const index=Number(el.dataset.value), order=app.orderDetail?.order, item=order?.items?.[index];
       if (!item || order.id!==app.ui.params[0] || !order.can_edit || order.is_closed || order.cancellation || !app.can('order:update')) return;
-      if (!(Number(item.received_qty)>Number(item.delivered_qty)) && !item.storage_position) return;
-      app.storagePositionEdit={id:order.id,index,version:order.updated_at};
+      const available=Number(item.received_qty)>Number(item.delivered_qty);
+      if (!available && !item.storage_position) return;
+      app.storagePositionEdit={id:order.id,index,version:order.updated_at,removeOnly:!available};
+      if (!available) {
+        app.pop('Remover última localização',form('storage-position-save',
+          `<p><strong>${html(item.name)}</strong></p><p>Última localização registada: ${html(item.storage_position)}</p><p class="field-help">Não há unidades disponíveis neste momento. Remover a referência não altera quantidades, stock nem reservas.</p>`,'Remover localização'));
+        return;
+      }
       app.pop('Localização interna do artigo',form('storage-position-save',
         `<p><strong>${html(item.name)}</strong></p>`+textField('position','Corredor, estante ou posição',item.storage_position || '',100)+
         '<p class="field-help">Usa uma referência que a equipa reconheça. Deixa em branco para remover. Não altera stock nem reservas.</p>'));
@@ -138,8 +144,8 @@ export default {
       const edit=app.storagePositionEdit;
       if (!edit || edit.id!==app.ui.params[0] || !app.orderDetail?.order.can_edit || !app.can('order:update')) return;
       await api('/orders/'+encodeURIComponent(edit.id)+'/storage-position',{method:'POST',
-        body:{index:edit.index,position:data.position || '',expected_updated_at:edit.version}});
-      app.dismiss(); await app.reload(); app.toast('Localização interna atualizada.');
+        body:{index:edit.index,position:edit.removeOnly?'':(data.position || ''),expected_updated_at:edit.version}});
+      app.dismiss(); await app.reload(); app.toast(edit.removeOnly?'Última localização removida.':'Localização interna atualizada.');
     },
     async 'progress-save'(app,el,data) {
       const p=app.progressEdit;

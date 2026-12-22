@@ -107,3 +107,39 @@
   .workspace main[data-page=equipa] .team-invite-row > .btn {justify-self:end}
   .workspace main[data-page=equipa] .section-heading > .btn {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
 }
+
+/* Nos diretórios móveis os dados do registo precedem os comandos. */
+@container workspace (max-width:38rem) {
+  .workspace main:is([data-page=clientes],[data-page=fornecedores],[data-page=produtos]) .catalog-data-row.record-row {
+    grid-template-columns:36px minmax(0,1fr);
+    grid-template-areas:"symbol identity" "details details" "actions actions";
+    align-items:start;gap:8px 10px;padding-block:12px;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores],[data-page=produtos]) .catalog-data-row.record-row > .record-symbol {
+    grid-area:symbol;display:grid;place-items:center;align-self:start;margin:0;
+    width:36px;height:36px;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores],[data-page=produtos]) .catalog-data-row.record-row > .record-main {
+    grid-area:identity;width:100%;min-height:44px;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores],[data-page=produtos]) .catalog-data-row.record-row > .catalog-links {
+    grid-area:actions;display:flex;flex-wrap:wrap;justify-content:flex-end;
+    max-width:100%;min-width:0;width:100%;margin:0;gap:6px;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores],[data-page=produtos]) .catalog-data-row.record-row > .catalog-links:empty {display:none}
+  .workspace main:is([data-page=clientes],[data-page=fornecedores],[data-page=produtos]) .catalog-data-row.record-row > :is(.catalog-contacts,.product-price) {
+    grid-area:details;min-width:0;max-width:100%;margin:0;text-align:left;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores]) .catalog-data-row.record-row > .catalog-contacts {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));align-items:start;gap:0 12px;padding-top:4px;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores]) .catalog-data-row.record-row > .catalog-contacts:empty {
+    display:none;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores]) .catalog-data-row.record-row .catalog-contacts a {
+    min-width:0;max-width:100%;width:100%;justify-content:flex-start;
+  }
+  .workspace main:is([data-page=clientes],[data-page=fornecedores]) .catalog-data-row.record-row .catalog-contacts a > span {
+    white-space:normal;overflow:visible;overflow-wrap:anywhere;min-width:0;
+  }
+}

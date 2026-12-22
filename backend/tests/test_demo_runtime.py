@@ -445,6 +445,10 @@ def run(root):
                                              "expected_updated_at":prepared["updated_at"]})
     payload["expected_updated_at"] = prepared["updated_at"]
     a.send(prepared_route + "/complete", "POST", payload, error=409)
+    a.send(prepared_route + "/status", "POST", payload, error=409)
+    a.send(prepared_route, "PUT", {**base_order, **payload, "delivery_completed": True}, error=409)
+    a.send("/orders", "POST", {**base_order, "status_id": final, "delivery_completed": True}, error=409)
+    assert not a.send(prepared_route)["order"]["is_closed"]
     a.send(prepared_route + "/payments", "POST", {"amount_cents":1000,"kind":"payment","method":"transfer",
            "expected_updated_at":prepared["updated_at"],"request_id":"test-close-payment-0001"})
     detail = a.send(prepared_route)
@@ -517,6 +521,45 @@ def run(root):
             store.current.reset(token)
     asyncio.run(verify_team_scope())
 
+    async def verify_role_obligations():
+        from mongomock_motor import AsyncMongoMockClient
+        from demo_store import store
+        from routes_workspace import update_role, update_member, RoleIn, MemberIn
+        db = AsyncMongoMockClient()["role_obligations"]
+        token = store.current.set(db)
+        try:
+            profile = {"id":"custom","name":"Receção","permissions":["order:read","order:update","catalog:read","team:read"]}
+            tenant = {"id":"A","roles_revision":0,"custom_roles":[profile],"locations":[{"id":"Faro"},{"id":"Outra"}]}
+            await db.tenants.insert_one(tenant.copy())
+            admin = Principal("admin","","Administrador","admin",None,{},tenant)
+            await db.users.insert_many([{"tenant_id":"A","user_id":f"u{i}","name":f"A{i:04d}","role":"member","custom_role_id":"custom"} for i in range(500)])
+            await db.users.insert_one({"tenant_id":"A","user_id":"late","name":"Z","role":"member","custom_role_id":"custom"})
+            await db.users.insert_one({"tenant_id":"A","user_id":"manager","name":"Gestor","role":"manager","location_ids":["Faro"]})
+            await db.orders.insert_many([
+                {"tenant_id":"A","id":"late-order","assignee_id":"late","is_closed":False},
+                {"tenant_id":"A","id":"manager-order","assignee_id":"manager","location_id":"Outra","is_closed":False},
+                {"tenant_id":"B","id":"foreign-order","assignee_id":"late","is_closed":False},
+            ])
+            body=RoleIn(name="Receção",permissions=["order:read"],expected_revision=0)
+            try:
+                await update_role("custom",body,admin)
+                assert False,"permission downgrade must consider people outside the first 500 rows"
+            except HTTPException as error:
+                assert error.status_code == 409
+            try:
+                await update_member("manager",MemberIn(role="member"),admin)
+                assert False,"role downgrade must consider the retained location restriction"
+            except HTTPException as error:
+                assert error.status_code == 409
+            assert (await db.users.find_one({"user_id":"manager"}))["role"]=="manager"
+            await db.orders.update_one({"id":"late-order"},{"$set":{"is_closed":True}})
+            assert (await update_role("custom",body,admin))["permissions"]==["order:read"]
+            await update_member("manager",MemberIn(role="member",location_ids=["Faro","Outra"]),admin)
+            assert (await db.users.find_one({"user_id":"manager"}))["role"]=="member"
+        finally:
+            store.current.reset(token)
+    asyncio.run(verify_role_obligations())
+
     contact_order = next(o for o in sample_orders if o.get("customer_id") and not o["is_closed"])
     contact_route = "/orders/" + contact_order["id"] + "/notes"
     customer_route = "/customers/" + contact_order["customer_id"] + "/contact-attempts"
@@ -542,6 +585,20 @@ def run(root):
     assert attempt_channel("Tentativa de contacto com o cliente · Fax · Sem resposta") is None
 
 
+
+    # A full refund returns the balance to zero, not the movement history.
+    # A new payment remains available but cannot be classified as the first deposit.
+    current=a.send(route)["order"]
+    assert current["payment"]["paid_cents"]>0 and not current["is_closed"]
+    a.send(route+"/payments","POST",{"kind":"refund","amount_cents":current["payment"]["paid_cents"],
+           "method":"card","request_id":"test-full-refund-0001","expected_updated_at":current["updated_at"]})
+    zero=a.send(route)["order"]
+    assert zero["payment"]["paid_cents"]==0 and zero["payment"]["outstanding_cents"]>1
+    second={"kind":"payment","purpose":"deposit","amount_cents":1,"method":"card",
+            "request_id":"test-post-refund-deposit","expected_updated_at":zero["updated_at"]}
+    a.send(route+"/payments","POST",second,error=422)
+    a.send(route+"/payments","POST",{**second,"purpose":"standard"})
+    assert a.send(route)["order"]["payment"]["paid_cents"]==1
 
 
     # Increasing a fully received line makes it partial again. A future
@@ -586,6 +643,21 @@ def run(root):
            "expected_updated_at":expanded["updated_at"]}, error=409)
     assert reaffirmed["items"][0]["received_at"] == completed["items"][0]["received_at"]
     assert reaffirmed["items"][0]["received_on"] == completed["items"][0]["received_on"]
+
+    # A previous storage reference on a delivered line remains historical:
+    # only clearing it is allowed, and this may not modify quantities.
+    location = extra_route + "/storage-position"
+    a.send(location,"POST",{"index":0,"position":"A1","expected_updated_at":reaffirmed["updated_at"]})
+    located=a.send(extra_route)["order"]
+    a.send(extra_route+"/progress","POST",{"index":0,"received_qty":3,"delivered_qty":3,"expected_updated_at":located["updated_at"]})
+    delivered=a.send(extra_route)["order"]
+    assert delivered["items"][0]["storage_position"]=="A1"
+    a.send(location,"POST",{"index":0,"position":"B2","expected_updated_at":delivered["updated_at"]},error=422)
+    a.send(location,"POST",{"index":0,"position":"","expected_updated_at":delivered["updated_at"]})
+    result=a.send(extra_route)["order"]
+    assert not result["items"][0].get("storage_position")
+    assert result["items"][0]["received_qty"]==result["items"][0]["delivered_qty"]==3
+    assert result["delivery_completed"] == delivered["delivery_completed"]
 
 
 if __name__ == "__main__":

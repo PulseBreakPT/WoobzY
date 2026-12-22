@@ -558,6 +558,10 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
         if existing:
             return (await decorate(p, [existing]))[0]
     fields, names = await order_fields(p, body, None)
+    if success_status(_by_id(p.tenant["statuses"], fields["status_id"]) or {}):
+        problem = completion_problem({**fields, "is_closed": False})
+        if problem:
+            raise HTTPException(409, problem)
     from plans import reserve_order_slot, release_order_slot
     reserved_month = await reserve_order_slot(p)
     counter = await db.tenants.find_one_and_update(
@@ -657,7 +661,15 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
 async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str = "", *, origin="order_edit"):
     if old.get("cancellation"):
         raise HTTPException(409, "Uma encomenda cancelada mantém-se no arquivo. Pode criar uma nova a partir dela.")
-    release_stock = await validate_stock_links(p, old, fields, _by_id(p.tenant["statuses"], fields["status_id"]))
+    next_status = _by_id(p.tenant["statuses"], fields["status_id"]) or {}
+    previous_status = _by_id(p.tenant["statuses"], old["status_id"]) or {}
+    # Every transition into a successful final state has the same guard as
+    # "Concluir": status chooser, bulk action and full editor cannot bypass it.
+    if success_status(next_status) and not (old.get("is_closed") and success_status(previous_status)):
+        problem = completion_problem({**old, **fields, "is_closed":False})
+        if problem:
+            raise HTTPException(409, problem)
+    release_stock = await validate_stock_links(p, old, fields, next_status)
     changes = await _changes(p, old, fields, names)
     update = {**fields, "updated_at": now_iso(), "search": _search(old["number"], fields, names)}
     if old.get("status_id") != fields["status_id"]:

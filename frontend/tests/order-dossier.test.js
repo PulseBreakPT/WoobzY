@@ -132,3 +132,17 @@ test('line subtotal shows same cent rounding as the saved order total',()=>{
   assert.match(text,/class="item-price">0,06/);
   assert.doesNotMatch(text,/class="item-price">0,05/);
 });
+
+
+test('a última localização não é apresentada como stock disponível nem editável',()=>{
+  const base={name:'Peça',qty:5,unit_price:2,received_qty:5,storage_position:'A2 <estante>'};
+  let text=orderDetail(appFor({can_edit:true,items:[{...base,delivered_qty:2}]},()=>true));
+  assert.match(text,/Localização interna:<\/strong> A2 &lt;estante&gt;/);
+  assert.match(text,/Alterar localização/);
+  text=orderDetail(appFor({can_edit:true,items:[{...base,delivered_qty:5}]},()=>true));
+  assert.match(text,/Última localização registada:<\/strong> A2 &lt;estante&gt;/);
+  assert.match(text,/Remover localização/);
+  assert.doesNotMatch(text,/Alterar localização|Localizar artigo/);
+  text=orderDetail(appFor({can_edit:false,items:[{...base,delivered_qty:5}]},()=>false));
+  assert.doesNotMatch(text,/Remover localização/);
+});
