@@ -6,7 +6,7 @@ import {installSiteDateTime} from './ui-date-time.js';
 import {api, blob, setBridge} from './api.js';
 import {button, html, loading, empty} from './ui.js';
 import {brandCss, now} from './model.js';
-import {accountBody, bell, dialogFrame, helpBody, menuBody, nav, quickBody, shell} from './shell.js';
+import {accountBody, bell, dialogFrame, helpBody, menuBody, nav, quickBody, shell, canPage, firstPage} from './shell.js';
 import overlays from './overlays.js';
 import home from './pages/home.js';
 import orders from './pages/orders.js';
@@ -99,7 +99,7 @@ export function mountApp(host, bridge) {
     if (!app.session?.tenant) return render();
     const {key,params,malformed} = parseWorkspaceHash(location.hash);
     let page = Object.hasOwn(pages, key) ? key : 'inicio';
-    if (pages[page].perm && !app.can(pages[page].perm)) page = 'inicio';
+    if (!canPage(app,page)) page = firstPage(app);
     if (malformed || (key && page !== key)) history.replaceState(null, '', '#' + page);
     routeHash = location.hash;
     const origin = app.orderOrigin;
@@ -191,6 +191,7 @@ export function mountApp(host, bridge) {
     render();
   }
   async function refreshWorkspace() {
+    if (!app.can('team:read')) { app.members=[]; app.teams=[]; return; }
     const data = await api('/workspace');
     app.members = data.members; app.teams = data.teams;
   }
@@ -346,7 +347,20 @@ export function mountApp(host, bridge) {
     if (rollover && app.session?.tenant && !modal.open) reload();
   }
   const clockTimer = setInterval(tick, 30000);
-  const notifyTimer = setInterval(refreshNotifications, 60000);
+  async function refreshAccess() {
+    if (!app.session?.tenant || app.demo) return refreshNotifications();
+    try {
+      const latest=await api('/me');
+      const signature=s=>JSON.stringify([s.tenant?.id,s.role_label,s.permissions,s.user?.location_ids,s.tenant?.member_access,s.user?.team_id]);
+      if (signature(latest)!==signature(app.session)) {
+        app.session=latest; app.cache={}; app.members=[]; app.teams=[]; app.notifications=[]; app.unread=0;
+        if (modal.open) dismiss();
+        if (latest.tenant) {await refreshWorkspace();route();} else render();
+      }
+      await refreshNotifications();
+    } catch { /* a API continua a verificar permissões em cada pedido */ }
+  }
+  const notifyTimer = setInterval(refreshAccess, 60000);
 
   setTheme(app.ui.theme);
   document.documentElement.dataset.textSize = app.ui.textSize;

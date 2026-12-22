@@ -27,6 +27,41 @@ _MANAGER = _MEMBER | {"order:delete", "order:assign", "order:export", "catalog:w
 _ADMIN = _MANAGER | {"team:manage", "settings:manage"}
 PERMS = {"admin": _ADMIN, "manager": _MANAGER, "member": _MEMBER}
 
+# Custom jobs retain the collaborator's location and ownership restrictions.
+# Company administration, bulk assignment/import/recurrences and administrator
+# creation remain protected built-in responsibilities.
+CUSTOM_PERMS = _MANAGER - {"order:assign"}
+PERMISSION_LABELS = {
+    "order:read":"Consultar encomendas e orçamentos", "order:create":"Criar encomendas e orçamentos",
+    "order:update":"Editar encomendas e registar receções/entregas", "order:note":"Registar observações",
+    "document:write":"Gerir anexos", "catalog:read":"Consultar clientes, fornecedores e produtos",
+    "customer:create":"Criar clientes", "team:read":"Consultar equipa", "dashboard:read":"Consultar painel",
+    "order:delete":"Eliminar encomendas", "order:export":"Exportar encomendas e relatórios",
+    "catalog:write":"Editar catálogos", "catalog:delete":"Eliminar registos do catálogo",
+    "catalog:export":"Exportar catálogos", "payment:manage":"Registar pagamentos e reembolsos",
+    "order:cancel":"Cancelar encomendas", "order:assign":"Atribuição e operações em massa",
+    "team:manage":"Gerir pessoas e cargos", "settings:manage":"Administrar empresa",
+}
+
+
+def custom_role(tenant, role_id):
+    return next((r for r in tenant.get("custom_roles", []) if r.get("id") == role_id), None) if role_id else None
+
+
+def user_permissions(user, tenant):
+    role_id = user.get("custom_role_id")
+    if role_id:
+        profile = custom_role(tenant, role_id)
+        return set(profile.get("permissions", [])) & CUSTOM_PERMS if profile else set()
+    return PERMS[effective_role(user.get("role"))]
+
+
+def user_role_label(user, tenant):
+    profile = custom_role(tenant, user.get("custom_role_id"))
+    if user.get("custom_role_id"):
+        return profile["name"] if profile else "Cargo indisponível"
+    return ROLE_LABELS[effective_role(user.get("role"))]
+
 TENANT_COLLECTIONS = {"inventory", "orders", "order_events", "documents", "customers", "suppliers", "products",
                       "teams", "notifications", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates"}
 
@@ -110,19 +145,20 @@ class Principal:
     notify: dict
     tenant: dict
     location_ids: list[str] | None = None
+    custom_role_id: str | None = None
 
     @property
     def tenant_id(self) -> str:
         return self.tenant["id"]
 
     def can(self, action: str) -> bool:
-        return action in PERMS[self.role]
+        return action in user_permissions({"role": self.role, "custom_role_id": self.custom_role_id}, self.tenant)
 
     def repo(self, name: str) -> Scoped:
         return Scoped(name, self.tenant_id)
 
     def _restricted(self) -> bool:
-        return self.role == "member"
+        return self.role == "member" or bool(self.custom_role_id)
 
     def order_scope(self) -> dict:
         """Predicado de visibilidade das encomendas, aplicado antes de paginar ou agregar."""
@@ -148,7 +184,7 @@ class Principal:
         return True
 
     def can_assign(self) -> bool:
-        return self.can("order:assign") or self.tenant.get("member_access") == "edit_all"
+        return self.can("order:assign") or (not self.custom_role_id and self.tenant.get("member_access") == "edit_all")
 
 
 def _clerk_profile(user_id: str) -> dict:
@@ -191,9 +227,14 @@ async def current_principal(user: dict = Depends(current_user)) -> Principal:
     tenant = await db.tenants.find_one({"id": user.get("tenant_id")}, {"_id": 0}) if user.get("tenant_id") else None
     if tenant is None:
         raise HTTPException(status_code=409, detail="Conclua a configuração da empresa para continuar.")
+    return principal_for_user(user, tenant)
+
+
+def principal_for_user(user, tenant):
     return Principal(user_id=user["user_id"], email=user.get("email", ""), name=user.get("name", ""),
-                     role=effective_role(user.get("role")), team_id=user.get("team_id"),
-                     notify={**DEFAULT_NOTIFY, **(user.get("notify") or {})}, tenant=tenant, location_ids=user.get("location_ids"))
+                     role="member" if user.get("custom_role_id") else effective_role(user.get("role")), team_id=user.get("team_id"),
+                     notify={**DEFAULT_NOTIFY, **(user.get("notify") or {})}, tenant=tenant, location_ids=user.get("location_ids"),
+                     custom_role_id=user.get("custom_role_id"))
 
 
 def require(action: str):
@@ -208,8 +249,11 @@ def require(action: str):
 async def tenant_members(tenant_id: str) -> list:
     rows = await db.users.find(
         {"tenant_id": tenant_id, **in_env()},
-        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "team_id": 1, "location_ids": 1},
+        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "team_id": 1, "location_ids": 1, "custom_role_id": 1, "membership_revision": 1},
     ).sort("name", 1).to_list(500)
+    tenant = await db.tenants.find_one({"id":tenant_id},{"_id":0,"custom_roles":1}) if any(r.get("custom_role_id") for r in rows) else {}
     for row in rows:
-        row["role"] = effective_role(row.get("role"))
+        row["role"] = "member" if row.get("custom_role_id") else effective_role(row.get("role"))
+        perms=user_permissions(row,tenant or {})
+        row["can_receive_orders"] = {"order:read","order:update"} <= perms
     return rows

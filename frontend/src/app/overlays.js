@@ -2,7 +2,7 @@
 import {api, query} from './api.js';
 import {badge, button, empty, glyph, html, icon} from './ui.js';
 import {ago, dueText, duePeriod, fold} from './model.js';
-import {nav} from './shell.js';
+import {nav,canPage} from './shell.js';
 
 let timer, ticket = 0;
 const kinds = {deadlines:['Clock3','red'], assigned:['UserRound','neutral'], status:['Flag','amber'], notes:['MessageSquare','neutral']};
@@ -10,9 +10,9 @@ const groups = [
   ['customers','Clientes','Contact','clientes'], ['suppliers','Fornecedores','Truck','fornecedores'], ['products','Produtos','Tag','produtos']
 ];
 
-function pageLinks(term) {
+function pageLinks(app,term) {
   const pages = Object.entries({...nav,'encomendas/orcamentos':['Orçamentos','FileText']})
-    .filter(([key,[title]])=>!term || fold(title).includes(term) || key.split('/').pop().includes(term));
+    .filter(([key,[title]])=>canPage(app,key)&&(!term || fold(title).includes(term) || key.split('/').pop().includes(term)));
   return pages.length ? `<section class="search-group"><h3>Páginas</h3><div class="page-results" role="group" aria-label="Páginas">${pages.map(([key,[title,ic]])=>
     button('go',title,ic,'page-result',key)).join('')}</div></section>` : '';
 }
@@ -23,12 +23,12 @@ function searchStart(app) {
     <h3>Encomendas</h3><div class="find-shortcuts">${shortcuts.map(([key,title,ic,tone])=>
       `<button type="button" class="${tone}" data-act="dashboard-filter" data-filter="period" data-value="${key}" data-testid="find-${key}">${icon(ic,19)}${title}</button>`).join('')}</div>
   </section>` : '';
-  return filters+pageLinks('');
+  return filters+pageLinks(app,'');
 }
 
 export function searchResults(app, term, data) {
   if (!term.trim()) return searchStart(app);
-  const links = pageLinks(fold(term.trim()));
+  const links = pageLinks(app,fold(term.trim()));
   const orders = data.orders.length ? `<section class="search-group"><h3>Encomendas <b>${data.orders.length}</b></h3>
     ${data.orders.map(order=>{
       const state = app.status(order.status_id);

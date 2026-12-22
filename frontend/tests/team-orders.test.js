@@ -43,3 +43,18 @@ test('shows only server-provided counts for orders visible to the caller',()=>{
   assert.doesNotMatch(html,/3 encomendas abertas|0 encomendas abertas|Contagens limitadas/);
   assert.doesNotMatch(team.view(makeApp(['order:read'])),/0 encomendas abertas/);
 });
+
+
+test('cargos personalizados e gestão de pessoas respeitam os controlos administrativos',()=>{
+  const app=makeApp(['order:read','team:manage']);
+  app.demo=true; app.session={tenant:{locations:[]}};
+  app.teamData.roles=[{key:'member',label:'Colaborador'},{key:'r1',label:'Balcão'}];
+  app.teamData.custom_roles=[{id:'r1',name:'Balcão',permissions:['order:read']}];
+  app.teamData.members[0].role_label='Balcão';app.teamData.members[0].role_key='r1';app.teamData.unassigned_open_orders=2;
+  const html=team.view(app);
+  for(const marker of ['role-new','role-edit','role-delete','team-invite','team-unassigned','member-remove','team-delete']) assert.ok(html.includes('data-act="'+marker+'"'),marker);
+  assert.match(html,/2 encomendas sem responsável/);assert.match(html,/Balcão/);
+  team.actions['team-unassigned'](app);assert.deepEqual(app.orderFilters,{assignee:'none',period:'open',sort:'due',offset:0});
+  app.can=()=>false;
+  assert.doesNotMatch(team.view(app),/role-new|role-edit|role-delete|team-invite|member-remove|team-unassigned/);
+});

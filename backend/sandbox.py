@@ -34,7 +34,7 @@ MAX_REQUEST = 1_000_000
 ALLOWED = frozenset("""
 me workspace workspace/demo workspace/statuses workspace/priorities
 workspace/custom-fields workspace/audit workspace/backup
-team team/members/{user_id} team/teams team/teams/{team_id}
+team team/members/{user_id} team/teams team/teams/{team_id} team/roles team/roles/{role_id} team/people
 dashboard search notifications notifications/read shift-summary
 customers customers/{item_id} customers/{customer_id}/contact-attempts customers/{customer_id}/consent customers/{customer_id}/privacy-export
 suppliers suppliers/{item_id} suppliers/{supplier_id}/performance products products/{item_id}

@@ -3,8 +3,8 @@ import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
 import {api, ApiError, query} from '../api.js';
 import {loading} from '../ui.js';
-import {money, shift} from '../model.js';
-import {canCreateAnother, capture, completionFromDraft, completionRequired, initialDraft, titleSuggestion, totals} from './order-wizard-model.js';
+import {shift} from '../model.js';
+import {canCreateAnother, capture, completionFromDraft, completionRequired, initialDraft, titleSuggestion, totals, lineSubtotal, lineRoundingNote} from './order-wizard-model.js';
 import {customerCard, deliveryAdvice, suggestTitle, wizardView} from './order-wizard-views.js';
 import {summary} from './order-wizard-review.js';
 
@@ -44,7 +44,10 @@ function sync(app) {
   const panel = document.getElementById('wizard-summary');
   if (panel) panel.innerHTML = summary(app);
   if (w.step === 1) {
-    w.draft.items.forEach((item,index) => { const element = document.querySelector(`[data-line-total="${index}"]`); if (element) element.textContent = money(Number(item.qty || 0)*Number(item.unit_price || 0)); });
+    w.draft.items.forEach((item,index) => { const element = document.querySelector(`[data-line-total="${index}"]`); if (element) element.textContent = lineSubtotal(item); });
+    const note=document.getElementById('wizard-line-rounding-note');
+    const caption=lineRoundingNote(w.draft.items);
+    if (note && note.innerHTML!==caption) note.innerHTML=caption;
     document.getElementById('wizard-title-suggestion').innerHTML = suggestTitle(app);
   }
   if (w.step === 2) document.getElementById('wizard-delivery-advice').innerHTML = deliveryAdvice(app);

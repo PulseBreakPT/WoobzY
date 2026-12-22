@@ -30,3 +30,10 @@ test('displayed line subtotals use exact decimal rounding and explain aggregatio
   assert.equal(lineRoundingNote([row]),'');
   assert.equal(lineRoundingNote([{qty:1,unit_price:2},{qty:3,unit_price:4}]),'');
 });
+
+test('edição de artigos usa o mesmo subtotal decimal da revisão', async()=>{
+  const {itemRow}=await import('../src/app/pages/order-wizard-views.js');
+  const app={orderWizard:{products:[],suppliers:[]}};
+  const row=itemRow(app,{name:'Artigo',qty:0.011,unit_price:5},0);
+  assert.match(row,/data-testid="wizard-line-total-0">0,06/);
+});

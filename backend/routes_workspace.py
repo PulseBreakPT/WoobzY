@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from authz import (DEFAULT_NOTIFY, MEMBER_ACCESS, PERMS, RANK, ROLE_LABELS, ROLES, Principal, _clerk_profile,
                    current_principal, current_user, effective_role, forbid, in_env, not_found, require,
-                   tenant_members)
+                   tenant_members, env_name, CUSTOM_PERMS, PERMISSION_LABELS, custom_role, user_permissions, user_role_label)
 from core import (DEFAULT_BRAND, DEFAULT_PRIORITIES, HEX_COLOR, SECTORS, TONES, db, new_id, now_iso, public_tenant)
 from demo import seed_demo
 from routes_commercial import platform_admin
@@ -24,7 +24,7 @@ MAX_LOGO = 2 * 1024 * 1024
 
 def _user_view(user: dict) -> dict:
     return {"user_id": user["user_id"], "email": user.get("email", ""), "name": user.get("name", ""),
-            "team_id": user.get("team_id"), "notify": {**DEFAULT_NOTIFY, **(user.get("notify") or {})}, "platform_admin": platform_admin(user), "location_ids": user.get("location_ids") or []}
+            "team_id": user.get("team_id"), "custom_role_id":user.get("custom_role_id"), "notify": {**DEFAULT_NOTIFY, **(user.get("notify") or {})}, "platform_admin": platform_admin(user), "location_ids": user.get("location_ids") or []}
 
 
 def _roles(max_role: str = "admin") -> list:
@@ -36,12 +36,13 @@ async def _pending_invites(user: dict) -> list:
     if not emails:
         return []
     rows = await db.invites.find({"email": {"$in": emails}, "status": "pending",
-                                  "expires_at": {"$gt": now_iso()}}, {"_id": 0}).to_list(20)
-    names = {t["id"]: t["name"] async for t in db.tenants.find(
-        {"id": {"$in": [r["tenant_id"] for r in rows]}}, {"_id": 0, "id": 1, "name": 1})}
-    return [{"id": r["id"], "tenant_name": names.get(r["tenant_id"], ""), "role": r["role"],
-             "role_label": ROLE_LABELS[effective_role(r["role"])], "invited_by": r.get("invited_by", "")}
-            for r in rows if r["tenant_id"] in names]
+                                  "expires_at": {"$gt": now_iso()}, **in_env()}, {"_id": 0}).to_list(20)
+    tenants = {t["id"]: t async for t in db.tenants.find(
+        {"id": {"$in": [r["tenant_id"] for r in rows]}}, {"_id": 0, "id": 1, "name": 1, "custom_roles": 1})}
+    return [{"id": r["id"], "tenant_name": tenants[r["tenant_id"]]["name"], "role": r["role"],
+             "role_label": user_role_label(r, tenants[r["tenant_id"]]), "invited_by": r.get("invited_by", "")}
+            for r in rows if r["tenant_id"] in tenants and
+            (not r.get("custom_role_id") or custom_role(tenants[r["tenant_id"]], r["custom_role_id"]))]
 
 
 @router.get("/me")
@@ -51,9 +52,9 @@ async def me(user: dict = Depends(current_user)):
         return {"user": _user_view(user), "tenant": None, "role": None, "permissions": [],
                 "invites": await _pending_invites(user),
                 "sectors": [{"key": k, "label": v[0]} for k, v in SECTORS.items()]}
-    role = effective_role(user.get("role"))
+    role = "member" if user.get("custom_role_id") else effective_role(user.get("role"))
     return {"user": _user_view(user), "tenant": public_tenant(tenant), "role": role,
-            "role_label": ROLE_LABELS[role], "permissions": sorted(PERMS[role]), "invites": []}
+            "role_label": user_role_label(user, tenant), "permissions": sorted(user_permissions(user, tenant)), "invites": []}
 
 
 class NotifyIn(BaseModel):
@@ -111,7 +112,7 @@ async def onboarding(body: OnboardingIn, user: dict = Depends(current_user)):
     }
     # Só fica administrador quem ainda não tem empresa: a condição evita duas criações em simultâneo.
     claimed = await db.users.update_one({"user_id": user["user_id"], "tenant_id": None},
-                                        {"$set": {"tenant_id": tenant["id"], "role": "admin", "team_id": None}})
+                                        {"$set": {"tenant_id": tenant["id"], "role": "admin", "team_id": None, "custom_role_id": None, "membership_revision": 0}})
     if claimed.modified_count == 0:
         raise HTTPException(409, "A sua conta já pertence a uma empresa.")
     await db.tenants.insert_one(dict(tenant))
@@ -127,13 +128,25 @@ async def accept_invite(invite_id: str, user: dict = Depends(current_user)):
         raise HTTPException(409, "A sua conta já pertence a uma empresa.")
     profile = await run_in_threadpool(_clerk_profile, user["user_id"])
     invite = await db.invites.find_one({"id": invite_id, "status": "pending", "email": {"$in": profile["emails"]},
-                                        "expires_at": {"$gt": now_iso()}}, {"_id": 0})
+                                        "expires_at": {"$gt": now_iso()}, **in_env()}, {"_id": 0})
     if not invite:
         not_found("Convite")
-    await db.users.update_one({"user_id": user["user_id"], "tenant_id": None}, {"$set": {
-        "tenant_id": invite["tenant_id"], "role": effective_role(invite["role"]), "team_id": invite.get("team_id"),
-        "emails": profile["emails"]}})
-    await db.invites.update_one({"id": invite_id}, {"$set": {"status": "accepted", "accepted_at": now_iso()}})
+    tenant = await db.tenants.find_one({"id": invite["tenant_id"]}, {"_id":0})
+    if not tenant or (invite.get("custom_role_id") and not custom_role(tenant, invite["custom_role_id"])):
+        raise HTTPException(409, "O cargo do convite já não está disponível. Peça um novo convite.")
+    # Claim the invitation first, so a revocation and an acceptance cannot both win.
+    claimed = await db.invites.update_one({"id": invite_id, "tenant_id": tenant["id"], "status": "pending",
+        "expires_at": {"$gt": now_iso()}}, {"$set": {"status": "accepting"}})
+    if not claimed.matched_count:
+        raise HTTPException(409, "Este convite já não está disponível.")
+    joined = await db.users.update_one({"user_id": user["user_id"], "tenant_id": None}, {"$set": {
+        "tenant_id": invite["tenant_id"], "role": "member" if invite.get("custom_role_id") else effective_role(invite["role"]),
+        "custom_role_id": invite.get("custom_role_id"), "team_id": invite.get("team_id"),
+        "membership_revision": 0, "location_ids": invite.get("location_ids", []), "emails": profile["emails"]}})
+    if not joined.matched_count:
+        await db.invites.update_one({"id": invite_id, "status":"accepting"}, {"$set":{"status":"pending"}})
+        raise HTTPException(409, "A sua conta já pertence a uma empresa.")
+    await db.invites.update_one({"id": invite_id, "status":"accepting"}, {"$set": {"status": "accepted", "accepted_at": now_iso()}})
     return {"ok": True}
 
 
@@ -375,7 +388,10 @@ async def team(p: Principal = Depends(require("team:read"))):
     invites = await p.repo("invites").find({"status": "pending"}, sort=[("created_at", -1)]) if manage else []
     members = await tenant_members(p.tenant_id)
     teams = await p.repo("teams").find(sort=[("name", 1)])
+    extra = {}
     if p.can("order:read"):
+        from routes_orders import order_query
+        extra["unassigned_open_orders"] = await p.repo("orders").count(await order_query(p,period="open",assignee="none"))
         # Match the open-order list's tenant, visibility and status before
         # grouping; counts must not expose another colleague's restricted work.
         grouped = await p.repo("orders").aggregate([
@@ -392,8 +408,114 @@ async def team(p: Principal = Depends(require("team:read"))):
                 team_counts[team_id] = team_counts.get(team_id, 0) + member["open_orders"]
         for group in teams:
             group["open_orders"] = team_counts.get(group["id"], 0)
-    return {"members": members, "teams": teams,
-            "invites": invites, "roles": _roles(p.role) if manage else []}
+    for row in members:
+        row["membership_revision"] = row.get("membership_revision", 0)
+        row["role_label"] = user_role_label(row, p.tenant)
+        row["role_key"] = row.get("custom_role_id") or row["role"]
+        row["protected"] = (row["user_id"] in (p.tenant.get("created_by"),p.user_id)
+                            or (row["role"]=="admin" and p.user_id!=p.tenant.get("created_by")))
+    for invite in invites:
+        invite["role_label"] = user_role_label(invite, p.tenant)
+    custom = p.tenant.get("custom_roles", []) if manage else []
+    roles = _roles(p.role) + [{"key": r["id"], "label": r["name"]} for r in custom] if manage else []
+    return {"members": members, "teams": teams, "invites": invites, "roles": roles,
+            "custom_roles": custom, "roles_revision": p.tenant.get("roles_revision", 0),
+            "permission_options": [{"key": key, "label": PERMISSION_LABELS[key]} for key in sorted(CUSTOM_PERMS)] if manage else [],
+            "system_roles": [{"key": r, "name": ROLE_LABELS[r], "permissions": [PERMISSION_LABELS[k] for k in sorted(PERMS[r])]} for r in ROLES] if manage else [], **extra}
+
+
+def _role_choice(p, key):
+    if key in ROLES and RANK[key] <= RANK[p.role]:
+        return {"role": key, "custom_role_id": None}
+    if custom_role(p.tenant, key):
+        return {"role":"member", "custom_role_id":key}
+    raise HTTPException(422, "Cargo inválido ou indisponível.")
+
+
+def _revision_filter(key, revision):
+    return {"$or": [{key: 0}, {key: {"$exists": False}}]} if revision == 0 else {key: revision}
+
+
+class RoleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    permissions: list[str] = Field(max_length=30)
+    expected_revision: int = Field(ge=0)
+
+
+def _validated_role(p, body, editing=None):
+    from operational import normalized
+    name = " ".join(body.name.split())
+    if not name or not normalized(name):
+        raise HTTPException(422, "Indique o nome do cargo.")
+    if normalized(name) in {normalized(v) for v in ROLE_LABELS.values()} or normalized(name) in ROLES:
+        raise HTTPException(409, "Este nome está reservado aos cargos de sistema.")
+    if any(normalized(r["name"]) == normalized(name) and r["id"] != editing for r in p.tenant.get("custom_roles",[])):
+        raise HTTPException(409, "Já existe um cargo com esse nome.")
+    perms = set(body.permissions)
+    if not perms <= CUSTOM_PERMS:
+        raise HTTPException(422, "O cargo contém permissões reservadas ou desconhecidas.")
+    required = set()
+    if any(k.startswith("order:") or k in {"document:write","payment:manage","dashboard:read"} for k in perms):
+        required.add("order:read")
+    if perms & {"order:note","document:write","payment:manage","order:delete","order:cancel"}:
+        required.add("order:update")
+    if "order:create" in perms or "order:update" in perms or "order:update" in required:
+        required.update({"catalog:read", "team:read"})
+    if any(k.startswith("catalog:") or k=="customer:create" for k in perms):
+        required.add("catalog:read")
+    if not required <= perms:
+        raise HTTPException(422, "Inclua também as permissões de consulta necessárias às ações escolhidas.")
+    return name, sorted(perms)
+
+
+async def _save_roles(p, rows, revision, text):
+    if p.tenant.get("roles_revision", 0) != revision:
+        raise HTTPException(409, "Os cargos foram alterados entretanto. Atualize a página.")
+    result = await db.tenants.update_one({"id":p.tenant_id, **_revision_filter("roles_revision",revision)},
+        {"$set":{"custom_roles":rows, "roles_revision":revision+1}})
+    if not result.matched_count:
+        raise HTTPException(409, "Os cargos foram alterados entretanto. Atualize a página.")
+    await p.repo("security_events").insert({"id":new_id(),"kind":"role","text":text,"user_name":p.name,"at":now_iso()})
+
+
+@router.post("/team/roles", status_code=201)
+async def create_role(body: RoleIn, p: Principal=Depends(require("team:manage"))):
+    name, perms = _validated_role(p, body)
+    rows = list(p.tenant.get("custom_roles", []))
+    if len(rows) >= 50:
+        raise HTTPException(409, "Limite de 50 cargos personalizados.")
+    role={"id":new_id(),"name":name,"permissions":perms,"created_at":now_iso(),"updated_at":now_iso()}
+    await _save_roles(p, [*rows,role], body.expected_revision, "Cargo criado: "+name)
+    return role
+
+
+@router.patch("/team/roles/{role_id}")
+async def update_role(role_id:str, body:RoleIn, p:Principal=Depends(require("team:manage"))):
+    role=custom_role(p.tenant,role_id)
+    if not role:
+        not_found("Cargo personalizado")
+    name, perms=_validated_role(p,body,role_id)
+    if "order:update" in role.get("permissions",[]) and "order:update" not in perms:
+        impacted=[m["user_id"] for m in await tenant_members(p.tenant_id) if m.get("custom_role_id")==role_id]
+        if impacted and await p.repo("orders").count({"assignee_id":{"$in":impacted},"is_closed":False}):
+            raise HTTPException(409,"Reatribua as encomendas em aberto dos titulares antes de retirar a permissão de edição.")
+    changed={**role,"name":name,"permissions":perms,"updated_at":now_iso()}
+    await _save_roles(p,[changed if r["id"]==role_id else r for r in p.tenant.get("custom_roles",[])],
+                      body.expected_revision,"Cargo atualizado: "+name)
+    return changed
+
+
+@router.delete("/team/roles/{role_id}")
+async def delete_role(role_id:str, expected_revision:int, p:Principal=Depends(require("team:manage"))):
+    role=custom_role(p.tenant,role_id)
+    if not role:
+        not_found("Cargo personalizado")
+    people=await db.users.count_documents({"tenant_id":p.tenant_id,"custom_role_id":role_id,**in_env()})
+    invites=await p.repo("invites").count({"custom_role_id":role_id,"status":{"$in":["pending","accepting"]},"expires_at":{"$gt":now_iso()}})
+    if people or invites:
+        raise HTTPException(409, "Reatribua as pessoas e revogue os convites deste cargo antes de o eliminar.")
+    await _save_roles(p,[r for r in p.tenant.get("custom_roles",[]) if r["id"]!=role_id],expected_revision,"Cargo eliminado: "+role["name"])
+    return {"ok":True}
 
 
 async def _member(p: Principal, user_id: str) -> dict:
@@ -404,11 +526,17 @@ async def _member(p: Principal, user_id: str) -> dict:
 
 
 async def _keeps_admin(p: Principal, target: dict):
-    if effective_role(target.get("role")) != "admin":
+    if target["user_id"] == p.tenant.get("created_by"):
+        raise HTTPException(409,"O administrador fundador é protegido.")
+    if effective_role(target.get("role")) != "admin" or target.get("custom_role_id"):
         return
-    admins = await db.users.count_documents({"tenant_id": p.tenant_id, "role": "admin", **in_env()})
-    if admins <= 1:
-        raise HTTPException(409, "A empresa precisa de pelo menos um administrador.")
+    # The founder's administrator access is protected and only the founder
+    # may remove/demote another administrator. This also prevents two admins
+    # concurrently removing each other. Legacy tenants without a founder
+    # cannot remove administrators through this endpoint.
+    founder=p.tenant.get("created_by")
+    if target["user_id"] == founder or p.user_id != founder or target["user_id"] == p.user_id:
+        raise HTTPException(409, "O administrador fundador é protegido; só ele pode alterar os outros administradores.")
 
 
 async def _team_exists(p: Principal, team_id: str):
@@ -417,6 +545,8 @@ async def _team_exists(p: Principal, team_id: str):
 
 
 class MemberIn(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=80)
+    expected_revision: Optional[int] = Field(None, ge=0)
     location_ids: Optional[list[str]] = Field(None, max_length=50)
     role: Optional[str] = None
     team_id: Optional[str] = Field(None, max_length=64)  # "" retira a equipa
@@ -426,41 +556,71 @@ class MemberIn(BaseModel):
 async def update_member(user_id: str, body: MemberIn, p: Principal = Depends(require("team:manage"))):
     target = await _member(p, user_id)
     changes = {}
-    if body.role is not None and body.role != effective_role(target.get("role")):
-        if body.role not in ROLES or RANK[body.role] > RANK[p.role]:
-            forbid()
-        if body.role != "admin":
+    revision=target.get("membership_revision",0)
+    if body.expected_revision is not None and body.expected_revision != revision:
+        raise HTTPException(409, "A pessoa foi alterada entretanto. Atualize a página.")
+    if body.name is not None:
+        name=" ".join(body.name.split())
+        if not name:
+            raise HTTPException(422,"Indique o nome da pessoa.")
+        changes["name"]=name
+    if body.role is not None and body.role != (target.get("custom_role_id") or effective_role(target.get("role"))):
+        if user_id == p.user_id:
+            raise HTTPException(409,"Não pode alterar o seu próprio cargo.")
+        selection=_role_choice(p,body.role)
+        if selection["role"] != "admin":
             await _keeps_admin(p, target)
-        changes["role"] = body.role
+        if "order:update" not in user_permissions(selection,p.tenant) and await p.repo("orders").count({"assignee_id":user_id,"is_closed":False}):
+            raise HTTPException(409,"Reatribua as encomendas em aberto antes de escolher um cargo sem edição.")
+        changes.update(selection)
     if body.location_ids is not None:
         if any(i not in {l["id"] for l in p.tenant.get("locations", [])} for i in body.location_ids):
             raise HTTPException(422, "Estabelecimento inválido.")
+        if body.location_ids and (changes.get("role",target.get("role"))=="member") and await p.repo("orders").count({"assignee_id":user_id,"is_closed":False,"location_id":{"$nin":body.location_ids}}):
+            raise HTTPException(409,"Existem encomendas abertas fora dos estabelecimentos selecionados. Reatribua-as primeiro.")
         changes["location_ids"] = list(dict.fromkeys(body.location_ids))
     if body.team_id is not None:
         await _team_exists(p, body.team_id)
         changes["team_id"] = body.team_id or None
     if changes:
-        await db.users.update_one({"user_id": user_id, "tenant_id": p.tenant_id}, {"$set": changes})
-        await p.repo("security_events").insert({"id":new_id(),"kind":"permissions","text":"Permissões de colaborador alteradas","user_name":p.name,"at":now_iso()})
+        result=await db.users.update_one({"user_id":user_id,"tenant_id":p.tenant_id,**in_env(),**_revision_filter("membership_revision",revision)},
+            {"$set":{**changes,"membership_revision":revision+1}})
+        if not result.matched_count:
+            raise HTTPException(409,"A pessoa foi alterada entretanto. Atualize a página.")
+        await p.repo("security_events").insert({"id":new_id(),"kind":"permissions","text":"Pessoa atualizada: "+target.get("name",""),"user_name":p.name,"at":now_iso()})
     return {"ok": True}
 
 
 @router.delete("/team/members/{user_id}")
-async def remove_member(user_id: str, p: Principal = Depends(require("team:manage"))):
+async def remove_member(user_id: str, expected_revision: Optional[int]=None, p: Principal = Depends(require("team:manage"))):
     target = await _member(p, user_id)
     if user_id == p.user_id:
         raise HTTPException(409, "Não pode remover a sua própria conta.")
     await _keeps_admin(p, target)
-    await db.users.update_one({"user_id": user_id, "tenant_id": p.tenant_id},
-                              {"$set": {"tenant_id": None, "role": None, "team_id": None, "location_ids": []}})
-    await p.repo("orders").update_many({"assignee_id": user_id}, {"$set": {"assignee_id": None, "updated_at": now_iso()}})
+    live_orders=await p.repo("orders").count({"assignee_id":user_id,"is_closed":False})
+    active_rules=await p.repo("recurrences").count({"created_by":user_id,"active":True})
+    if live_orders or active_rules:
+        raise HTTPException(409,f"Reatribua primeiro as {live_orders} encomendas em aberto e suspenda as {active_rules} rotinas desta pessoa.")
+    revision=target.get("membership_revision",0)
+    if expected_revision is not None and revision!=expected_revision:
+        raise HTTPException(409,"A pessoa foi alterada entretanto. Atualize a página.")
+    result=await db.users.update_one({"user_id":user_id,"tenant_id":p.tenant_id,**in_env(),**_revision_filter("membership_revision",revision)},
+        {"$set":{"tenant_id":None,"role":None,"custom_role_id":None,"team_id":None,"location_ids":[],"membership_revision":revision+1}})
+    if not result.matched_count:
+        raise HTTPException(409,"A pessoa foi alterada entretanto.")
     await p.repo("notifications").remove({"user_id": user_id}, p.user_id)
+    emails=[e for e in (target.get("emails") or [target.get("email")]) if e]
+    if emails:
+        await p.repo("invites").update_many({"email":{"$in":emails},"status":"pending"},{"$set":{"status":"revoked"}})
+    await p.repo("security_events").insert({"id":new_id(),"kind":"permissions","text":"Acesso removido: "+target.get("name",""),"user_name":p.name,"at":now_iso()})
     return {"ok": True}
 
 
 class InviteIn(BaseModel):
+    name: str = Field("", max_length=80)
     email: str = Field(max_length=120)
     role: str
+    location_ids: list[str] = Field(default_factory=list,max_length=50)
     team_id: Optional[str] = Field(None, max_length=64)
 
 
@@ -469,18 +629,44 @@ async def create_invite(body: InviteIn, p: Principal = Depends(require("team:man
     email = body.email.strip().lower()
     if not EMAIL.match(email):
         raise HTTPException(422, "Indique um email válido.")
-    if body.role not in ROLES or RANK[body.role] > RANK[p.role]:
-        forbid()
+    selection=_role_choice(p,body.role)
+    if any(i not in {l["id"] for l in p.tenant.get("locations", [])} for i in body.location_ids):
+        raise HTTPException(422,"Estabelecimento inválido.")
     await _team_exists(p, body.team_id or "")
     if await db.users.find_one({"tenant_id": p.tenant_id, "emails": email, **in_env()}):
         raise HTTPException(409, "Esta pessoa já faz parte da equipa.")
-    if await p.repo("invites").find_one({"email": email, "status": "pending"}):
+    await p.repo("invites").update_many({"email":email,"status":"pending","expires_at":{"$lte":now_iso()}},{"$set":{"status":"expired"}})
+    if await p.repo("invites").find_one({"email": email, "status": {"$in":["pending","accepting"]}}):
         raise HTTPException(409, "Já existe um convite pendente para este email.")
-    invite = {"id": new_id(), "email": email, "role": body.role, "team_id": body.team_id or None,
-              "status": "pending", "invited_by": p.name, "created_by": p.user_id, "created_at": now_iso(),
+    invite = {"id": new_id(), "name": " ".join(body.name.split()), "email": email, **selection, "team_id": body.team_id or None,
+              "location_ids": list(dict.fromkeys(body.location_ids)),
+              "status": "pending", "env":env_name(), "invited_by": p.name, "created_by": p.user_id, "created_at": now_iso(),
               "expires_at": (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()}
     await p.repo("invites").insert(invite)
+    await p.repo("security_events").insert({"id":new_id(),"kind":"permissions","text":"Convite criado","user_name":p.name,"at":now_iso()})
     return invite
+
+
+@router.post("/team/people",status_code=201)
+async def create_demo_person(body:InviteIn,p:Principal=Depends(require("team:manage"))):
+    from runtime_mode import MODE
+    if MODE!="demo":
+        raise HTTPException(409,"Crie um convite para uma pessoa entrar com um email verificado.")
+    name=" ".join(body.name.split()); email=body.email.strip().lower()
+    if not name or not EMAIL.match(email):
+        raise HTTPException(422,"Indique o nome e um email fictício válido.")
+    if await db.users.find_one({"tenant_id":p.tenant_id,"email":email,**in_env()}):
+        raise HTTPException(409,"Já existe uma pessoa com esse email.")
+    selection=_role_choice(p,body.role)
+    await _team_exists(p,body.team_id or "")
+    if any(i not in {l["id"] for l in p.tenant.get("locations",[])} for i in body.location_ids):
+        raise HTTPException(422,"Estabelecimento inválido.")
+    person={"user_id":new_id(),"tenant_id":p.tenant_id,"name":name,"email":email,"emails":[email],
+            **selection,"team_id":body.team_id or None,"location_ids":list(dict.fromkeys(body.location_ids)),
+            "env":env_name(),"notify":dict(DEFAULT_NOTIFY),"membership_revision":0,"created_at":now_iso()}
+    await db.users.insert_one(dict(person))
+    await p.repo("security_events").insert({"id":new_id(),"kind":"permissions","text":"Pessoa fictícia criada: "+name,"user_name":p.name,"at":now_iso()})
+    return _user_view(person)
 
 
 @router.delete("/team/invites/{invite_id}")
@@ -504,7 +690,9 @@ async def _unique_team(p: Principal, name: str, skip: str = ""):
 
 @router.post("/team/teams", status_code=201)
 async def create_team(body: TeamIn, p: Principal = Depends(require("team:manage"))):
-    name = body.name.strip()
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(422,"Indique o nome da equipa.")
     await _unique_team(p, name)
     team_doc = {"id": new_id(), "name": name, "created_at": now_iso()}
     await p.repo("teams").insert(team_doc)
@@ -513,7 +701,9 @@ async def create_team(body: TeamIn, p: Principal = Depends(require("team:manage"
 
 @router.patch("/team/teams/{team_id}")
 async def rename_team(team_id: str, body: TeamIn, p: Principal = Depends(require("team:manage"))):
-    name = body.name.strip()
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(422,"Indique o nome da equipa.")
     await _unique_team(p, name, team_id)
     result = await p.repo("teams").update_one({"id": team_id}, {"$set": {"name": name}})
     if result.matched_count == 0:

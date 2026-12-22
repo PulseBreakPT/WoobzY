@@ -132,6 +132,11 @@ test('progresso distingue unidades recebidas, entregues e pagamentos em cêntimo
   const page=orderDetail(app);
   assert.match(page,/aria-label="Recebidas"[^>]+value="5" max="8"/);
   assert.match(page,/aria-label="Entregues"[^>]+value="2" max="8"/);
+  order.delivery_required=false;
+  const pickup=orderDetail(app);
+  assert.match(pickup,/aria-label="Levantadas"[^>]+value="2" max="8"/);
+  assert.doesNotMatch(pickup,/aria-label="Entregues"/);
+  order.delivery_required=true;
   assert.match(page,/aria-label="Valor recebido"[^>]+value="560" max="1600"/);
   assert.match(page,/Receções a confirmar/);
   assert.match(page,/Receções a confirmar/);
@@ -202,6 +207,11 @@ test('pré-visualização distingue a receção de cada artigo do levantamento e
   const items=previewItems(order);
   assert.match(items,/Falta levantar 3/);
   assert.match(items,/Por receber 1/);
+  assert.match(items,/Disponível para levantar 2/);
+  assert.match(items,/aria-label="Levantado" aria-valuetext="1 \/ 4"/);
+  assert.match(previewItems({...order,delivery_required:true}),/Disponível para entregar 2/);
+  assert.doesNotMatch(previewItems({...order,items:[{name:'Peça',qty:5,received_qty:5,delivered_qty:2}]}),/Disponível para levantar/);
+
   assert.match(items,/&lt;Rolo&gt;/);
   assert.doesNotMatch(items,/<Rolo>|NaN|undefined/);
   assert.equal(fulfilment({...order,delivery_completed:true}),'');

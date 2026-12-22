@@ -43,7 +43,7 @@ function itemDetails(app, item, i, stats) {
     <div class="item-progress">
       <div class="item-counts">
         ${quantityMeter('Recebidas',item.received_qty,item.qty)}
-        ${quantityMeter('Entregues',item.delivered_qty,item.qty)}
+        ${quantityMeter(order.delivery_required===false?'Levantadas':'Entregues',item.delivered_qty,item.qty)}
       </div>
       ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count,tone])=>
         `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
