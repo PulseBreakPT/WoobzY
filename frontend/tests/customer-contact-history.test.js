@@ -25,3 +25,15 @@ test('shows reached and pending outcomes without surfacing an internal observati
   assert.match(text,/Email · A aguardar resposta/);
   assert.doesNotMatch(text,/Oculto/);
 });
+
+test('marks only earlier contacts on the same order and leaves the full list available',()=>{
+  const text=customerContactHistory('Cliente',{items:[
+    {channel:'Email',result:'Contacto efetuado',order_id:'a'},
+    {channel:'Telefone',result:'A aguardar resposta',order_id:'b'},
+    {channel:'WhatsApp',result:'Sem resposta',order_id:'a'}
+  ]});
+  assert.equal((text.match(/data-contact-earlier/g)||[]).length,1);
+  assert.match(text,/data-contact-earlier>\s*<span><strong>WhatsApp/);
+  assert.match(text,/Último por encomenda/);
+  assert.doesNotMatch(customerContactHistory('Cliente',{items:[{order_id:'a'},{order_id:'b'}]}),/Último por encomenda/);
+});
