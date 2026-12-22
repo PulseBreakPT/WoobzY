@@ -38,6 +38,10 @@ export function pickerDays(month) {
     return validDate(date)?date:null;
   });
 }
+export function calendarTabDay(month,preferred,min='',max='') {
+  const valid=pickerDays(month).filter(date=>allowedDate(date,min,max));
+  return valid.includes(preferred)?preferred:valid.find(date=>monthOf(date)===month)||valid[0]||'';
+}
 const localDate=value=>value.split('-').reverse().join('/');
 function present(control) {
   const {input,button,value}=control;
@@ -73,14 +77,15 @@ function monthButton(picker,delta,caption,symbol) {
   const disabled=(min&&last<min)||(max&&next>max)||!validDate(next);
   return '<button type="button" class="btn icon-btn" data-month="'+delta+'" aria-label="'+caption+'" '+(disabled?'disabled':'')+'>'+svg(symbol)+'</button>';
 }
-function draw(picker) {
+function draw(picker,preferred) {
   if(picker.kind==='date'){
     const today=now().date, input=picker.input;
     const caption=months.format(new Date(picker.month+'T12:00Z'));
+    const tabDay=calendarTabDay(picker.month,preferred || input.value || today,input.min,input.max);
     const days=pickerDays(picker.month).map(date=>{
       if(!date)return '<span aria-hidden="true"></span>';
       const outside=monthOf(date)!==picker.month;
-      return '<button type="button" data-day="'+date+'" aria-label="'+label(date)+'" aria-pressed="'+(date===input.value)+'" '+
+      return '<button type="button" tabindex="'+(date===tabDay?'0':'-1')+'" data-day="'+date+'" aria-label="'+label(date)+'" aria-pressed="'+(date===input.value)+'" '+
         (date===today?'aria-current="date" ':'')+(outside?'class="outside" ':'')+
         (!allowedDate(date,input.min,input.max)?'disabled ':'')+'>'+Number(date.slice(8))+'</button>';
     }).join('');
@@ -138,15 +143,21 @@ function open(picker,edit=false) {
   if(picker.button.disabled)return;
   if(current&&current!==picker)close();
   document.dispatchEvent(new Event('site:close-select'));
-  picker.month=monthOf(picker.kind==='date'&&picker.input.value?picker.input.value:now().date);
+  const {input,kind}=picker;
+  let anchor=kind==='date'&&input.value?input.value:now().date;
+  if (kind==='date' && !allowedDate(anchor,input.min,input.max)) {
+    if (validDate(input.min) && anchor<input.min) anchor=input.min;
+    else if (validDate(input.max) && anchor>input.max) anchor=input.max;
+  }
+  picker.month=monthOf(anchor);
   current=picker;
-  draw(picker);
+  draw(picker,anchor);
   picker.button.setAttribute('aria-expanded','true');
   if(picker.topLayer)picker.panel.showPopover();else picker.panel.hidden=false;
   place(picker);
   // O toque não abre o teclado enquanto só se está a escolher no calendário.
   focusPickerControl(picker.panel,edit?picker.panel.querySelector('[data-typed]'):
-    picker.panel.querySelector('[aria-pressed=true]:not(:disabled)')||picker.panel.querySelector('button:not(:disabled)'));
+    picker.panel.querySelector('.picker-calendar [tabindex="0"]')||picker.panel.querySelector('button:not(:disabled)'));
 }
 function enhance(input) {
   const kind=input.type, wrap=document.createElement('span'), button=document.createElement('button'),
@@ -204,6 +215,11 @@ function enhance(input) {
   panel.addEventListener('input',e=>{
     if(e.target.matches('[data-typed]')){e.stopPropagation();panel.querySelector('.picker-error').textContent='';}
   });
+  // Um único dia entra na sequência Tab; as setas escolhem qual.
+  panel.addEventListener('focusin',e=>{
+    if (!e.target.matches('.picker-calendar [data-day]:not(:disabled)')) return;
+    panel.querySelectorAll('.picker-calendar [data-day]').forEach(day=>day.tabIndex=day===e.target?0:-1);
+  });
   panel.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&e.target.matches('[data-typed]')){
       e.preventDefault();panel.querySelector('[data-apply]').click();return;
@@ -214,7 +230,7 @@ function enhance(input) {
     e.preventDefault();
     const next=shift(e.target.dataset.day,delta);
     if(!allowedDate(next,input.min,input.max))return;
-    if(monthOf(next)!==picker.month){picker.month=monthOf(next);draw(picker);place(picker);}
+    if(monthOf(next)!==picker.month){picker.month=monthOf(next);draw(picker,next);place(picker);}
     focusPickerControl(panel,panel.querySelector('.picker-calendar [data-day="'+next+'"]'));
   });
 }
