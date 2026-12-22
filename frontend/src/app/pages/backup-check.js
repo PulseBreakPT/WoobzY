@@ -1,3 +1,5 @@
+import {validDate} from '../model.js';
+import {deliveryWindowError} from './order-delivery-window.js';
 import {button,html} from '../ui.js';
 
 export const MAX_BACKUP_SIZE=20*1024*1024;
@@ -34,6 +36,33 @@ function orderQuantityIssues(orders) {
   return {invalidLines,affectedOrders};
 }
 
+function present(value) { return value!==null && value!==undefined && value!==''; }
+
+function backupDates(orders,quotes) {
+  const hasInvalidDue=row=>present(row.due_date) && !validDate(row.due_date);
+  const orderCount=orders.filter(order=>hasInvalidDue(order) ||
+    ((present(order.delivery_from)||present(order.delivery_to)) &&
+      (!validDate(order.due_date)||!!deliveryWindowError(order)))).length;
+  const quoteCount=quotes.filter(quote=>hasInvalidDue(quote) ||
+    (present(quote.valid_until)&&!validDate(quote.valid_until))).length;
+  return {orderCount,quoteCount};
+}
+
+function hasLedgerIssue(order) {
+  if (present(order.paid_cents) && (!Number.isSafeInteger(order.paid_cents)||order.paid_cents<0)) return true;
+  const movements=order.payment_movements;
+  if (movements===undefined || movements===null) return false;
+  if (!Array.isArray(movements) || movements.length>500) return true;
+  const identifiers=new Set();
+  for (const move of movements) {
+    if (!isObject(move) || !usableId(move.id) || identifiers.has(move.id) ||
+        !['payment','refund'].includes(move.kind) || !Number.isSafeInteger(move.amount_cents) ||
+        move.amount_cents<=0 || move.amount_cents>1_000_000_000_000) return true;
+    identifiers.add(move.id);
+  }
+  return false;
+}
+
 export function inspectBackup(data) {
   if (!isObject(data) || data.format!=='cais-logical-backup-v1' || !isObject(data.collections) ||
       !Array.isArray(data.truncated) || typeof data.created_at!=='string' || !Number.isFinite(Date.parse(data.created_at))) {
@@ -61,6 +90,13 @@ export function inspectBackup(data) {
   if (orphaned) warnings.push(`${orphaned} referências do histórico ou dos documentos apontam para encomendas ausentes deste ficheiro.`);
   const {invalidLines,affectedOrders}=orderQuantityIssues(data.collections.orders);
   if (invalidLines) warnings.push(`Quantidades incompatíveis: ${invalidLines} ${invalidLines===1?'linha':'linhas'} em ${affectedOrders} ${affectedOrders===1?'encomenda':'encomendas'}. Revê as receções, entregas, reservas e devoluções antes de usar a cópia.`);
+  const {orderCount,quoteCount}=backupDates(data.collections.orders,data.collections.quotes);
+  if (orderCount || quoteCount) {
+    const affected=[orderCount?orderCount+(orderCount===1?' encomenda':' encomendas'):'',quoteCount?quoteCount+(quoteCount===1?' orçamento':' orçamentos'):''].filter(Boolean).join(' e ');
+    warnings.push('Datas ou horários incompatíveis em '+affected+'. Revê prazos, janelas horárias e validade das propostas.');
+  }
+  const ledgerCount=data.collections.orders.filter(hasLedgerIssue).length;
+  if (ledgerCount) warnings.push('Saldos ou movimentos inválidos em '+ledgerCount+(ledgerCount===1?' encomenda.':' encomendas.')+' Revê os valores e os identificadores repetidos.');
   return {readable:true,counts,warnings};
 }
 

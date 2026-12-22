@@ -53,3 +53,32 @@ test('aceita quantidades fracionárias válidas e linhas antigas sem campos de p
   data.collections.orders.push({id:'legacy',delivery_completed:true,items:[{qty:2}]});
   assert.deepEqual(inspectBackup(data).warnings,[]);
 });
+
+test('detects malformed new scheduling fields and impossible calendar dates without rejecting legacy missing dates',()=>{
+  const data=sample();
+  data.collections.orders[0].due_date='2026-12-22';
+  data.collections.orders[0].delivery_from='14:00';
+  data.collections.orders[0].delivery_to='11:00';
+  data.collections.orders.push({id:'sem-data'});
+  data.collections.orders.push({id:'janela-valida',due_date:'2026-12-22',delivery_from:'08:30',delivery_to:'09:45'});
+  data.collections.quotes.push({id:'vencimento',valid_until:'2026-02-30'});
+  data.collections.quotes.push({id:'expirado-legitimo',valid_until:'2000-02-29'});
+  const result=inspectBackup(data);
+  assert.equal(result.readable,true);
+  assert.equal(result.warnings.length,1);
+  assert.match(result.warnings[0],/Datas ou horários incompatíveis em 1 encomenda e 1 orçamento/);
+});
+
+test('flags duplicate movements and invalid cents, without assuming all historical money has an entry',()=>{
+  const data=sample();
+  const payment={id:'mov-1',kind:'payment',amount_cents:1};
+  data.collections.orders[0].payment_movements=[payment,{...payment,kind:'refund'}];
+  data.collections.orders.push({id:'paid-legacy',paid_cents:1500});
+  data.collections.orders.push({id:'fractional',payment_movements:[{...payment,amount_cents:0.5}]});
+  data.collections.orders.push({id:'refund-valid',paid_cents:1000,payment_movements:[{...payment,kind:'refund'}]});
+  const result=inspectBackup(data);
+  assert.equal(result.readable,true);
+  assert.equal(result.warnings.length,1);
+  assert.match(result.warnings[0],/Saldos ou movimentos inválidos em 2 encomendas/);
+  assert.doesNotMatch(backupReport(result),/mov-1|paid-legacy|fractional/);
+});
