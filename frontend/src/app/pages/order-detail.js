@@ -163,6 +163,9 @@ export function orderDetail(app) {
     ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
   ];
   const attemptButton=contactAttemptButton(app,order);
+  const quote=app.orderDetail.quote_origin;
+  const quoteLink=quote?.id && quote.number && app.can('order:read') ?
+    `<div><dt>Orçamento de origem</dt><dd><a href="#encomendas/orcamentos/${encodeURIComponent(quote.id)}" data-testid="order-quote-origin">${html(quote.number)}</a></dd></div>`:'';
   const toolGroup = (label, actions) => {
     const contents=actions.filter(Boolean).join('');
     return contents ? `<section class="order-tool-group" aria-label="${label}"><h3>${label}</h3>${contents}</section>` : '';
@@ -217,7 +220,7 @@ export function orderDetail(app) {
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
       <div class="section-heading"><h2>Dados da encomenda</h2></div>
-      <dl class="detail-grid">${info.map(([name,value,contact])=>`<div><dt>${html(name)}</dt><dd>${contact ? contactFactValue(name,value) : html(value ?? '—') || '—'}</dd></div>`).join('')}</dl>
+      <dl class="detail-grid">${info.map(([name,value,contact])=>`<div><dt>${html(name)}</dt><dd>${contact ? contactFactValue(name,value) : html(value ?? '—') || '—'}</dd></div>`).join('')}${quoteLink}</dl>
     </section>`
   };
   const sections = detailSections(order,Object.keys(stages).filter(key=>stages[key]),focus);

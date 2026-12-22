@@ -632,7 +632,15 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     closure = [{"id": s["id"], "name": s["name"]} for s in completion_statuses(p.tenant)] if (
         p.can_edit(order) and not completion_problem(order) and not await order_holds(p, order_id)
     ) else []
-    return {"order": decorated, "closure_statuses": closure, "return_movements":returns,
+    origin = None
+    if order.get("quote_id"):
+        quotation = await p.repo("quotes").find_one(
+            {"$and": [p.order_scope(), {"id": order["quote_id"], "order_id": order_id, "state": "converted"}]},
+            projection={"id": 1, "number": 1},
+        )
+        if quotation:
+            origin = {"id": quotation["id"], "number": quotation["number"]}
+    return {"order": decorated, "quote_origin": origin, "closure_statuses": closure, "return_movements":returns,
             "payment_movements": movements if p.can("payment:manage") else [],
             "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at", "origin", "changes", "reason")} for e in history],
             "documents": [_document_view(d) for d in files]}

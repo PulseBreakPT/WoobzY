@@ -192,7 +192,11 @@ def run(root):
     order = a.send(schedule_path, "PUT", draft)
     assert (order["delivery_from"],order["delivery_to"]) == ("10:00","12:30")
     assert a.send("/orders?due_from=2026-12-24&due_to=2026-12-24")["items"][0]["delivery_from"] == "10:00"
-    assert any("Janela horária" in e["text"] for e in a.send(schedule_path)["events"])
+    converted_detail = a.send(schedule_path)
+    assert any("Janela horária" in e["text"] for e in converted_detail["events"])
+    assert converted_detail["quote_origin"] == {"id":quote["id"],"number":quote["number"]}
+    b.send(quote_path, error=404)
+    assert a.send("/orders/" + sample_orders[0]["id"])["quote_origin"] is None
 
     assert a.send(convert, "POST", action)["id"] == order["id"]
     found = a.send("/quotes?state=converted&q=" + quote["number"])
