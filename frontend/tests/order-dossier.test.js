@@ -117,3 +117,12 @@ test('contacto no cabeçalho de dados é acionável mesmo sem artigos e não se 
     assert.doesNotMatch(markup,/order-item-context[^>]*>[^<]*<small>[^<]*teste@example.com/);
   }
 });
+
+test('links the verified quote of origin, not a raw stored quote ID',()=>{
+  const app=appFor({quote_id:'interno'},action=>action==='order:read');
+  assert.doesNotMatch(orderDetail(app),/order-quote-origin/);
+  app.orderDetail.quote_origin={id:'q 17',number:'Orçamento <17>'};
+  assert.match(orderDetail(app),/Orçamento de origem[\s\S]*href="#encomendas\/orcamentos\/q%2017" data-testid="order-quote-origin">Orçamento &lt;17&gt;/);
+  app.can=()=>false;
+  assert.doesNotMatch(orderDetail(app),/order-quote-origin/);
+});
