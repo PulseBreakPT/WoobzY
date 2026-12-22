@@ -34,3 +34,16 @@ class OperationalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_supplier_pending_receipts_partition_and_scope():
+    from operational import supplier_pending_receipts
+    line = {"supplier_id":"one", "qty":3, "received_qty":1}
+    orders = [{"items":[
+        {**line,"supplier_due":"2026-12-20"},
+        {**line,"supplier_due":"2026-12-21"},
+        {**line,"supplier_due":"2026-02-30"},
+        {**line,"supplier_id":"other"},
+        {**line,"received_qty":3},
+        {**line,"received_qty":-1},
+    ]}, {"is_closed":True,"items":[line]}, {"delivery_completed":True,"items":[line]}]
+    assert supplier_pending_receipts(orders,"one","2026-12-21") == {"lines":3,"late":1,"without_date":1}

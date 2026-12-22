@@ -142,7 +142,7 @@ function rowActions(app,page,row) {
   return links.length ? `<div class="catalog-links">${links.join('')}</div>` : '';
 }
 
-export function supplierPerformance(name, d) {
+export function supplierPerformance(name, d, supplierId='') {
   const count = v => Number.isSafeInteger(v) && v>=0 ? v : 0;
   const completed=count(d.lead_sample), withDue=count(d.sample), late=Math.min(count(d.late),withDue);
   const number=v=>v.toLocaleString('pt-PT',{maximumFractionDigits:1});
@@ -157,7 +157,15 @@ export function supplierPerformance(name, d) {
   if (Number.isSafeInteger(coverage) && coverage > 0 && coverage >= withDue) {
     stats.push(['Cobertura dos prazos',withDue+' de '+coverage+' linhas recebidas com prazo registado']);
   }
+  const pending=d.pending_receipts, lines=count(pending?.lines);
   return `<div data-testid="supplier-performance-dialog"><p class="state-caption"><b>${html(name)}</b></p>
+  ${pending?`<h3>Receções pendentes</h3><dl class="detail-grid">
+    <div><dt>Linhas por receber</dt><dd>${lines}</dd></div>
+    <div><dt>Já fora do prazo</dt><dd>${Math.min(lines,count(pending.late))}</dd></div>
+    <div><dt>Sem prazo registado</dt><dd>${Math.min(lines,count(pending.without_date))}</dd></div></dl>
+    <p class="field-help">Inclui receções parciais em encomendas em aberto. Um artigo previsto para hoje ainda não está em atraso.</p>
+    ${supplierId&&lines?button('catalog-orders','Ver encomendas em aberto','ArrowUpRight','secondary','fornecedores',supplierId,'data-period="open"'):''}
+    <h3>Histórico de receções completas</h3>`:''}
   <dl class="detail-grid">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
   <p>${completed ? 'Prazos de entrega calculados desde a criação da encomenda: '+completed+(completed===1?' receção completa.':' receções completas.') : 'Ainda não há receções completas com datas válidas para calcular o tempo de entrega.'} ${d.limited ? 'Consulta limitada às 1 000 encomendas recentes a que tens acesso. ' : ''}As métricas contam linhas recebidas na totalidade, não encomendas. Os prazos em falta não contam como cumpridos ou atrasados.</p></div>`;
 }
@@ -205,7 +213,7 @@ export default {
         if (!row) return;
         const data=await api('/suppliers/'+encodeURIComponent(row.id)+'/performance');
         if (app.ui.page==='fornecedores' && el.isConnected && app.can('catalog:read'))
-          app.pop('Desempenho do fornecedor', supplierPerformance(row.name,data),'state-dialog');
+          app.pop('Desempenho do fornecedor', supplierPerformance(row.name,data,app.can('order:read')?row.id:''),'state-dialog');
       },
       'privacy-export':(app,el)=>download('/customers/'+el.dataset.value+'/privacy-export','dados-cliente.json'),
       async 'consent-open'(app,el){const id=el.dataset.value;app.consentCustomer=id;const d=await api('/customers/'+id+'/consent');app.pop('Consentimentos',form('consent-save',select('status','Decisão',[['granted','Concedido'],['withdrawn','Retirado'],['unknown','Desconhecido']],'unknown')+textField('purpose','Finalidade','','120',true)+textField('source','Origem / prova','','240',true)+'<p class="field-help">Registe a decisão real do cliente e a respetiva prova. O registo não substitui a avaliação de conformidade.</p>')+recordList(d.items.slice().reverse(),e=>`<div class="record-row"><span><strong>${html(e.purpose)} · ${html({granted:'Concedido',withdrawn:'Retirado',unknown:'Desconhecido'}[e.status])}</strong><small>${html(e.source)} · ${dateTime(e.at)}</small></span></div>`,'consentimentos'));},
@@ -250,7 +258,9 @@ export default {
         const item=state(app,page).items.find(row=>row.id===el.dataset.id);
         if (!item) return;
         app.orderParty = {key, id:item.id, name:item.name};
-        app.orderFilters = {[key]:item.id,q:'',period:'',sort:'due',offset:0};
+        const period=page==='fornecedores' && el.dataset.period==='open' ? 'open' : '';
+        if (period) app.dismiss();
+        app.orderFilters = {[key]:item.id,q:'',period,sort:'due',offset:0};
         return app.go('encomendas');
       },
       'catalog-page': (app, el) => { state(app, app.ui.page).offset = Number(el.dataset.value); return app.reload(); },

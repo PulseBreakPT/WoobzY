@@ -269,13 +269,16 @@ async def convert_quote(quote_id: str, body: QuoteAction, p: Principal = Depends
 
 @router.get("/suppliers/{supplier_id}/performance")
 async def supplier_performance(supplier_id: str, p: Principal = Depends(require("catalog:read"))):
-    from operational import supplier_statistics
+    from operational import supplier_pending_receipts, supplier_statistics
     if not await p.repo("suppliers").find_one({"id": supplier_id}):
         not_found("Fornecedor")
     query = {"items.supplier_id": supplier_id, **p.order_scope()}
     rows = await p.repo("orders").find(query, limit=1000, sort=[("updated_at", -1)])
-    return {**supplier_statistics(rows, {supplier_id}, include_distribution=True, time_zone=p.tenant.get("timezone", "Europe/Lisbon"))[supplier_id],
-            "limited": await p.repo("orders").count(query) > len(rows)}
+    result = {**supplier_statistics(rows, {supplier_id}, include_distribution=True, time_zone=p.tenant.get("timezone", "Europe/Lisbon"))[supplier_id],
+              "limited": await p.repo("orders").count(query) > len(rows)}
+    if p.can("order:read"):
+        result["pending_receipts"] = supplier_pending_receipts(rows, supplier_id, day_for(p))
+    return result
 
 
 @router.get("/orders/{order_id}/pdf")

@@ -79,9 +79,16 @@ def run(root):
     assert a.send("/customers")["total"] == 8
     suppliers = a.send("/suppliers")
     assert suppliers["total"] == 5
+    pending_total = 0
     for supplier in suppliers["items"]:
-        performance = a.send("/suppliers/" + supplier["id"] + "/performance")
+        path = "/suppliers/" + supplier["id"] + "/performance"
+        performance = a.send(path)
         assert performance["complete_dated_lines"] >= max(performance["sample"], performance["lead_sample"])
+        pending = performance["pending_receipts"]
+        assert pending["lines"] >= pending["late"] + pending["without_date"]
+        pending_total += pending["lines"]
+        b.send(path, error=404)
+    assert pending_total > 0
     assert a.send("/products")["total"] == 10
     assert len(a.send("/workspace")["members"]) == 3
     assert len(a.send("/quotes")["items"]) == 2

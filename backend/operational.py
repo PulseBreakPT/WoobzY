@@ -101,6 +101,29 @@ def _business_date(value, tz):
         return None
 
 
+def supplier_pending_receipts(orders, supplier_id, today):
+    counts = {"lines": 0, "late": 0, "without_date": 0}
+    today = date.fromisoformat(today)
+    for order in orders:
+        if order.get("is_closed") or order.get("cancellation") or order.get("delivery_completed"):
+            continue
+        for line in order.get("items", []):
+            ordered, received = line.get("qty"), line.get("received_qty", 0)
+            if (line.get("supplier_id") != supplier_id or
+                not all(type(v) in (int, float) and isfinite(v) for v in (ordered, received)) or
+                not 0 <= received < ordered):
+                continue
+            raw_due = line.get("supplier_due")
+            try:
+                due = date.fromisoformat(raw_due) if isinstance(raw_due, str) and len(raw_due) == 10 else None
+            except ValueError:
+                due = None
+            counts["lines"] += 1
+            counts["without_date"] += int(due is None)
+            counts["late"] += int(due is not None and due < today)
+    return counts
+
+
 def supplier_statistics(orders, supplier_ids, *, include_distribution=False, time_zone="Europe/Lisbon"):
     try:
         tz = ZoneInfo(time_zone)
