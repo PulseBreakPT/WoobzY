@@ -55,3 +55,55 @@
 .workspace :is(.attention-link,.risk-list summary) {max-inline-size:100%;min-inline-size:0}
 .workspace :is(.attention-link,.risk-list summary) > span {min-inline-size:0;overflow-wrap:anywhere;white-space:normal}
 .workspace :is(.attention-link,.risk-list summary) > :is(b,.icon) {flex:none}
+
+/* A informação da pessoa nunca deve competir pela mesma coluna com três botões. */
+.workspace main[data-page=equipa] .team-filters {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:12px;
+  margin-block:8px 16px;min-width:0;
+}
+.workspace main[data-page=equipa] .team-filters > label {min-width:0}
+.workspace main[data-page=equipa] :is(.team-person,.team-role-row,.team-group-row,.team-invite-row) {
+  min-width:0;max-width:100%;
+}
+.workspace main[data-page=equipa] .team-person {
+  display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,max-content);
+  grid-template-areas:"avatar identity actions" "avatar role actions";gap:6px 12px;align-items:center;
+}
+.workspace main[data-page=equipa] .team-person > .record-symbol {
+  display:grid;place-items:center;grid-area:avatar;flex:none;width:44px;height:44px;margin:0;
+}
+.workspace main[data-page=equipa] .team-person > .record-main {grid-area:identity;min-width:0;width:100%}
+.workspace main[data-page=equipa] .team-person > .badge {grid-area:role;justify-self:start;margin:0;max-width:100%;width:fit-content;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.workspace main[data-page=equipa] .team-person > .team-row-actions {grid-area:actions}
+.workspace main[data-page=equipa] :is(.team-row-actions,.team-role-row .heading-actions,.team-group-row .heading-actions) {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%;
+}
+.workspace main[data-page=equipa] :is(.team-row-actions,.team-role-row,.team-group-row,.team-invite-row) .btn {
+  min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+.workspace main[data-page=equipa] :is(.team-person,.team-role-row,.team-group-row,.team-invite-row) .record-main > :is(strong,small) {
+  overflow-wrap:anywhere;word-break:normal;white-space:normal;
+}
+.workspace main[data-page=equipa] .team-email {overflow-wrap:anywhere;line-height:1.35}
+@container workspace (max-width:52rem) {
+  .workspace main[data-page=equipa] > .page-section {padding:clamp(12px,3cqi,20px)}
+  .workspace main[data-page=equipa] .team-person {
+    grid-template-columns:36px minmax(0,1fr);grid-template-areas:"avatar identity" "avatar role" "actions actions";
+    align-items:start;gap:7px 10px;padding:14px 12px;
+  }
+  .workspace main[data-page=equipa] .team-person > .record-symbol {
+    width:36px;height:36px;align-self:start;margin-top:1px;
+  }
+  .workspace main[data-page=equipa] .team-person > .badge {max-width:100%;margin-inline:0}
+  .workspace main[data-page=equipa] .team-person > .team-row-actions {
+    grid-area:actions;justify-content:flex-end;width:100%;
+    border-top:1px solid var(--rule);padding-top:10px;margin-top:3px;
+  }
+  .workspace main[data-page=equipa] .team-person > .team-row-actions:empty {display:none}
+  .workspace main[data-page=equipa] :is(.team-role-row,.team-group-row,.team-invite-row) {
+    display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:10px;padding:13px 12px;
+  }
+  .workspace main[data-page=equipa] :is(.team-role-row,.team-group-row) .heading-actions {justify-content:flex-end}
+  .workspace main[data-page=equipa] .team-invite-row > .btn {justify-self:end}
+  .workspace main[data-page=equipa] .section-heading > .btn {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+}
