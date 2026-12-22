@@ -14,10 +14,10 @@ export function quoteList(app) {
   return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',(app.can('order:create')?createButton('quote-new','orçamento'):'')+glyph('go','Voltar às encomendas','ArrowLeft','secondary','','encomendas')) +
     `<section class="queue-tools" aria-label="Consulta de orçamentos">
       <div class="period-switch" role="group" aria-label="Filtrar orçamentos por estado">
-      ${[['','Todos'],...Object.entries(states),['expiring','A expirar'],['expired','Validade expirada']].map(([key,title])=>
+      ${[['','Todos'],...Object.entries(states),['expiring','A expirar'],['expired','Validade expirada'],['no_validity','Sem validade']].map(([key,title])=>
         `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
       </div>
-      ${active==='expiring'?'<p class="field-help">Propostas em preparação que expiram entre hoje e daqui a 7 dias, inclusive.</p>':''}
+      ${active==='expiring'?'<p class="field-help">Propostas em preparação que expiram entre hoje e daqui a 7 dias, inclusive.</p>':active==='no_validity'?'<p class="field-help">Propostas em preparação que ainda não têm data de validade.</p>':''}
       <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, título ou cliente','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
       ${filters?button('quote-reset','Limpar filtros','','text-btn'):''}
     </section>` +
@@ -32,6 +32,7 @@ export function quoteList(app) {
 export function quoteDetail(app) {
   const q=app.quoteDetail, editable=q.can_edit && q.state==='draft';
   const tools = button('quote-pdf','Descarregar PDF','Download','secondary',q.id) +
+    (editable && !q.valid_until ? button('quote-validity-edit','Definir validade','CalendarDays','secondary') : '') +
     (editable ? button('quote-edit','Editar','Pencil')+button('quote-cancel','Cancelar orçamento','X','text-btn') : '');
   const action = editable && q.validity_expired ? button('quote-validity-edit','Rever validade','CalendarDays','primary') :
     (editable || (q.can_edit && q.state==='converting')) ? button('quote-convert','Converter em encomenda','Check','primary') :
@@ -113,7 +114,7 @@ export const commercialActions={
   'order-pdf':(app,el)=>download('/orders/'+el.dataset.value+'/pdf','encomenda.pdf'),
   'quote-state'(app,el) {
     const next=el.dataset.value;
-    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||next==='expired'||next==='expiring'||Object.hasOwn(states,next))) return;
+    if (app.ui.params[0]!=='orcamentos'||app.ui.params[1]||!(next===''||next==='expired'||next==='expiring'||next==='no_validity'||Object.hasOwn(states,next))) return;
     app.quoteFilters={...app.quoteFilters,state:next,offset:0};
     return app.reload();
   },

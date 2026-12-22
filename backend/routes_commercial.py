@@ -167,7 +167,7 @@ def proposal_body(body, p):
 
 @router.get("/quotes")
 async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_length=120),
-                      state: Literal["", "draft", "converting", "converted", "cancelled", "expired", "expiring"] = "",
+                      state: Literal["", "draft", "converting", "converted", "cancelled", "expired", "expiring", "no_validity"] = "",
                       p: Principal = Depends(require("order:read"))):
     parts = [p.order_scope()]
     if q.strip():
@@ -178,6 +178,8 @@ async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_lengt
         today = date.fromisoformat(day_for(p))
         end = today + timedelta(days=7)
         parts.append({"state": "draft", "valid_until": {"$gte": today.isoformat(), "$lte": end.isoformat()}})
+    elif state == "no_validity":
+        parts.append({"state": "draft", "$or": [{"valid_until": {"$exists": False}}, {"valid_until": None}, {"valid_until": ""}]})
     elif state:
         parts.append({"state": state})
     query = {"$and": parts} if len(parts) > 1 else parts[0]

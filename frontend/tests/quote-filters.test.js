@@ -45,3 +45,16 @@ test('expiring view shows validity explicitly, keeps search, and resets paginati
   assert.match(quoteList(app),/Válido até 29\/12\/2026/);
   assert.doesNotMatch(quoteList(app),/10\/01\/2027/);
 });
+
+test('offers a queue and a direct validity action without requiring a date to convert',async()=>{
+  const {quoteDetail}=await import('../src/app/pages/commercial.js');
+  const app={can:()=>true,ui:{params:['orcamentos']},quoteFilters:{q:'Obra',offset:30},reload(){},
+    quoteList:{total:0,items:[]},quoteDetail:{id:'q',can_edit:true,state:'draft',items:[],total:100}};
+  commercialActions['quote-state'](app,{dataset:{value:'no_validity'}});
+  assert.deepEqual(app.quoteFilters,{q:'Obra',state:'no_validity',offset:0});
+  assert.match(quoteList(app),/aria-pressed="true" data-testid="quote-state-no_validity"/);
+  assert.match(quoteDetail(app),/Definir validade/);
+  assert.match(quoteDetail(app),/data-act="quote-convert"/);
+  app.quoteDetail.valid_until='2026-12-29';
+  assert.doesNotMatch(quoteDetail(app),/Definir validade/);
+});
