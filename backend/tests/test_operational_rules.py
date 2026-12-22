@@ -47,3 +47,20 @@ def test_supplier_pending_receipts_partition_and_scope():
         {**line,"received_qty":-1},
     ]}, {"is_closed":True,"items":[line]}, {"delivery_completed":True,"items":[line]}]
     assert supplier_pending_receipts(orders,"one","2026-12-21") == {"lines":3,"late":1,"without_date":1}
+
+
+def test_supplier_risk_only_tracks_suppliers_with_items_still_to_receive():
+    from operational import risk, rules
+
+    today = "2026-07-01"
+    history = {"late": {"sample": 10, "late": 6}, "on-time": {"sample": 10, "late": 0}}
+    order = {"due_date": "2026-07-05", "assignee_id": "someone", "items": [
+        {"supplier_id": "late", "qty": 2, "received_qty": 2},
+        {"supplier_id": "on-time", "qty": 2, "received_qty": 1},
+    ]}
+    assert risk(order, today, rules({}), history)["level"] == "none"
+    order["items"][0]["received_qty"] = 1
+    assert risk(order, today, rules({}), history)["reason"] == "Fornecedor com histórico de receções em atraso"
+    order["items"][0]["received_qty"] = 2
+    order["items"][1]["received_qty"] = 2
+    assert risk(order, today, rules({}), history)["level"] == "none"
