@@ -63,6 +63,27 @@ function hasLedgerIssue(order) {
   return false;
 }
 
+function missingLinks(collections,ids) {
+  const links={customers:0,suppliers:0,products:0,orders:0};
+  const check=(id,key)=>{ if (usableId(id) && !ids[key].has(id)) links[key]++; };
+  for (const [type,rows] of [['orders',collections.orders],['quotes',collections.quotes]]) {
+    for (const row of rows) {
+      check(row.customer_id,'customers');
+      check(row.supplier_id,'suppliers');
+      if (type==='quotes') check(row.order_id,'orders');
+      if (Array.isArray(row.items)) for (const line of row.items) {
+        if (!isObject(line)) continue;
+        check(line.product_id,'products');
+        check(line.supplier_id,'suppliers');
+      }
+    }
+  }
+  for (const product of collections.products) check(product.supplier_id,'suppliers');
+  const labels={customers:['cliente','clientes'],suppliers:['fornecedor','fornecedores'],
+    products:['produto','produtos'],orders:['encomenda convertida','encomendas convertidas']};
+  return Object.entries(links).flatMap(([key,count])=>count?[count+' '+labels[key][count===1?0:1]]:[]);
+}
+
 export function inspectBackup(data) {
   if (!isObject(data) || data.format!=='cais-logical-backup-v1' || !isObject(data.collections) ||
       !Array.isArray(data.truncated) || typeof data.created_at!=='string' || !Number.isFinite(Date.parse(data.created_at))) {
@@ -88,6 +109,8 @@ export function inspectBackup(data) {
   const orphaned=[...data.collections.order_events,...data.collections.documents]
     .filter(row=>usableId(row.order_id) && !ids.orders.has(row.order_id)).length;
   if (orphaned) warnings.push(`${orphaned} referências do histórico ou dos documentos apontam para encomendas ausentes deste ficheiro.`);
+  const links=missingLinks(data.collections,ids);
+  if (links.length) warnings.push('Referências a registos que não constam desta cópia: '+links.join('; ')+'. Os totais contam referências, não registos únicos. Um registo pode ter sido eliminado ou não estar incluído na exportação.');
   const {invalidLines,affectedOrders}=orderQuantityIssues(data.collections.orders);
   if (invalidLines) warnings.push(`Quantidades incompatíveis: ${invalidLines} ${invalidLines===1?'linha':'linhas'} em ${affectedOrders} ${affectedOrders===1?'encomenda':'encomendas'}. Revê as receções, entregas, reservas e devoluções antes de usar a cópia.`);
   const {orderCount,quoteCount}=backupDates(data.collections.orders,data.collections.quotes);
