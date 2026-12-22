@@ -82,3 +82,19 @@ test('flags duplicate movements and invalid cents, without assuming all historic
   assert.match(result.warnings[0],/Saldos ou movimentos inválidos em 2 encomendas/);
   assert.doesNotMatch(backupReport(result),/mov-1|paid-legacy|fractional/);
 });
+
+test('distinguishes references missing from the copy from optional or present links and keeps IDs private',()=>{
+  const data=sample(), c=data.collections;
+  c.orders[0].customer_id='cliente-ausente';
+  c.orders[0].supplier_id='fornecedor-válido';
+  c.orders[0].items=[{qty:1,product_id:'produto-ausente'},{qty:2,product_id:'produto-válido',supplier_id:null}];
+  c.products.push({id:'produto-válido',supplier_id:'fornecedor-ausente'});
+  c.suppliers.push({id:'fornecedor-válido'});
+  c.quotes.push({id:'datado',order_id:'encomenda-ausente',customer_id:null});
+  c.quotes.push({id:'convertido',order_id:'one',items:[{qty:1,product_id:'produto-ausente'}]});
+  const result=inspectBackup(data);
+  assert.equal(result.readable,true);
+  assert.equal(result.warnings.length,1);
+  assert.match(result.warnings[0],/1 cliente; 1 fornecedor; 2 produtos; 1 encomenda convertida/);
+  assert.doesNotMatch(backupReport(result),/cliente-ausente|produto-ausente|Dado reservado/);
+});
