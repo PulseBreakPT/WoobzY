@@ -108,7 +108,7 @@ function rowActions(app,page,row) {
       ${icon('Package',18)}<span>Encomendas</span>${icon('ArrowUpRight',15)}</button>`);
   }
   if (page==='clientes' && app.can('order:read') && app.can('catalog:read')) {
-    const label='Tentativas de contacto de '+row.name;
+    const label='Histórico de contactos de '+row.name;
     links.push(button('customer-contact-history','', 'Phone','icon-btn',row.id,'',
       `aria-label="${html(label)}" title="${html(label)}" aria-haspopup="dialog"`));
   }
@@ -180,7 +180,7 @@ export default {
         try {
           const data=await api('/customers/'+encodeURIComponent(row.id)+'/contact-attempts');
           if (app.ui.page==='clientes' && el.isConnected && app.can('catalog:read') && app.can('order:read'))
-            app.pop('Tentativas de contacto',customerContactHistory(row.name,data),'state-dialog');
+            app.pop('Histórico de contactos',customerContactHistory(row.name,data),'state-dialog');
         } finally {el.disabled=false;}
       },
       async 'supplier-performance'(app,el) {

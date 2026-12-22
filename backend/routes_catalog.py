@@ -7,7 +7,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from authz import Principal, forbid, not_found, require
 from core import fold, new_id, now_iso
 from contact_search import catalog_query
-from contact_attempts import ATTEMPT_FILTER, attempt_channel
+from contact_attempts import ATTEMPT_FILTER, contact_attempt
 from catalog_codes import validate_ean13
 
 router = APIRouter(prefix="/api")
@@ -42,10 +42,14 @@ async def customer_contact_attempts(customer_id: str, p: Principal = Depends(req
         "order_id": {"$in": list(visible)}, "kind": "note", "text": {"$regex": ATTEMPT_FILTER},
     }, sort=[("at", -1), ("id", -1)], limit=41,
        projection={"id": 1, "order_id": 1, "text": 1, "at": 1, "user_name": 1})
-    return {"items": [{
-        "id": event["id"], "order_id": event["order_id"], "number": visible[event["order_id"]],
-        "at": event.get("at"), "user_name": event.get("user_name"), "channel": attempt_channel(event["text"]),
-    } for event in events[:40]], "limited": len(recent_orders)>100 or len(events)>40}
+    items = []
+    for event in events[:40]:
+        channel, result = contact_attempt(event["text"])
+        if channel is not None:
+            items.append({"id": event["id"], "order_id": event["order_id"], "number": visible[event["order_id"]],
+                          "at": event.get("at"), "user_name": event.get("user_name"),
+                          "channel": channel, "result": result})
+    return {"items": items, "limited": len(recent_orders)>100 or len(events)>40}
 
 
 def _contact_text(source: dict, key: str, limit: int, label: str) -> str:
