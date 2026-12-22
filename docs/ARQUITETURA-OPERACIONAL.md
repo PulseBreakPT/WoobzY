@@ -82,3 +82,12 @@ A edição dos diretórios de clientes e fornecedores compara a versão aberta c
 A deteção de encomendas semelhantes continua ativa na criação e nas alterações de título, referência ou cliente. Alterações apenas de prazo, janela horária ou outras informações operacionais não exigem confirmação de duplicado.
 
 O verificador local das cópias sinaliza quantidades, prazos, janelas horárias e movimentos financeiros estruturalmente incompatíveis. Não reconcilia saldos históricos nem valida restauro.
+
+
+### Gestão de pessoas e cargos
+
+Os cargos de sistema (Administrador, Gestor, Colaborador) são protegidos. Os administradores podem criar, editar e eliminar cargos personalizados, escolher as permissões e atribuí-los a pessoas. Cargos personalizados mantêm o âmbito de estabelecimentos e propriedade das encomendas de um colaborador; administração da empresa, atribuição em massa e automatizações permanecem reservadas aos cargos de sistema. As permissões são resolvidas no servidor em cada pedido; um cargo removido ou inválido não concede acesso. A interface esconde páginas não permitidas. O nome de um cargo não concede privilégios.
+
+A alteração de cargos usa uma revisão da configuração; as alterações de pessoas usam a revisão da associação. O administrador fundador permanece protegido. A remoção retira o acesso à empresa, não apaga a conta de autenticação nem o histórico. Exige reatribuir encomendas abertas e parar rotinas em curso; o histórico permanece ligado ao responsável original. Cargos em utilização e convites pendentes bloqueiam a eliminação. Alterações são registadas na auditoria. As pessoas da demonstração são fictícias; numa empresa real, o administrador cria convites que exigem autenticação com o email verificado, sem envio automático de mensagens.
+
+Validação autenticada com duas empresas, aceitação de convites concorrentes, revogação de sessões, recuperação após falhas entre documentos, proteção de dados e ensaios de carga são pré-requisitos para lançamento com clientes reais. Não confundir a demonstração com uma instalação de produção pronta.

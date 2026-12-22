@@ -23,11 +23,12 @@ export function fulfilment(order) {
 function itemRow(line, pickup) {
   const count=Number(line.qty), received=Number(line.received_qty || 0), done=Number(line.delivered_qty || 0);
   const meter=(title,value)=>`<div><dt>${title}</dt><dd>${quantity(value)} / ${quantity(count)}</dd>
-    <progress aria-label="${title}" value="${value}" max="${count}"></progress></div>`;
+    <progress aria-label="${title}" aria-valuetext="${quantity(value)} / ${quantity(count)}" value="${value}" max="${count}"></progress></div>`;
   return `<li><strong>${html(line.name)}</strong>
     <dl>${meter('Recebido',received)}${meter(pickup?'Levantado':'Entregue',done)}</dl>
     <small>${done>=count ? 'Concluído' : 'Falta '+(pickup?'levantar ':'entregar ')+quantity(count-done)}
-    ${received<count ? ' · Por receber '+quantity(count-received) : ''}</small>
+    ${received<count ? ' · Por receber '+quantity(count-received) : ''}
+    ${done<received && received<count ? ' · Disponível para '+(pickup?'levantar ':'entregar ')+quantity(received-done) : ''}</small>
   </li>`;
 }
 

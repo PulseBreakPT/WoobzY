@@ -48,6 +48,23 @@ def run(root):
     except HTTPException as error:
         assert error.status_code == 403
     assert client is None
+    from authz import principal_for_user, require
+    custom_tenant={"id":"a","member_access":"own_only","custom_roles":[{"id":"counter","name":"Balcão","permissions":["order:read","team:manage","settings:manage"]}]}
+    custom_user={"user_id":"u","role":"admin","custom_role_id":"counter","location_ids":["l1"]}
+    restricted=principal_for_user(custom_user,custom_tenant)
+    assert restricted.role=="member" and restricted.can("order:read")
+    assert not restricted.can("order:update") and not restricted.can("team:manage") and not restricted.can("settings:manage")
+    assert restricted.order_scope()=={"assignee_id":"u","location_id":{"$in":["l1"]}}
+    assert asyncio.run(require("order:read")(restricted)) is restricted
+    try:
+        asyncio.run(require("team:manage")(restricted))
+        assert False,"custom cargo must not manage team"
+    except HTTPException as error:
+        assert error.status_code==403
+    assert not principal_for_user(custom_user,{"id":"b"}).can("order:read")
+    assert not principal_for_user(custom_user,{**custom_tenant,"custom_roles":[]}).can("order:read")
+    assert not principal_for_user(custom_user,{**custom_tenant,"member_access":"edit_all"}).can_assign()
+    assert principal_for_user({"user_id":"founder","role":"admin"},custom_tenant).can("team:manage")
 
     def browser():
         return TestClient(create_demo_app(root), base_url="https://testserver")
@@ -107,6 +124,8 @@ def run(root):
     assert other["id"] in {o["id"] for o in revised["duplicates"]}
 
     roster = a.send("/team")
+    assert roster["unassigned_open_orders"]==a.send("/orders?period=open&assignee=none")["total"]
+    assert b.send("/team")["unassigned_open_orders"]==b.send("/orders?period=open&assignee=none")["total"]
     for person in roster["members"]:
         expected = sum(1 for o in sample_orders if not o["is_closed"] and o.get("assignee_id")==person["user_id"])
         assert person["open_orders"] == expected
@@ -121,6 +140,36 @@ def run(root):
     assert {o["id"] for o in a.send("/orders?period=open&assignee=" + member_id)["items"]} == {
         o["id"] for o in sample_orders if not o["is_closed"] and o.get("assignee_id") == member_id
     }
+
+    # Roles are isolated, versioned and fail closed. Demo people are synthetic;
+    # invite routes remain unavailable in the isolated demo.
+    a.send("/team/roles", "POST", {"name":"Inválido","permissions":["settings:manage"],"expected_revision":0},error=422)
+    a.send("/team/roles", "POST", {"name":"Administrador","permissions":[],"expected_revision":0},error=409)
+    role=a.send("/team/roles","POST",{"name":"Receção de teste","permissions":["order:read","order:update","catalog:read","team:read"],"expected_revision":0})
+    rid=role["id"]
+    assert b.send("/team")["custom_roles"] == []
+    b.send("/team/roles/"+rid,"PATCH",{"name":"Intrusão","permissions":[],"expected_revision":0},error=404)
+    a.send("/team/roles","POST",{"name":"Outro","permissions":[],"expected_revision":0},error=409)
+    a.send("/team/roles","POST",{"name":"rececao de teste","permissions":[],"expected_revision":1},error=409)
+    person=a.send("/team/people","POST",{"name":"Pessoa fictícia","email":"pessoa@example.invalid","role":rid})
+    pid=person["user_id"]
+    roster=a.send("/team")
+    row=next(m for m in roster["members"] if m["user_id"]==pid)
+    assert row["role_key"]==rid and row["role_label"]=="Receção de teste" and row["role"]=="member"
+    a.send("/team/roles/"+rid+"?expected_revision=1","DELETE",error=409)
+    a.send("/team/people","POST",{"name":"Duplicada","email":"pessoa@example.invalid","role":rid},error=409)
+    role=a.send("/team/roles/"+rid,"PATCH",{"name":"Consulta de teste","permissions":["order:read"],"expected_revision":1})
+    assert role["permissions"]==["order:read"]
+    a.send("/team/members/"+pid,"PATCH",{"name":"Pessoa revista","role":"member","expected_revision":0})
+    a.send("/team/members/"+pid,"PATCH",{"name":"Edição obsoleta","expected_revision":0},error=409)
+    a.send("/team/roles/"+rid+"?expected_revision=2","DELETE")
+    a.send("/team/members/"+pid,"DELETE")
+    assert not any(m["user_id"]==pid for m in a.send("/team")["members"])
+    a.send("/team/members/"+me["user"]["user_id"],"DELETE",error=409)
+    a.send("/team/members/"+me["user"]["user_id"],"PATCH",{"role":"member"},error=409)
+    busy=next(m for m in a.send("/team")["members"] if m["role"]!="admin" and m.get("open_orders",0)>0)
+    a.send("/team/members/"+busy["user_id"],"DELETE",error=409)
+    assert any(m["user_id"]==busy["user_id"] for m in a.send("/team")["members"])
 
     due = a.send("/orders?period=unpaid_open")
     financial = a.send("/dashboard")["financial"]

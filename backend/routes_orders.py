@@ -176,7 +176,7 @@ async def decorate(p: Principal, orders: list) -> list:
             order.pop(key, None)
         order["customer_name"] = customers.get(order.get("customer_id"), "") or contact_name(order.get("customer_contact"))
         order["supplier_name"] = suppliers.get(order.get("supplier_id"), "")
-        order["assignee_name"] = members.get(order.get("assignee_id"), "")
+        order["assignee_name"] = members.get(order.get("assignee_id"), "Responsável removido" if order.get("assignee_id") else "")
         order["created_by_name"] = members.get(order.get("created_by"), "")
         order["can_edit"] = p.can_edit(order)
         if order.get("cancellation"):
@@ -290,11 +290,13 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         assignee_id = body.assignee_id or (old or {}).get("assignee_id") or p.user_id
         if assignee_id and assignee_id not in members:
             not_found("Responsável")
+        if assignee_id != (old or {}).get("assignee_id") and not any(m["user_id"]==assignee_id and m.get("can_receive_orders",True) for m in member_rows):
+            raise HTTPException(422,"Escolha uma pessoa com autorização para tratar encomendas.")
     else:  # quem não pode atribuir fica com as suas encomendas e não muda as dos outros
-        assignee_id = old.get("assignee_id") if old else p.user_id
+        assignee_id = old.get("assignee_id") if old else (p.user_id if p.can("order:update") else None)
     if old is None and p.can_assign() and not body.assignee_id and rules(tenant)["auto_assign"] and members:
         opened = await p.repo("orders").find({"is_closed": False}, limit=10000)
-        loads = {m["user_id"]:0.0 for m in member_rows if m.get("role")!="member" or not m.get("location_ids") or location_id in m["location_ids"]}
+        loads = {m["user_id"]:0.0 for m in member_rows if m.get("can_receive_orders",True) and (m.get("role")!="member" or not m.get("location_ids") or location_id in m["location_ids"])}
         for order in opened:
             if order.get("assignee_id") in loads:
                 loads[order["assignee_id"]] += workload(order, day(tenant.get("timezone", "Europe/Lisbon")))
@@ -867,7 +869,7 @@ async def update_storage_position(order_id: str, body: StoragePositionIn, p: Pri
 
 @router.delete("/orders/{order_id}")
 async def delete_order(order_id: str, p: Principal = Depends(require("order:delete"))):
-    order = await load_order(p, order_id)
+    order = await editable_order(p, order_id)
     if await order_holds(p, order_id):
         raise HTTPException(409, "Liberte as reservas de stock antes de eliminar a encomenda.")
     if order.get("cancellation") or order.get("payment_movements") or order.get("quote_id") or order.get("return_movements"):

@@ -91,7 +91,7 @@ async def order_assistance(title: str = Query("", max_length=160), reference: st
         ])
         counts = {row["_id"]: row["count"] for row in totals}
         members = [MemberLoad(user_id=m["user_id"], name=m["name"], open_count=counts.get(m["user_id"], 0))
-                   for m in await tenant_members(p.tenant_id)]
+                   for m in await tenant_members(p.tenant_id) if m.get("can_receive_orders",True)]
         orders = await p.repo("orders").find({**p.order_scope(), "is_closed": False}, limit=10000)
         weights = {}
         for order in orders:

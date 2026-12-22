@@ -7,12 +7,16 @@ export const nav = {
   fornecedores:['Fornecedores','Truck'], produtos:['Produtos','Tag'], equipa:['Equipa','Users'],
   definicoes:['Definições','Settings']
 };
+const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',equipa:'team:read'};
+export const canPage=(app,key)=>!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
+export const firstPage=app=>Object.keys(nav).find(key=>canPage(app,key))||'definicoes';
 const active = on => on ? ' active' : '';
 
 function sideMenu(app) {
   const {page, theme} = app.ui;
   const quotes = page === 'encomendas' && app.ui.params[0] === 'orcamentos';
   const link = key => {
+    if (!canPage(app,key==='orcamentos'?'encomendas':key)) return '';
     const isQuote = key === 'orcamentos';
     const [title,ic] = isQuote ? ['Orçamentos','FileText'] : nav[key];
     const path = isQuote ? 'encomendas/orcamentos' : key;
@@ -21,10 +25,11 @@ function sideMenu(app) {
     return `<a class="nav-link${active(selected)}" href="#${path}" data-act="go" data-value="${path}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${selected?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${count}</a>`;
   };
   const dark = theme==='dark';
+  const group=(title,keys)=>{const links=keys.map(link).join('');return links?`<div class="group"><div class="section-label">${title}</div>${links}</div>`:'';};
   return `<nav class="links" aria-label="Navegação principal">
-      <div class="group"><div class="section-label">Trabalho diário</div>${['inicio','encomendas','orcamentos'].map(link).join('')}</div>
-      <div class="group"><div class="section-label">Clientes e catálogo</div>${['clientes','fornecedores','produtos'].map(link).join('')}</div>
-      <div class="group"><div class="section-label">Equipa e gestão</div>${link('equipa')}</div>
+      ${group('Trabalho diário',['inicio','encomendas','orcamentos'])}
+      ${group('Clientes e catálogo',['clientes','fornecedores','produtos'])}
+      ${group('Equipa e gestão',['equipa'])}
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',dark?'Modo claro':'Modo escuro',dark?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" aria-pressed="${dark}"`)}
@@ -42,8 +47,9 @@ function brand(app) {
 export function mobileBar(app) {
   const items = [['inicio','Painel','LayoutGrid'],['encomendas','Encomendas','Package'],['add'],['clientes','Clientes','Contact'],['menu','Menu','Menu']];
   if (!['order:create','catalog:write','customer:create'].some(key=>app.can(key))) items.splice(2,1);
-  const listed = items.map(item=>item[0]);
-  return `<nav class="mobile${items.length===4?' without-create':''}" aria-label="Acessos principais">${items.map(([key,name,ic])=>{
+  const allowed=items.filter(([key])=>canPage(app,key));
+  const listed = allowed.map(item=>item[0]);
+  return `<nav class="mobile${allowed.length===4?' without-create':''}" ${allowed.length!==items.length?`style="grid-template-columns:repeat(${allowed.length},minmax(0,1fr))"`:''} aria-label="Acessos principais">${allowed.map(([key,name,ic])=>{
     if (key==='add') return glyph('quick','Criar registo','Plus','fab');
     const current = app.ui.page===key;
     const selected = current || (key==='menu' && !listed.includes(app.ui.page));
@@ -80,7 +86,7 @@ export function shell(app, body) {
           ${bell(app.unread)}
           <span class="divider"></span>
           <button class="profile" title="A minha conta" data-act="account" data-testid="account-button" aria-label="A minha conta">
-            <span class="avatar">${html(initials(user.name))}</span><span class="identity"><strong>${html(user.name)}</strong><small>${ROLE_LABELS[role]}</small></span>${icon('ChevronDown',16)}
+            <span class="avatar">${html(initials(user.name))}</span><span class="identity"><strong>${html(user.name)}</strong><small>${html(app.session.role_label||ROLE_LABELS[role])}</small></span>${icon('ChevronDown',16)}
           </button>
         </div>
       </header>
@@ -96,7 +102,7 @@ export function accountBody(app) {
   const {user, tenant, role} = app.session;
   return `<div class="account-card"><span class="avatar">${html(initials(user.name))}</span>
       <div><strong data-testid="account-name">${html(user.name)}</strong><small data-testid="account-email">${html(user.email)}</small>
-      <small>${ROLE_LABELS[role]} · ${html(tenant.name)}</small></div></div>
+      <small>${html(app.session.role_label||ROLE_LABELS[role])} · ${html(tenant.name)}</small></div></div>
     <div class="quick menu-quick">
       ${button('go','Preferências e notificações','Settings','quick-btn neutral','definicoes/conta')}
       ${app.demo ? button('demo-info','Opções da demonstração','Layers','quick-btn neutral') : button('manage-account','Email, palavra-passe e segurança','Shield','quick-btn neutral')}

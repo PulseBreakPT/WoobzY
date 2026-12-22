@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from authz import Principal, current_principal, forbid, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env
+from authz import Principal, current_principal, forbid, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env, principal_for_user
 from commercial import outstanding_cents_expr, outstanding_orders_filter
 from core import day, new_id, now_iso, db
 from operational import risk, rules
@@ -35,7 +35,7 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
         "late": await orders.count({**pending_delivery, "due_sort": {"$lt": today}}),
         "today": await orders.count({**pending_delivery, "due_date": today}),
         "week": await orders.count({**pending_delivery, "due_sort": {"$gte": today, "$lte": day(_tz(p), 6)}}),
-        "unassigned": await orders.count({**open_q, "assignee_id": None}),
+        "unassigned": await orders.count({"$and":[open_q,{"assignee_id":None}]}),
         "no_due": await orders.count({**pending_delivery, "due_date": None}),
         "closed_month": await orders.count({**scope, "is_closed": True, "closed_at": {"$gte": month}}),
         "created_month": await orders.count({**scope, "created_at": {"$gte": month}}),
@@ -150,7 +150,9 @@ async def scheduled_alerts():
         tenant = await db.tenants.find_one({"id": user["tenant_id"]}, {"_id": 0})
         if not tenant:
             continue
-        p = Principal(user["user_id"], user.get("email", ""), user.get("name", ""), effective_role(user.get("role")), user.get("team_id"), preferences, tenant, user.get("location_ids"))
+        p = principal_for_user(user, tenant)
+        if not p.can("order:read"):
+            continue
         await _deadline_alerts(p)
         from advanced import attention, date_age
         manager = p.role in ("admin", "manager")
@@ -189,7 +191,9 @@ async def scheduled_alerts():
 
 @router.get("/notifications")
 async def notifications(p: Principal = Depends(current_principal)):
-    if p.notify.get("deadlines", True) and p.can("order:read"):
+    if not p.can("order:read"):
+        return {"items":[],"unread":0}
+    if p.notify.get("deadlines", True):
         await _deadline_alerts(p)
     repo = p.repo("notifications")
     scope = {"user_id": p.user_id}
