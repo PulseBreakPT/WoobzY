@@ -16,6 +16,8 @@ test('payment suggestions distinguish first deposit, remaining balance and recor
 test('formats a note with channel and outcome, with optional text',()=>{
   assert.equal(contactAttemptNote('phone'),'Tentativa de contacto com o cliente · Telefone · Sem resposta');
   assert.match(contactAttemptNote('email','  Voltar amanhã.  '),/Email · Sem resposta\nVoltar amanhã\.$/);
+  assert.match(contactAttemptNote('sms','','reached'),/SMS · Contacto efetuado$/);
+  assert.throws(()=>contactAttemptNote('sms','','bad'),/resultado/);
 });
 test('rejects unknown channel and oversize observations',()=>{
   assert.throws(()=>contactAttemptNote('bad'),/Escolha o canal/);
@@ -27,7 +29,7 @@ test('hides the action without note permission and blocks a stale or unauthorize
   assert.equal(contactAttemptButton(app,order),'');
   await assert.rejects(orderContactForms['order-contact-attempt-save'](app,{}, {order_id:'a',channel:'phone'}),/Abra novamente/);
   app.can=()=>true;
-  assert.match(contactAttemptButton(app,order),/Registar tentativa sem resposta/);
+  assert.match(contactAttemptButton(app,order),/Registar contacto/);
   await assert.rejects(orderContactForms['order-contact-attempt-save'](app,{}, {order_id:'outro',channel:'phone'}),/Abra novamente/);
 });
 test('opens a deliberate form carrying a safe immutable order identifier',()=>{

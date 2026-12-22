@@ -14,6 +14,14 @@ test('shows only attempt metadata, safe text and link to the order',()=>{
 });
 test('shows an honest empty state rather than a disabled or broken action',()=>{
   const text=customerContactHistory('Cliente',{items:[]});
-  assert.match(text,/Não há tentativas sem resposta nas encomendas visíveis/);
+  assert.match(text,/Não há contactos registados nas encomendas visíveis/);
   assert.doesNotMatch(text,/Abrir encomenda/);
+});
+
+test('shows reached and pending outcomes without surfacing an internal observation',()=>{
+  const text=customerContactHistory('Cliente',{items:[{channel:'Telefone',result:'Contacto efetuado',order_id:'a'},
+    {channel:'Email',result:'A aguardar resposta',order_id:'b',text:'Oculto'}]});
+  assert.match(text,/Telefone · Contacto efetuado/);
+  assert.match(text,/Email · A aguardar resposta/);
+  assert.doesNotMatch(text,/Oculto/);
 });

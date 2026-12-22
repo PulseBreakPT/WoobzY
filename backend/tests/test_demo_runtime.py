@@ -407,6 +407,13 @@ def run(root):
     assert attempt["channel"] == "Telefone" and attempt["number"] == contact_order["number"]
     assert attempt["order_id"] == contact_order["id"]
     assert "Observação reservada" not in str(attempt)
+    assert attempt["result"] == "Sem resposta"
+    a.send(contact_route, "POST", {"text":"Tentativa de contacto com o cliente · Email · A aguardar resposta\nNota privada"})
+    a.send(contact_route, "POST", {"text":"Tentativa de contacto com o cliente · Presencial · Contacto efetuado"})
+    a.send(contact_route, "POST", {"text":"Tentativa de contacto com o cliente · Telefone · Resultado estranho"})
+    latest = a.send(customer_route)["items"]
+    assert {e["result"] for e in latest} == {"Sem resposta","A aguardar resposta","Contacto efetuado"}
+    assert "Nota privada" not in str(latest) and len(latest) == 3
     b.send(customer_route, error=404)
     from contact_attempts import attempt_channel
     assert attempt_channel("Tentativa de contacto com o cliente · SMS · Sem resposta\nExemplo") == "SMS"
