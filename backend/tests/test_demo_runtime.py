@@ -152,6 +152,17 @@ def run(root):
     action = {"expected_updated_at": quote["updated_at"]}
     order = a.send(convert, "POST", action)
     assert order["customer_contact"] == details and "valid_until" not in order
+    schedule_path = "/orders/" + order["id"]
+    draft = {**order, "due_date":"2026-12-24", "delivery_from":"10:00", "delivery_to":"12:30",
+             "expected_updated_at":order["updated_at"]}
+    a.send(schedule_path, "PUT", {**draft, "due_date":None}, error=422)
+    a.send(schedule_path, "PUT", {**draft, "delivery_to":"09:00"}, error=422)
+    a.send(schedule_path, "PUT", {**draft, "delivery_to":"24:00"}, error=422)
+    order = a.send(schedule_path, "PUT", draft)
+    assert (order["delivery_from"],order["delivery_to"]) == ("10:00","12:30")
+    assert a.send("/orders?due_from=2026-12-24&due_to=2026-12-24")["items"][0]["delivery_from"] == "10:00"
+    assert any("Janela horária" in e["text"] for e in a.send(schedule_path)["events"])
+
     assert a.send(convert, "POST", action)["id"] == order["id"]
     found = a.send("/quotes?state=converted&q=" + quote["number"])
     assert found["total"] == 1 and found["items"][0]["id"] == quote["id"]

@@ -1,3 +1,4 @@
+import {deliveryWindowLabel} from './order-delivery-window.js';
 import {canReportDamage} from './order-damage.js';
 import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {canCompleteOrder} from './order-completion.js';
@@ -97,6 +98,7 @@ function commitment(order, today, focus) {
     ${display ? `<strong>${date && (!secondary || display!==main) && phase!=='delivered' ? `<time datetime="${date}">${html(display)}</time>` : html(main)}</strong>` : ''}
     ${secondary && display===main ? `<time datetime="${date}">${html(secondary)}</time>` :
       completed ? `<small>Confirmado em ${html(dateTime(order.delivered_at))}</small>` : ''}
+    ${!order.delivery_completed && deliveryWindowLabel(order) ? `<small data-testid="order-delivery-window">Janela horária: ${html(deliveryWindowLabel(order))}</small>` : ''}
   </div>`;
 }
 

@@ -1,3 +1,4 @@
+import {deliveryWindowError} from './order-delivery-window.js';
 import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
 import {api, ApiError, query} from '../api.js';
@@ -55,6 +56,7 @@ function validateStep(app, form) {
   if (w.step === 0 && w.newCustomerOpen) throw new ApiError(422,'Guarde o novo cliente ou cancele a sua criação antes de continuar.');
   if (w.step === 1 && !totals(w.draft).valid) throw new ApiError(422,'Reveja os valores. O total não pode ser negativo nem ultrapassar 10 mil milhões de euros.');
   if (w.step === 1 && w.draft.items.some(item => !item.name.trim())) throw new ApiError(422,'Indique uma descrição para cada artigo.');
+  if (!w.quote && w.step>=2 && deliveryWindowError(w.draft)) throw new ApiError(422,deliveryWindowError(w.draft));
   if (!w.quote && w.step >= 2 && completionRequired(app.status(w.draft.status_id)) && !completionFromDraft(w.draft)) throw new ApiError(422,'Escolha um estado que não confirme a entrega. Registe primeiro as quantidades na ficha da encomenda.');
   return true;
 }
@@ -182,7 +184,7 @@ export async function saveOrder(app, element, _values, submitter) {
   const d=w.draft, amount=totals(d);
   const body={request_id:w.requestId,customer_contact:d.customer_contact || null,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:d.title.trim(),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
     items:d.items.map(({delivered_qty, ...item})=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price)})),total:amount.value,
-    status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{valid_until:d.valid_until || null}:{commercial_commitment:!!d.commercial_commitment})};
+    status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,...(w.quote?{valid_until:d.valid_until || null}:{commercial_commitment:!!d.commercial_commitment,delivery_from:d.delivery_from || null,delivery_to:d.delivery_to || null})};
   try {
     const saved=await api((w.quote?'/quotes':'/orders')+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});
     const success=w.quote ? 'Orçamento guardado.' : d.id ? 'Encomenda atualizada.' :

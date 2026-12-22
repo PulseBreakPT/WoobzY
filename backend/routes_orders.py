@@ -100,6 +100,8 @@ class OrderIn(BaseModel):
     priority_id: str
     assignee_id: Optional[str] = Field(None, max_length=64)
     due_date: Optional[str] = None
+    delivery_from: Optional[str] = Field(None, max_length=5)
+    delivery_to: Optional[str] = Field(None, max_length=5)
     delivery_required: Optional[bool] = None
     delivery_completed: Optional[bool] = None
     delivery_address: str = Field("", max_length=500)
@@ -380,7 +382,21 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         customer_contact = body.customer_contact.model_dump() if body.customer_contact else None
         if customer_contact and not any(customer_contact.values()):
             customer_contact = None
+    old_slot = old or {}
+    start = body.delivery_from if "delivery_from" in body.model_fields_set else old_slot.get("delivery_from")
+    end = body.delivery_to if "delivery_to" in body.model_fields_set else old_slot.get("delivery_to")
+    if body.due_date != old_slot.get("due_date") and not ({"delivery_from", "delivery_to"} & body.model_fields_set):
+        start = end = None
+    if start or end:
+        import re
+        clock = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
+        if not body.due_date or not re.fullmatch(clock, start or "") or not re.fullmatch(clock, end or ""):
+            raise HTTPException(422, "Indique a data e as duas horas da janela.")
+        if start >= end:
+            raise HTTPException(422, "A hora final tem de ser posterior à hora inicial no mesmo dia.")
     fields = {
+        "delivery_from": start or None,
+        "delivery_to": end or None,
         "customer_contact": customer_contact,
         "location_id": location_id or None,
         "title": body.title.strip(), "customer_id": customer["id"] if customer else None,
@@ -426,6 +442,9 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append("Compromisso comercial " + ("assinalado" if new.get("commercial_commitment") else "retirado"))
     if old.get("due_date") != new["due_date"]:
         lines.append(f"Prazo: {_date(old.get('due_date'))} → {_date(new['due_date'])}")
+    if (old.get("delivery_from"), old.get("delivery_to")) != (new.get("delivery_from"), new.get("delivery_to")):
+        slot = f'{new["delivery_from"]}–{new["delivery_to"]}' if new.get("delivery_from") and new.get("delivery_to") else "removida"
+        lines.append(f"Janela horária: {slot}")
     if old.get("customer_id") != new["customer_id"]:
         lines.append(f"Cliente: {names['customer'] or 'sem cliente'}")
     if old.get("customer_contact") != new.get("customer_contact"):
@@ -637,7 +656,7 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     if release_stock:
         text += " · Reservas de stock partilhado libertadas"
     tracked = ("status_id", "priority_id", "assignee_id", "due_date", "location_id",
-               "supplier_id", "customer_id", "delivery_completed", "commercial_commitment")
+               "supplier_id", "customer_id", "delivery_completed", "commercial_commitment", "delivery_from", "delivery_to")
     delta = {key: {"before": old.get(key), "after": fields[key]}
              for key in tracked if key in fields and fields[key] != old.get(key)}
     await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""),
@@ -682,7 +701,8 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
 
 async def _apply_status(p: Principal, old: dict, status: dict, *, origin="order_status"):
     keep = ("location_id", "title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
-            "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at")
+            "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at",
+            "delivery_from", "delivery_to", "customer_contact")
     fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
     fields.update(delivery_completed=bool(old.get("delivery_completed")), delivery_address=old.get("delivery_address", ""))
     customers = await _names(p, "customers", [old.get("customer_id")])

@@ -1,3 +1,4 @@
+import {deliveryWindowLabel} from './order-delivery-window.js';
 import {api, download, query} from '../api.js';
 import {badge, button, createButton, html, icon, moreActions, pageHeading} from '../ui.js';
 import {ago, duePeriod, dueText, initials, label, money} from '../model.js';
@@ -56,7 +57,7 @@ function upcoming(app, data) {
         `<time datetime="${html(order.due_date)}"><b>${date[0]}</b>${date[1]}</time>`}
       <span class="schedule-order"><small><b>${html(order.number)}</b> ${html(order.customer_name || 'Sem cliente')}</small>
         <strong>${html(order.title)}</strong></span>
-      <span class="schedule-state">${order.blocked ? badge('Bloqueada','red') : badge(status?.name || '',status?.tone)}<small>${period === 'late' ? icon('Clock3',13) : ''}${html(due)}</small></span>
+      <span class="schedule-state">${order.blocked ? badge('Bloqueada','red') : badge(status?.name || '',status?.tone)}<small>${period === 'late' ? icon('Clock3',13) : ''}${html(due)}${deliveryWindowLabel(order)?' · '+html(deliveryWindowLabel(order)):''}</small></span>
       <span class="schedule-price">${money(order.total)}</span>${icon('ChevronRight',16)}
     </button>`;
   }).join('');
