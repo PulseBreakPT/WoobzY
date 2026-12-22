@@ -80,3 +80,5 @@ Em **Definições → Dados**, «Verificar cópia lógica» analisa um JSON v1 n
 A edição dos diretórios de clientes e fornecedores compara a versão aberta com a versão guardada. Em conflito, preserva a versão mais recente e não reaplica o formulário automaticamente.
 
 A deteção de encomendas semelhantes continua ativa na criação e nas alterações de título, referência ou cliente. Alterações apenas de prazo, janela horária ou outras informações operacionais não exigem confirmação de duplicado.
+
+O verificador local das cópias sinaliza quantidades, prazos, janelas horárias e movimentos financeiros estruturalmente incompatíveis. Não reconcilia saldos históricos nem valida restauro.
