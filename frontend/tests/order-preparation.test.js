@@ -86,3 +86,11 @@ test('picking groups nearby location labels in natural order without modifying t
   assert.match(text,/Ordenado pela localização registada/);
   assert.deepEqual([...text.matchAll(/prep-check-(\d)/g)].map(match=>+match[1]),[5,2,3,0,1,4]);
 });
+
+test('offers one reversible view control when there are multiple available lines',()=>{
+  const line={qty:3,received_qty:2};
+  assert.doesNotMatch(preparationDialog({items:[line]}),/preparation-toggle/);
+  const text=preparationDialog({items:[line,line]});
+  assert.match(text,/data-act="preparation-toggle".*aria-pressed="false"/);
+  assert.equal((text.match(/data-preparation-row/g)||[]).length,2);
+});
