@@ -3,6 +3,7 @@ import {html} from '../ui.js';
 import {form,textField} from './shared.js';
 import {orderCompletionActions,orderCompletionForms} from './order-completion.js';
 import {orderContactActions,orderContactForms} from './order-contact-attempt.js';
+import {orderCargoActions,orderCargoForms} from './order-cargo.js';
 import {orderSummaryActions} from './order-summary.js';
 import {orderCancellationActions,orderCancellationForms} from './order-cancellation.js';
 import {orderCommunicationActions} from './order-communication.js';
@@ -53,6 +54,7 @@ export default {
     ...orderContactActions,
     ...orderDamageActions,
     ...orderSummaryActions,
+    ...orderCargoActions,
     'status-choose': statusChooser,
     'order-line-filter': changeLineFilter,
     'order-preparation'(app,el) {
@@ -136,6 +138,7 @@ export default {
     ...orderCancellationForms,
     ...orderCompletionForms,
     ...orderContactForms,
+    ...orderCargoForms,
     ...orderDamageForms,
     'order-filter': (app, el, data) => {
       if (data.due_from && data.due_to && data.due_from > data.due_to) {

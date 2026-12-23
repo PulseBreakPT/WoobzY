@@ -1,3 +1,4 @@
+import {cargoButton} from './order-cargo.js';
 import {extraFacts, extraTools} from './order-extras.js';
 import {lineSubtotal,lineRoundingNote} from './order-wizard-model.js';
 import {deliveryWindowLabel} from './order-delivery-window.js';
@@ -200,6 +201,7 @@ export function orderDetail(app) {
     toolGroup('Combinar com o cliente',[...client.ask,...client.files,...client.talk]),
     toolGroup('Organizar encomenda',[
       ...flow.arrange,
+      cargoButton(app,order),
       canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
       app.can('order:create') ? button('order-template','Duplicar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
       !app.demo && app.can('order:assign') && canAct && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : ''
