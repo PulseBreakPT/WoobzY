@@ -73,7 +73,9 @@ export default function ClerkAuthProvider({ children }) {
     let cancelled = false;
     const load = async (attempt = 0) => {
       try {
-        const cfg = await (await fetch(`${BACKEND_URL}/api/clerk/config`)).json();
+        // Sem rede não há início de sessão; a demonstração, que não o tem, abre com o que ficou guardado.
+        const reply = await fetch(`${BACKEND_URL}/api/clerk/config`).catch(error => { if (localStorage.getItem("cais.demo.v1") && navigator.onLine === false) return null; throw error; });
+        const cfg = reply ? await reply.json() : { demo: true, enabled: false };
         if (cfg.maintenance && !cancelled) return setUnavailable(true);
         if (cfg.enabled || cfg.demo === true) {
           if (cancelled) return;

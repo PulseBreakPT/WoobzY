@@ -15,6 +15,7 @@ export default function Workspace() {
   useEffect(() => {
     bootOpen();
     return mountApp(host.current, {
+      userId: user?.id,
       getToken: () => session.current.getToken(),
       signOut: () => session.current.signOut({ redirectUrl: "/sign-in" }),
       openAccount: () => session.current.clerk.openUserProfile(),

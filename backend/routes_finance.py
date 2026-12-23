@@ -7,7 +7,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
-from typing import Literal, Optional
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query

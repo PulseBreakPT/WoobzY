@@ -1,3 +1,4 @@
+import {cameraAvailable} from '../scanner.js';
 import {deliveryWindowFields, deliveryWindowLabel} from './order-delivery-window.js';
 import {orderContactFields, orderContactName} from './order-customer-contact.js';
 import {isCancellationStatus} from './order-cancellation.js';
@@ -56,9 +57,10 @@ function linesSection(app) {
   const w = app.orderWizard, d = w.draft, fields = app.session.tenant.fields;
   if (!fields.items) return `<section class="order-lines">${fields.total ? field('total','Valor total (€)',d.total,'type="number" min="0" max="10000000000" step="0.01" data-input="order-live"') : ''}</section>`;
   return `<section class="order-lines" aria-labelledby="order-lines-title">
-    <div class="order-lines-head"><h3 id="order-lines-title">Artigos</h3><p>Escreva o EAN ou a designação e escolha o artigo. O PVP entra sozinho.</p></div>
+    <div class="order-lines-head"><h3 id="order-lines-title">Artigos</h3><p>Escreva o EAN ou a designação e escolha o artigo. O PVP entra sozinho.</p>${cameraAvailable() ? button('order-scan','Ler com a câmara','Camera','secondary') : ''}</div>
     ${w.manualTotal ? `<div class="wizard-notice blue" data-testid="wizard-manual-total">${icon('CircleHelp',20)}<div><strong>Este pedido tem ${money(d.total)} registados sem artigos.</strong><p>Assim que juntar o primeiro artigo, o total passa a ser a soma da tabela.</p></div></div>` : ''}
     ${itemTable(app)}
+    <div id="order-related" class="sale-related" aria-live="polite"></div>
     <div class="order-adjust"><label>Desconto na encomenda (%)<input name="discount_pct" value="${html(d.discount_pct ? numberText(d.discount_pct) : '')}" inputmode="decimal" maxlength="6" placeholder="0" autocomplete="off" data-input="order-live" data-testid="input-discount_pct"></label></div>
     <div id="wizard-line-rounding-note" role="status">${lineRoundingNote(d.items)}</div>
   </section>`;

@@ -1,7 +1,8 @@
+import {openScanner} from '../scanner.js';
 import {deliveryWindowError} from './order-delivery-window.js';
 import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
-import {focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
+import {addProduct, focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
 import {api, ApiError, query} from '../api.js';
 import {html, loading} from '../ui.js';
 import {shift} from '../model.js';
@@ -117,8 +118,31 @@ function sync(app) {
   refresh('order-notices',notices(app));
   refresh('wizard-line-rounding-note',lineRoundingNote(w.draft.items));
   refresh('order-more-summary',html(moreSummary(app)));
-  showPlan(app);
+  showPlan(app); suggestRelated(app);
   if (form.elements.title) form.elements.title.placeholder = titleSuggestion(w.draft) || 'Preenchido a partir dos artigos';
+}
+// O que costuma ir junto com os artigos já escolhidos.
+let asking;
+function suggestRelated(app) {
+  const w = app.orderWizard, ids = [...new Set((w.rows || []).map(row => row.product_id).filter(Boolean))].slice(0,20).join(',');
+  if (w.relatedFor === ids) return;
+  w.relatedFor = ids;
+  clearTimeout(asking);
+  if (!ids) return refresh('order-related','');
+  asking = setTimeout(async () => {
+    try {
+      const {items} = await api('/sales/related' + query({ids}));
+      if (app.orderWizard !== w || w.relatedFor !== ids) return;
+      w.related = items;
+      refresh('order-related',items.length ? `<h3>Costuma ir junto</h3><div class="chip-row">${items.map(r => button('order-related',`${r.name} · ${money(r.price)}`,'Plus','chip',r.id)).join('')}</div>` : '');
+    } catch { /* são só sugestões */ }
+  },600);
+}
+async function productById(app, id) {
+  const known = app.orderWizard.products.find(p => p.id === id);
+  if (known) return known;
+  const item = app.orderWizard.related?.find(r => r.id === id);
+  return item ? (await api('/products' + query({q:item.name,limit:5}))).items.find(p => p.id === id) : null;
 }
 function showPlan(app) {
   const draw = () => { if (app.orderWizard && currentForm()) refresh('order-plan',planView(app)); };
@@ -211,6 +235,15 @@ export const editorActions = {
   },
   'order-step'(app,el) { const target=Number(el.dataset.value), now=app.orderWizard?.step || 0; if (target<now) { capture(app,currentForm()); showStep(app,target); } else if (target>now) moveTo(app,target); },
   'order-item-find'(app,el) { openFinder(app,rowFromAction(app,el),el); },
+  async 'order-related'(app,el) { const product = await productById(app,el.dataset.value); if (product) { const row = addProduct(app,product,() => sync(app)); if (row) focusCell(row,'qty'); } },
+  'order-scan': app => openScanner({title:'Ler artigos da encomenda',onCode:async code => {
+    const w = app.orderWizard;
+    let product = w.products.find(p => p.ean13 === code);
+    if (!product && w.products.length >= 500) product = await api('/product-lookup' + query({ean13:code})).then(d => d.matches[0],() => null);
+    if (!product) return {ok:false,title:'Artigo desconhecido',detail:`${code} não está no catálogo`};
+    const row = addProduct(app,product,() => sync(app));
+    return row ? {ok:true,title:product.name,detail:`Quantidade ${numberText(row.qty)}`} : {ok:false,title:'A encomenda está cheia',detail:'São 100 linhas no máximo'};
+  }}),
   'order-item-code'(app,el) { giveCode(app,rowFromAction(app,el),() => sync(app)); },
   'order-item-remove'(app,el) { removeRow(app,rowFromAction(app,el)); sync(app); },
   'order-item-more'(app,el) { toggleMore(app,rowFromAction(app,el),el); },

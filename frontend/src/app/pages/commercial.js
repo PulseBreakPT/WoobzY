@@ -8,7 +8,7 @@ import {openOrderEditor} from './order-editor.js';
 
 const states={draft:'Em preparação',converting:'Conversão pendente',converted:'Convertido',cancelled:'Cancelado'};
 const tones={draft:'blue',converting:'amber',converted:'green',cancelled:'neutral'};
-const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro',credit:'Crédito do cliente'};
+const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',mbway:'MB Way',multibanco:'Multibanco',other:'Outro',credit:'Crédito do cliente'};
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
   const active=f.state || '', filters=Boolean(active || f.q);
@@ -32,7 +32,7 @@ export function quoteList(app) {
 }
 export function quoteDetail(app) {
   const q=app.quoteDetail, editable=q.can_edit && q.state==='draft';
-  const tools = button('quote-pdf','Descarregar PDF','Download','secondary',q.id) +
+  const tools = button('client-area',q.state === 'draft' ? 'Aceitação pelo cliente' : 'O que o cliente vê','Eye','secondary','quote',q.id) + button('quote-pdf','Descarregar PDF','Download','secondary',q.id) +
     (editable && !q.valid_until ? button('quote-validity-edit','Definir validade','CalendarDays','secondary') : '') +
     (editable ? button('quote-edit','Editar','SquarePen')+button('quote-cancel','Cancelar orçamento','X','text-btn') : '');
   const action = editable && q.validity_expired ? button('quote-validity-edit','Rever validade','CalendarDays','primary') :

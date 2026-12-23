@@ -154,3 +154,10 @@ dialog .bone-head{display:none}
 @media (forced-colors:active){.badge,.btn,.check-line{border:1px solid ButtonText}[aria-pressed=true],[aria-current]{outline:2px solid Highlight;outline-offset:-2px}}
 @media (max-width:640px){main .queue-tools>.period-switch{width:auto;max-width:none;margin-right:calc(-1*var(--page-pad));border-radius:var(--r-md) 0 0 var(--r-md)}}
 @media (pointer:coarse){.period-switch button,.ui-select-option,.picker-calendar button{min-height:44px}}
+
+/* Escolha única em linha: período, estado, vista. */
+.segments{display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%;padding:4px;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
+.segment.btn{min-height:38px;padding:6px 16px;border:0;border-radius:var(--r-md);background:none;color:var(--second);font-size:var(--t-md);font-weight:600;box-shadow:none}
+.segment.btn:hover{background:var(--hover)}
+.segment.btn.active{background:var(--deck);color:var(--yellow)}
+@media (pointer:coarse){.segment.btn{min-height:44px}}

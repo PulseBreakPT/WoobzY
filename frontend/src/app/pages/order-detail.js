@@ -1,3 +1,4 @@
+import {extraFacts, extraTools} from './order-extras.js';
 import {lineSubtotal,lineRoundingNote} from './order-wizard-model.js';
 import {deliveryWindowLabel} from './order-delivery-window.js';
 import {canReportDamage} from './order-damage.js';
@@ -192,7 +193,7 @@ export function orderDetail(app) {
     const contents=actions.filter(Boolean).join('');
     return contents ? `<section class="order-tool-group" aria-label="${label}"><h3>${label}</h3>${contents}</section>` : '';
   };
-  const flow = flowTools(app);
+  const flow = flowTools(app), extra = extraTools(app);
   const tools = [
     toolGroup('Organizar encomenda',[
       ...flow.arrange,
@@ -205,6 +206,7 @@ export function orderDetail(app) {
       app.can('order:read') ? button('order-summary-open','Gerar resumo','FileText','secondary',order.id,'','aria-haspopup="dialog"') : '',
       !app.demo && order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : ''
     ]),
+    toolGroup('Pagamento e pós-venda',[...extra.money,...extra.after]),
     toolGroup('Encerrar ou remover',[
       ...flow.solve,
       focus?.code!=='close' && canCompleteOrder(app,order) ? button('order-complete-open','Concluir encomenda','Check','secondary',order.id,'','aria-haspopup="dialog"') : '',
@@ -248,7 +250,7 @@ export function orderDetail(app) {
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
       <div class="section-heading"><h2>Dados da encomenda</h2></div>
-      <dl class="detail-grid">${info.map(([name,value,contact])=>`<div><dt>${html(name)}</dt><dd>${contact ? contactFactValue(name,value) : html(value ?? '—') || '—'}</dd></div>`).join('')}${quoteLink}</dl>
+      <dl class="detail-grid">${info.map(([name,value,contact])=>`<div><dt>${html(name)}</dt><dd>${contact ? contactFactValue(name,value) : html(value ?? '—') || '—'}</dd></div>`).join('')}${quoteLink}${extraFacts(order)}</dl>
     </section>`
   };
   const sections = detailSections(order,Object.keys(stages).filter(key=>stages[key]),focus);

@@ -5,10 +5,12 @@ import {initials, ROLE_LABELS} from './model.js';
 export const nav = {
   inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], entregas:['Entregas','MapPin'], compras:['Compras','Truck'], clientes:['Clientes','Contact'],
   fornecedores:['Fornecedores','Building2'], produtos:['Produtos','Tag'], stock:['Stock','Box'], servicos:['Serviços','Wrench'], equipa:['Equipa','Users'],
+  balcao:['Balcão','Store'], posvenda:['Pós-venda','LifeBuoy'], reposicao:['Reposição','RefreshCw'], contas:['Contas','Wallet'], analise:['Análise','ChartNoAxesColumn'],
   definicoes:['Definições','Settings']
 };
-const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read'};
-export const canPage=(app,key)=>!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
+const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read',balcao:'order:create',posvenda:'order:read',reposicao:'catalog:read',contas:'payment:manage',analise:'order:read'};
+const strict={balcao:true,contas:true};
+export const canPage=(app,key)=>strict[key.split('/')[0]]&&app.session&&!app.can(pagePermissions[key.split('/')[0]])?false:!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
 // Entre as páginas permitidas abre-se primeiro a de uso mais geral.
 export const firstPage=app=>['inicio','encomendas','clientes',...Object.keys(nav)].find(key=>canPage(app,key))||'definicoes';
 const active = on => on ? ' active' : '';
@@ -28,9 +30,10 @@ function sideMenu(app) {
   const dark = theme==='dark';
   const group=(title,keys)=>{const links=keys.map(link).join('');return links?`<div class="group"><div class="section-label">${title}</div>${links}</div>`:'';};
   return `<nav class="links" aria-label="Navegação principal">
-      ${group('Trabalho diário',['inicio','encomendas','orcamentos','entregas','compras'])}
-      ${group('Clientes e catálogo',['clientes','fornecedores','produtos','servicos','stock'])}
-      ${group('Equipa e gestão',['equipa'])}
+      ${group('Trabalho diário',['inicio','balcao','encomendas','orcamentos','entregas'])}
+      ${group('Clientes',['clientes','contas','posvenda'])}
+      ${group('Catálogo e compras',['produtos','servicos','stock','reposicao','compras','fornecedores'])}
+      ${group('Equipa e gestão',['analise','equipa'])}
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}
         ${button('theme',dark?'Modo claro':'Modo escuro',dark?'Sun':'Moon','nav-link theme-toggle','','',`aria-label="Modo escuro" title="Alternar tema" aria-pressed="${dark}"`)}
@@ -117,6 +120,9 @@ export function quickBody(app) {
     </button>
     <button type="button" data-act="quote-new" data-testid="quote-new-quick">
       ${icon('FileText',24)}<strong>Novo orçamento</strong>${icon('ArrowUpRight',17)}
+    </button>
+    <button type="button" data-act="go" data-value="balcao" data-testid="sale-quick">
+      ${icon('Store',24)}<strong>Venda ao balcão</strong>${icon('ArrowUpRight',17)}
     </button>
   </div>` : '';
   const row = (key,title,ic) => `<button type="button" data-act="catalog-new" data-value="${key}" data-testid="catalog-new-${key}-quick">

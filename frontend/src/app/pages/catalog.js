@@ -90,6 +90,7 @@ async function editor(app, page, id = '') {
   if (page==='clientes' && id && app.can('payment:manage') && app.can('order:read')) content+=button('catalog-debt','Ver saldo por receber','FileText','secondary','clientes',id);
   if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
+  if (page==='clientes' && id && app.can('order:read')) content+=button('client-area','Área do cliente','Eye','secondary','customer',id);
   if (extra.length) content+=`<div class="heading-actions sheet-actions">${extra.join('')}</div>`;
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`,'record-dialog');
 }
@@ -275,6 +276,15 @@ export default {
       },
       'catalog-new': (app, el) => openEntries(app, el.dataset.value),
       'catalog-edit': (app, el) => editor(app, el.dataset.value, el.dataset.id),
+      // Abre a ficha de um artigo a partir de outra página, já com a promoção à vista.
+      async 'idle-promo'(app, el) {
+        const item = app.replenish.data.items.find(row => row.id === el.dataset.id);
+        Object.assign(state(app,'produtos'),{q:item.sku || item.name,offset:0,archived:false,category:''});
+        await app.go('produtos');
+        await editor(app,'produtos',item.id);
+        const box = document.querySelector('#catalog-save [data-repeat="x_promotions"]');
+        if (box) { box.closest('details').open = true; box.querySelector('[data-act="repeat-add"]').click(); }
+      },
       'catalog-debt'(app,el) {
         if (app.ui.page!=='clientes' || !app.can('order:read') || !app.can('payment:manage')) return;
         const item=state(app,'clientes').items.find(row=>row.id===el.dataset.id);

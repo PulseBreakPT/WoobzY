@@ -21,6 +21,7 @@ import "./styles/records.css";
 import "./styles/dialogs.css";
 import "./styles/wizard.css";
 import "./styles/operations.css";
+import "./styles/desk.css";
 import "./styles/public.css";
 
 // Depois do início de sessão, o ecrã de abertura cobre a espera pela aplicação.
@@ -28,8 +29,20 @@ function Opening() { useEffect(bootOpen, []); return null; }
 
 document.getElementById("icons").innerHTML = sprite;
 
+const clientToken = window.location.hash.startsWith("#cliente/") ? window.location.hash.slice(9) : "";
+// Abre sem rede e atualiza-se sozinha quando há.
+if (import.meta.env.PROD && "serviceWorker" in navigator) window.addEventListener("load", async () => {
+  try {
+    await navigator.serviceWorker.register("/sw.js");
+    const { active } = await navigator.serviceWorker.ready;
+    // A primeira visita carregou antes de haver quem guardasse: entrega-se a lista do que já foi usado.
+    setTimeout(() => active.postMessage([...new Set(performance.getEntriesByType("resource").map(entry => entry.name.split("#")[0]).filter(name => name.startsWith(location.origin + "/assets/")))]), 3000);
+  } catch { /* sem isto a aplicação funciona na mesma, só não abre sem rede */ }
+});
+
 const portalToken = window.location.hash.startsWith("#portal/") ? window.location.hash.slice(8) : "";
-createRoot(document.getElementById("root")).render(portalToken ? <Portal token={portalToken}/> :
+if (clientToken) import("./app/public-client-area.js").then(area => area.mountPublicClientArea(document.getElementById("root"), clientToken));
+else createRoot(document.getElementById("root")).render(portalToken ? <Portal token={portalToken}/> :
   <BrowserRouter>
     <ClerkAuthProvider>
       <Routes>

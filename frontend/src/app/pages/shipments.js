@@ -3,6 +3,8 @@ import {api, blob, query} from '../api.js';
 import {badge, button, empty, field, html, icon, moreActions, pageHeading, select} from '../ui.js';
 import {dateTime, label, quantity, shift, orderLabel} from '../model.js';
 import {checkbox, form, recordList, textarea, textField} from './shared.js';
+import {contactLinks} from '../contact.js';
+import {discard, pending, remember, recall, sendOrKeep, waitingFor} from '../offline.js';
 import {cents, day, euro, facts, moneyField, note, quantityLines, readQuantities, tabs, uid} from './kit.js';
 
 const TONES = {scheduled:'blue',preparing:'amber',ready:'green',out:'amber',done:'green',failed:'red',cancelled:'neutral'};
@@ -21,15 +23,17 @@ function find(app, id) {
 const owed = (app, s) => s.outstanding_cents ?? (app.orderDetail?.order.id === s.order_id ? app.orderDetail.order.payment?.outstanding_cents : 0) ?? 0;
 
 function steps(app, s) {
-  if (!canAct(app,s)) return ['',''];
+  if (!canAct(app,s) || waitingFor(app,s.id)) return ['',''];
   const go = (state,title,symbol,style = 'secondary') => button('ship-state',title,symbol,style,state,s.id);
   if (s.state === 'failed') return [go('scheduled','Voltar a tentar','RotateCcw','primary'),go('cancelled','Desistir desta entrega','X')];
   if (!LIVE.includes(s.state)) return ['',''];
   const finish = button('ship-done',s.kind === 'delivery' ? 'Entregue' : 'Levantado','Check',s.state === 'out' || s.kind === 'pickup' && s.state === 'ready' ? 'primary' : 'secondary','',s.id);
+  const way = s.phone || s.email || s.kind === 'delivery' ? button('ship-way',s.eta ? 'Avisar de novo' : 'A caminho','Send',s.state === 'out' ? 'secondary' : 'primary','',s.id) : '';
   const main = s.kind === 'delivery'
-    ? s.state === 'out' ? finish + button('ship-fail','Não foi possível','X','secondary','',s.id) : go('out','Saiu para entrega','Truck','primary')
+    ? s.state === 'out' ? finish + way + button('ship-fail','Não foi possível','X','secondary','',s.id) : way
     : s.state === 'ready' ? finish : go('ready','Está pronto','Check','primary');
   const more = [button('ship-edit','Data, pessoa e instruções','CalendarDays','secondary','',s.id),
+    s.kind === 'delivery' && s.state !== 'out' ? go('out','Saiu, sem avisar o cliente','Truck') : '',
     s.state === 'scheduled' ? go('preparing','Começar a preparar','ListChecks') : '',
     s.kind === 'delivery' && s.state !== 'out' ? finish + button('ship-fail','Registar tentativa falhada','TriangleAlert','secondary','',s.id) : '',
     s.kind === 'pickup' ? button('ship-code','Ver código','Eye','secondary','',s.id) + (s.state === 'ready' ? button('ship-extend','Guardar mais dias','Clock3','secondary','',s.id) : '') : '',
@@ -37,13 +41,15 @@ function steps(app, s) {
   return [main,more];
 }
 export function shipmentCard(app, s, {order = false, stop = 0, hours = false} = {}) {
-  const [main,more] = steps(app,s), last = s.attempts?.at(-1), late = LIVE.includes(s.state) && s.date && s.date < app.clock.date;
+  const [main,more] = steps(app,s), kept = waitingFor(app,s.id), last = s.attempts?.at(-1), late = LIVE.includes(s.state) && s.date && s.date < app.clock.date;
   return `<article class="ship-card" data-state="${s.state}" data-testid="shipment-${html(s.id)}">
     <header>${stop ? `<span class="ship-stop" aria-label="Paragem ${stop}">${stop}</span>` : `<span class="record-symbol">${icon(s.kind === 'delivery' ? 'Truck' : 'Store',20)}</span>`}
       <div><small>${html(noun(s))} ${html(s.number)}</small><strong>${html(order ? s.customer_name || 'Sem cliente' : slot(s))}</strong></div>${badge(s.state_name,TONES[s.state])}</header>
     <ul class="ship-lines" aria-label="Artigos">${s.lines.map(line => `<li><span>${html(line.name)}${line.position ? ` <small>${html(line.position)}</small>` : ''}</span><b>${quantity(line.qty)}</b></li>`).join('')}</ul>
     <div class="ship-info">
       ${order ? `<span class="ship-when${late ? ' due-late' : ''}">${icon(hours ? 'Clock3' : 'CalendarDays',15)}${html(hours ? (s.from ? `${s.from}–${s.to}` : 'Sem hora marcada') : slot(s))}</span>` : ''}
+      ${s.eta && s.state === 'out' ? `<span class="ship-when">${icon('Clock3',15)}Chega por volta das ${html(s.eta)}</span>` : ''}
+      ${kept ? `<span class="${kept.error ? 'due-late' : 'ship-when'}">${icon('WifiOff',15)}${html(kept.error ? `Não foi aceite: ${kept.error}` : `${kept.label}. Segue quando houver rede.`)}</span>` : ''}
       ${s.address ? `<a href="${mapLink(s.address)}" target="_blank" rel="noreferrer">${icon('MapPin',15)}${html(s.address)}</a>` : ''}
       ${s.phone && order ? `<a href="tel:${encodeURIComponent(s.phone)}">${icon('Phone',15)}${html(s.phone)}</a>` : ''}
       ${s.instructions ? `<span>${icon('MessageSquare',15)}${html(s.instructions)}</span>` : ''}
@@ -55,7 +61,7 @@ export function shipmentCard(app, s, {order = false, stop = 0, hours = false} = 
       ${s.proof ? `<span>${icon('CircleCheck',15)}${html(s.proof.name)}${s.proof.relation ? ` (${html(s.proof.relation)})` : ''} · ${dateTime(s.proof.at)}</span>` : ''}
       ${s.cancel_reason ? `<span>${icon('X',15)}${html(s.cancel_reason)}</span>` : ''}
     </div>
-    <footer>${main}${order ? button('go','Encomenda','ArrowUpRight','text-btn','encomendas/' + s.order_id,s.id,`aria-label="Abrir a encomenda ${html(s.number)}"`) : ''}
+    <footer>${kept?.error ? button('ship-forget','Rever entrega','RotateCcw','primary','',s.id) : ''}${main}${order ? button('go','Encomenda','ArrowUpRight','text-btn','encomendas/' + s.order_id,s.id,`aria-label="Abrir a encomenda ${html(s.number)}"`) : ''}
       ${s.proof && (s.proof.signature || s.proof.has_photo) ? button('ship-proof','Ver prova','Eye','text-btn','',s.id) : ''}${moreActions(more,'Opções de ' + s.number)}</footer></article>`;
 }
 
@@ -128,7 +134,7 @@ function groups(app, items) {
   return [...people].map(([name,rows]) => {
     let stop = 0;
     const movable = rows.filter(s => LIVE.includes(s.state) && s.kind === 'delivery');
-    return `<section class="ship-group"><div class="section-heading"><h2>${html(name)}</h2><span class="dossier-section-count">${rows.length}</span></div><div class="ship-list">${rows.map(s => {
+    return `<section class="ship-group"><div class="section-heading"><h2>${html(name)}</h2><span class="dossier-section-count">${rows.length}</span>${movable.filter(s => s.address && canAct(app,s)).length > 1 ? button('ship-route','Otimizar rota','Route','text-btn',rows[0].assignee_id || '') : ''}</div><div class="ship-list">${rows.map(s => {
       const place = movable.indexOf(s);
       return `<div class="ship-slot">${shipmentCard(app,s,{order:true,hours:true,stop:place >= 0 ? ++stop : 0})}${movable.length > 1 && place >= 0 && canAct(app,s) ? `<div class="ship-order">${button('ship-move','','ChevronUp','icon-btn','up',s.id,`aria-label="Subir ${html(s.number)}" ${place ? '' : 'disabled'}`)}${button('ship-move','','ChevronDown','icon-btn','down',s.id,`aria-label="Descer ${html(s.number)}" ${place < movable.length - 1 ? '' : 'disabled'}`)}</div>` : ''}</div>`;
     }).join('')}</div></section>`;
@@ -157,12 +163,37 @@ function view(app) {
     forgotten:['CircleCheck','Nada esquecido','Todos os levantamentos estão dentro do prazo de guarda.'],failed:['CircleCheck','Sem decisões pendentes','Nenhuma entrega atingiu o máximo de tentativas.'],undated:['CalendarDays','Tudo marcado','Não há entregas à espera de data.'],history:['History','Sem histórico','As entregas terminadas ficam aqui.']}[which];
   const body = which === 'counter' ? counterView(app) : which === 'messages' ? messagesView(app) :
     data.items.length ? which === 'day' ? groups(app,data.items) : `<div class="ship-list${which === 'mine' ? ' is-mobile' : ''}">${data.items.map((s,index) => shipmentCard(app,s,{order:true,stop:which === 'mine' ? index + 1 : 0})).join('')}</div>` : waiting ? '' : empty(...none);
+  const stops = which === 'mine' || which === 'day' ? data.items.filter(s => s.kind === 'delivery' && LIVE.includes(s.state) && s.address && (which === 'mine' || canAct(app,s))) : [];
+  const away = data.savedAt ? note('amber','Sem ligação',`Está a ver as paragens guardadas às ${dateTime(data.savedAt)}. O que concluir fica guardado neste telemóvel.`) : '';
+  const waitingSend = pending(app).filter(row => !row.error).length, sending = waitingSend && !data.savedAt ? note('blue',`${waitingSend} ${waitingSend === 1 ? 'entrega por enviar' : 'entregas por enviar'}`,'Seguem sozinhas assim que houver rede.',button('ship-sync','Enviar agora','RefreshCw','secondary')) : '';
+  const route = which === 'mine' && stops.length ? `<div class="route-bar">${data.route ? `<p><strong>${data.route.km ? `${quantity(data.route.km)} km · ${data.route.minutes} min` : 'Ordenado por código postal'}</strong><small>${data.route.source === 'mapa' ? 'Percurso calculado com o trânsito habitual' : 'Sem mapa ligado, as paragens próximas ficam seguidas'}</small></p>` : ''}${stops.length > 1 && !data.savedAt ? button('ship-route','Otimizar rota','Route','secondary') : ''}<a class="btn primary" href="${html(routeLink(stops))}" target="_blank" rel="noreferrer" data-testid="ship-map">${icon('MapPin')}Abrir no mapa</a></div>` : '';
   const path = 'entregas' + (app.ui.params[0] && VIEWS[app.ui.params[0]] ? '/' + app.ui.params[0] : '');
   return pageHeading('Entregas',describe[which],'',{rail:tabs('Vistas de entregas',path,[['entregas','Plano do dia'],['entregas/minhas','As minhas'],['entregas/balcao','Balcão'],['entregas/levantar','Por levantar',counts.ready],['entregas/por-marcar','Por marcar',counts.undated],
-    ['entregas/esquecidos','Esquecidos',counts.forgotten,'amber'],['entregas/falhadas','Falhadas',counts.failed,'red'],['entregas/avisos','Avisos'],['entregas/historico','Histórico']])}) + list + body + (which === 'counter' || which === 'messages' ? '' : waiting);
+    ['entregas/esquecidos','Esquecidos',counts.forgotten,'amber'],['entregas/falhadas','Falhadas',counts.failed,'red'],['entregas/avisos','Avisos'],['entregas/historico','Histórico']])}) + away + sending + list + route + body + (which === 'counter' || which === 'messages' ? '' : waiting);
 }
 
+// Google Maps aceita até dez paragens numa ligação: a última é o destino.
+export function routeLink(stops) {
+  const list = stops.slice(0,10).map(s => s.address), end = list.at(-1), via = list.slice(0,-1);
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(end) + (via.length ? '&waypoints=' + encodeURIComponent(via.join('|')) : '');
+}
 const actions = {
+  async 'ship-route'(app,el) {
+    const person = el.dataset.value, stops = app.shipments.items.filter(s => s.kind === 'delivery' && LIVE.includes(s.state) && (current(app) === 'mine' || (s.assignee_id || '') === person));
+    const route = await api('/shipments/route',{method:'POST',body:{ids:stops.map(s => s.id)}});
+    await app.reload();
+    app.shipments.route = route; app.render();
+    app.toast(route.source === 'mapa' ? `Rota com ${quantity(route.km)} km.` : 'Paragens ordenadas por código postal.');
+  },
+  'ship-way'(app,el) {
+    const s = app.shipEdit = find(app,el.dataset.id);
+    if (!s) return;
+    const at = minutes => new Date(Date.now() + minutes * 60_000).toTimeString().slice(0,5);
+    app.pop('Avisar que vai a caminho',form('ship-way-send',`<p class="state-caption"><b>${html(s.customer_name || s.number)}</b>${s.address ? ' · ' + html(s.address) : ''}</p>${field('eta','Hora prevista de chegada',at(30),'type="time" required')}<div class="chip-row">${[[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 hora']].map(([m,title]) => button('ship-eta',title,'','chip',at(m),String(m))).join('')}</div>`,'Preparar aviso'));
+  },
+  'ship-eta'(app,el) { const input = el.closest('form').elements.eta; input.value = el.dataset.value; input.dispatchEvent(new Event('change',{bubbles:true})); },
+  async 'ship-sync'(app) { await app.syncOffline(); },
+  'ship-forget'(app,el) { app.confirm({title:'Rever esta entrega?',text:'O que ficou guardado sem rede é descartado e volta a poder registar a entrega.',label:'Rever',run:() => { discard(el.dataset.id); return app.reload(); }}); },
   'ship-new'(app,el) {
     const {order,shipments = []} = app.orderDetail, kind = el.dataset.value;
     if (!canShip(app,order)) return;
@@ -196,7 +227,7 @@ const actions = {
     app.pop(delivery ? 'Confirmar entrega' : 'Confirmar levantamento',form('ship-finish',`<p class="state-caption"><b>${html(s.number)}</b> · ${html(s.customer_name || '')}</p>
       ${delivery ? '' : field('code','Código do cliente','','inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 algarismos (opcional)"')}
       <div class="form-grid">${textField('name','Quem recebeu',s.authorized || s.customer_name || '',120,true)}${textField('relation','Relação com o cliente','',80)}</div>
-      ${due > 0 ? `<fieldset><legend>Pagamento</legend><p class="field-help">Falta receber ${euro(due)}.</p><div class="form-grid">${moneyField('paid','Valor cobrado agora (€)',delivery ? s.collect_cents || null : due)}${select('method','Meio',[['cash','Numerário'],['card','Cartão'],['transfer','Transferência'],['other','Outro']],'cash')}</div>${delivery ? '' : checkbox('confirm_unpaid','Entregar mesmo que fique valor por pagar')}</fieldset>` : ''}
+      ${due > 0 ? `<fieldset><legend>Pagamento</legend><p class="field-help">Falta receber ${euro(due)}.</p><div class="form-grid">${moneyField('paid','Valor cobrado agora (€)',delivery ? s.collect_cents || null : due)}${select('method','Meio',[['cash','Numerário'],['card','Cartão'],['mbway','MB Way'],['transfer','Transferência'],['other','Outro']],'cash')}</div>${delivery ? '' : checkbox('confirm_unpaid','Entregar mesmo que fique valor por pagar')}</fieldset>` : ''}
       <details class="other-details"><summary>O cliente recusou artigos ${icon('ChevronDown',16)}</summary>${quantityLines(rows,{name:'refused',label:'Recusado'})}${select('refused_action','O que acontece aos recusados',[['keep','Voltam e ficam por entregar'],['stock','Cancelar e ficar em stock'],['supplier','Cancelar e devolver ao fornecedor'],['loss','Cancelar por dano ou perda']],'keep')}</details>
       ${signatureBox()}<label>Fotografia (opcional)<input type="file" name="photo" accept="image/*" capture="environment" data-testid="input-photo"></label>`,delivery ? 'Confirmar entrega' : 'Confirmar levantamento'),'wide-dialog');
     bindSignature();
@@ -238,7 +269,15 @@ const actions = {
   'ship-day'(app,el) { app.shipDay = el.dataset.value; return app.reload(); },
   async 'message-mark'(app,el) { await api('/messages/' + encodeURIComponent(el.dataset.id),{method:'POST',body:{state:el.dataset.value}}); await app.reload(); app.toast(el.dataset.value === 'sent' ? 'Marcado como enviado.' : 'Aviso ignorado.'); }
 };
+// Entregar e falhar também funcionam sem rede; tudo o resto pede ligação.
+const deliver = (app, s, path, body, label) => sendOrKeep(app,{id:s.id,path:`/shipments/${encodeURIComponent(s.id)}/${path}`,body:{expected_updated_at:s.updated_at,...body},label});
+function keptNotice(app) { app.dismiss(); app.render(); app.toast('Sem rede. Ficou guardado e segue sozinho.'); }
 const forms = {
+  async 'ship-way-send'(app,el,data) {
+    const s = app.shipEdit, saved = await post(s,'on-my-way',{eta:data.eta}), m = saved.message;
+    await app.reload();
+    app.pop('Aviso pronto',`<p class="message-text preserve-lines" data-testid="way-text">${html(m?.body || `Chegamos por volta das ${data.eta}.`)}</p>${contactLinks({phone:s.phone,email:m?.channel === 'email' ? m.to : s.email,subject:m?.subject || app.session.tenant.name,text:m?.body || ''},'way')}<p class="field-help">A hora fica registada. Toque para abrir a mensagem já escrita.</p>`);
+  },
   async 'ship-save'(app,el,data) {
     const {order,kind,rows} = app.shipDraft, lines = readQuantities(rows,data).map(({id,qty}) => ({line_id:id,qty}));
     if (!lines.length) throw new Error('Indique pelo menos um artigo.');
@@ -253,13 +292,15 @@ const forms = {
   async 'ship-cancel'(app,el,data) { if (!data.reason.trim()) throw new Error('Indique o motivo.'); await post(app.shipEdit,'state',{state:'cancelled',reason:data.reason}); await done(app,noun(app.shipEdit) + (app.shipEdit.kind === 'delivery' ? ' cancelada.' : ' cancelado.')); },
   async 'ship-finish'(app,el,data) {
     const s = app.shipEdit, refused = readQuantities(app.shipRows,data,'refused').map(({id,qty}) => ({line_id:id,qty,action:data.refused_action}));
-    const result = await post(s,'done',{name:data.name,relation:data.relation || '',signature:data.signature || '',photo:await shrinkPhoto(el.elements.photo.files[0]),refused,paid_cents:cents(data.paid || '','Valor cobrado') || 0,method:data.method || 'cash',code:(data.code || '').trim(),confirm_unpaid:data.confirm_unpaid === 'on',request_id:app.shipRequest});
+    const {sent,result} = await deliver(app,s,'done',{name:data.name,relation:data.relation || '',signature:data.signature || '',photo:await shrinkPhoto(el.elements.photo.files[0]),refused,paid_cents:cents(data.paid || '','Valor cobrado') || 0,method:data.method || 'cash',code:(data.code || '').trim(),confirm_unpaid:data.confirm_unpaid === 'on',request_id:app.shipRequest},s.kind === 'delivery' ? 'Entrega guardada' : 'Levantamento guardado');
+    if (!sent) return keptNotice(app);
     await done(app,s.kind === 'delivery' ? 'Entrega confirmada.' : 'Levantamento confirmado.' ,{warnings:result.outstanding_cents > 0 ? [`Falta receber ${euro(result.outstanding_cents)}.`] : []});
   },
   async 'ship-failed'(app,el,data) {
     const reason = [data.why,data.detail.trim()].filter(Boolean).join(': ');
     if (!reason) throw new Error('Indique o motivo.');
-    const result = await post(app.shipEdit,'fail',{reason,...slotBody(data)});
+    const {sent,result} = await deliver(app,app.shipEdit,'fail',{reason,...slotBody(data)},'Tentativa guardada');
+    if (!sent) return keptNotice(app);
     await done(app,result.needs_decision ? 'Tentativa registada. Um gestor vai decidir.' : 'Tentativa registada.');
   },
   async 'ship-extended'(app,el,data) { await post(app.shipEdit,'extend',{days:Number(data.days)}); await done(app,'Prazo prolongado.'); },
@@ -271,7 +312,14 @@ export default {
     const which = current(app);
     if (which === 'counter') { app.counter ||= {q:'',items:null}; if (app.counter.q) app.counter.items = (await api('/counter' + query({q:app.counter.q}))).items; }
     const messages = which === 'messages' ? await api('/messages') : null;
-    const data = await api('/shipments' + query({view:['mine','counter','messages'].includes(which) ? 'day' : which,day:which === 'day' ? app.shipDay : '',mine:which === 'mine' ? 'true' : ''}));
+    let data;
+    try { data = await api('/shipments' + query({view:['mine','counter','messages'].includes(which) ? 'day' : which,day:which === 'day' ? app.shipDay : '',mine:which === 'mine' ? 'true' : ''}));
+      if (which === 'mine') remember(app,data);
+    } catch (error) {
+      const saved = error.status === 0 && which === 'mine' && recall(app);
+      if (!saved) throw error;
+      data = {...saved.data,savedAt:saved.at};
+    }
     if (isCurrent()) { app.shipments = data; if (messages) app.messages = messages; }
   },
   view, actions, forms,

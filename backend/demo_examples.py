@@ -38,7 +38,7 @@ async def populate_examples(tid):
         for item in items:
             product = products[item["product_id"]]
             item.update(line_id=new_id(), sku=product["sku"], ean13=product["ean13"], supplier_id=product["supplier_id"])
-            if done or seq == 4:
+            if done or seq in (4, 6, 9):
                 item.update(received_qty=item["qty"], delivered_qty=item["qty"] if done else 0,
                             received_at=stamp, received_on=stamp[:10], supplier_due=order["due_date"])
             elif seq == 1:
@@ -206,7 +206,9 @@ async def operations_examples(owner, location, now):
 
     driver = (await db.users.find_one({"name": "Tomás Reis"}) or owner)["user_id"]
     await plan(3, kind="delivery", date=today, start="14:00", end="16:00", assignee_id=driver, vehicle="Carrinha 1", instructions="Entregar na secretaria.")
-    await plan(6, kind="delivery", date=today, start="16:00", end="18:00", assignee_id=driver, vehicle="Carrinha 1")
+    await plan(5, kind="delivery", date=today, start="16:00", end="18:00", assignee_id=driver, vehicle="Carrinha 1")
+    for seq, start, end in ((9, "10:00", "12:00"), (6, "11:00", "13:00")):
+        await plan(seq, kind="delivery", date=today, start=start, end=end, assignee_id=owner["user_id"], vehicle="Carrinha 2")
     pickup = await plan(4, kind="pickup", date=today)
     await change_state(pickup["id"], StateIn(state="ready", expected_updated_at=pickup["updated_at"]), actor)
 

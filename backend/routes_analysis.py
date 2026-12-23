@@ -12,7 +12,6 @@ from authz import Principal, forbid, require
 from commercial import net_cents
 from core import valid_date
 from fulfil import today
-from inventory import SCALE
 from operational import normalized
 from planning import aging, change, cooling, plus
 from policy import euro, line_amount, margin_pct, policy

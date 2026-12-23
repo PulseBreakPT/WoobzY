@@ -17,7 +17,9 @@ function message(status, data) {
 }
 async function request(path, {method='GET', body, form}={}) {
   if (bridge.demoRequest) return bridge.demoRequest(path, {method, body, form});
-  const token = await bridge.getToken();
+  let token;
+  try { token = await bridge.getToken(); }
+  catch (error) { if (navigator.onLine === false) throw new ApiError(0, 'Sem ligação ao servidor. Verifique a internet e tente novamente.'); throw error; }
   const headers = {Authorization: 'Bearer ' + token};
   if (body) headers['Content-Type'] = 'application/json';
   let response;

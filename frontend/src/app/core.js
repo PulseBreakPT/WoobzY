@@ -20,6 +20,14 @@ import purchases from './pages/purchases.js';
 import stock from './pages/stock.js';
 import {kit} from './pages/kit.js';
 import settings from './pages/settings.js';
+import counterSale from './pages/counter-sale.js';
+import afterSales from './pages/after-sales.js';
+import replenish from './pages/replenish.js';
+import accounts from './pages/accounts.js';
+import analysis from './pages/analysis.js';
+import orderExtras from './pages/order-extras.js';
+import clientArea from './pages/client-area-dialog.js';
+import {forget, pending, savedSession, sync} from './offline.js';
 import onboarding from './pages/onboarding.js';
 
 const DENSITY_KEY = 'cais.orderDensity';
@@ -36,11 +44,12 @@ export function mountApp(host, bridge) {
   const abort = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
-    produtos:catalog.produtos, servicos:catalog.servicos, entregas:shipments, compras:purchases, stock, equipa:team, definicoes:settings};
-  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory, kit])];
+    produtos:catalog.produtos, servicos:catalog.servicos, entregas:shipments, compras:purchases, stock, equipa:team, definicoes:settings,
+    balcao:counterSale, posvenda:afterSales, reposicao:replenish, contas:accounts, analise:analysis};
+  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory, kit, orderExtras, clientArea])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
   let routeHash;
-  let timer, focusBefore, dirty = false, pending = null, sequence = 0, alive = true, logoRev = -1;
+  let timer, focusBefore, dirty = false, confirmed = null, sequence = 0, alive = true, logoRev = -1;
 
   const app = {
     host, bridge, demo: Boolean(bridge.demoRequest), api, session: null, members: [], teams: [], unread: 0, openCount: 0, logo: '', cache: {},
@@ -154,7 +163,7 @@ export function mountApp(host, bridge) {
     timer = setTimeout(() => { toastBox.classList.remove('visible'); toastBox.innerHTML = ''; }, 4200);
   }
   function dismiss() {
-    dirty = false; pending = null;
+    dirty = false; confirmed = null;
     unsaved.reset();
     if (modal.open) modal.close();
     modal.innerHTML = ''; modal.className = '';
@@ -176,7 +185,7 @@ export function mountApp(host, bridge) {
   }
   function confirm({title, text, label, run}) {
     pop(title, `<p class="paragraph">${html(text)}</p><div class="actions">${button('close','Cancelar','','secondary')}${button('confirm-run',label,'','primary')}</div>`);
-    pending = run;
+    confirmed = run;
   }
   function report(error, form) {
     const box = form?.querySelector('.form-error');
@@ -252,7 +261,7 @@ export function mountApp(host, bridge) {
       },
       close, stay: () => unsaved.resume(), discard: dismiss,
       retry: () => route(),
-      'confirm-run': async () => { const run = pending; pending = null; if (run) { await run(); } if (modal.open && !pending) dismiss(); },
+      'confirm-run': async () => { const run = confirmed; confirmed = null; if (run) { await run(); } if (modal.open && !confirmed) dismiss(); },
       'show-tools': (_, el) => pop(el.getAttribute('aria-label'), `<div class="tool-choices">${el.nextElementSibling.innerHTML}</div>`, 'tools-dialog'),
       'order-density': (_, el) => {
         app.ui.compactOrders = !app.ui.compactOrders;
@@ -284,13 +293,16 @@ export function mountApp(host, bridge) {
       'manage-account': () => { dismiss(); bridge.openAccount?.(); },
       'demo-info': () => {
         if (!app.demo) return;
-        pop('Sobre a demonstração', '<p class="paragraph">Use apenas dados fictícios. Cada navegador tem a sua cópia. As alterações são processadas no servidor e guardadas neste navegador por até 30 dias desde a última gravação. Se limpar os dados do site, perde a cópia.</p><p class="paragraph">Pode testar encomendas, pagamentos manuais e orçamentos. Os convites, as ligações externas, os anexos e os processos agendados estão desativados.</p><div class="actions">'+button('close','Fechar','','secondary')+button('demo-reset','Repor exemplos','RotateCcw','secondary')+'</div>');
+        pop('Sobre a demonstração', '<p class="paragraph">Use apenas dados fictícios. Cada navegador tem a sua cópia. As alterações são processadas no servidor e guardadas neste navegador por até 30 dias desde a última gravação. Se limpar os dados do site, perde a cópia.</p><p class="paragraph">Pode testar encomendas, pagamentos manuais e orçamentos. As áreas de cliente funcionam em pré-visualização. Os convites, as ligações externas, os anexos e os processos agendados estão desativados.</p><div class="actions">'+button('close','Fechar','','secondary')+button('demo-reset','Repor exemplos','RotateCcw','secondary')+'</div>');
       },
       'demo-reset': () => {
         if (!app.demo) return;
         confirm({title:'Repor os exemplos?', text:'Todas as alterações da demonstração neste navegador serão substituídas por uma nova cópia.', label:'Repor exemplos',run:bridge.resetDemo});
       },
-      'sign-out': () => { dismiss(); bridge.signOut(); },
+      'sign-out': () => {
+        const leave = () => { forget(); dismiss(); bridge.signOut(); }, count = pending(app).length;
+        return count ? confirm({title:'Sair com entregas por enviar?',text:`${count === 1 ? 'Há 1 entrega guardada' : `Há ${count} entregas guardadas`} neste dispositivo. Só seguem quando voltar a entrar aqui.`,label:'Sair',run:leave}) : leave();
+      },
       collapse: () => { app.ui.collapsed = !app.ui.collapsed; store(MENU_KEY, app.ui.collapsed?'collapsed':''); render(); },
       theme: () => { setTheme(app.ui.theme==='dark'?'light':'dark'); if (modal.open && modal.classList.contains('drawer')) pop('Menu', menuBody(app), 'drawer'); render(); toast(app.ui.theme==='dark'?'Modo escuro ativo.':'Modo claro ativo.'); }
     };
@@ -351,10 +363,21 @@ export function mountApp(host, bridge) {
   on(window, 'popstate', followHistory);
   on(window, 'hashchange', followHistory);
   on(document, 'visibilitychange', () => { if (!document.hidden) tick(); });
+  // O que ficou por enviar segue assim que houver ligação.
+  app.syncOffline = async () => {
+    if (!app.session?.tenant) return;
+    const result = await sync(app);
+    if (!result) return;
+    if (result.sent) toast(`${result.sent} ${result.sent === 1 ? 'entrega enviada' : 'entregas enviadas'}.`);
+    if (result.failed.length) toast('Há entregas guardadas que o servidor não aceitou. Reveja-as em Entregas.');
+    if (!modal.open) reload();
+  };
+  on(window, 'online', () => { app.syncOffline(); });
   function tick() {
     const latest = now();
     const rollover = latest.date !== app.clock.date;
     app.clock = latest;
+    if (navigator.onLine !== false && pending(app).some(row => !row.error)) app.syncOffline();
     if (rollover && app.session?.tenant && !modal.open) reload();
   }
   const clockTimer = setInterval(tick, 30000);
@@ -377,10 +400,17 @@ export function mountApp(host, bridge) {
   document.documentElement.dataset.textSize = app.ui.textSize;
   (async () => {
     try {
-      await refreshSession();
+      let away = null;
+      try { await refreshSession(); }
+      catch (error) {
+        away = error.status === 0 && savedSession(app.demo ? '' : bridge.userId);
+        if (!away) throw error;
+        app.session = away; applyBrand();
+      }
       if (alive) bootStep(3);
+      if (away) { history.replaceState(null,'','#entregas/minhas'); return route(); }
       if (app.session.tenant) { await refreshWorkspace(); refreshNotifications(); }
-      route();
+      route(); app.syncOffline();
     } catch (error) {
       if (!alive) return;
       bootClose();
