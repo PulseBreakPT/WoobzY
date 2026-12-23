@@ -2,7 +2,7 @@ import {badge, html, icon} from '../ui.js';
 import {fold} from '../model.js';
 
 const dimensions = [
-  ['operational','Operacional'],['logistics','Logística'],['finance','Financeiro'],
+  ['operational','Estado'],['logistics','Logística'],['finance','Financeiro'],
   ['risk','Risco'],['block','Bloqueio']
 ];
 const valueLabels = {
@@ -37,14 +37,14 @@ export function decisionSummary(order) {
   return {action:decision.next_action, reason:decision.reason, priority:decisionPriority(decision)};
 }
 
-const renderStates = (labels, options) => `<dl class="decision-dimensions decision-states" aria-label="Estados independentes" data-testid="order-states">${labels.map(([key,label,value,stateTone])=>`<div data-state-dimension="${key}" data-ink="${stateTone}"><dt>${label}</dt><dd>${key==='operational' && options.operationalControl ? options.operationalControl : html(value)}</dd></div>`).join('')}</dl>`;
+const renderStates = (labels, options) => `<dl class="decision-dimensions decision-states" aria-label="Estados independentes" data-testid="order-states">${labels.map(([key,label,value,stateTone])=>`<div data-state-dimension="${key}" data-ink="${stateTone}"><dt>${label}</dt><dd>${key==='operational' && options.operationalControl ? options.operationalControl : html(value)}</dd></div>`).join('')}${options.meters || ''}</dl>`;
 
 export function orderDecision(order, shortcut = '', context = false, options = {}) {
   const summary = decisionSummary(order);
   if (!summary && !context) return '';
   const d = order.decision || {}, priority = summary?.priority;
   const tone = order.blocked ? 'red' : priority?.tone || 'neutral';
-  const labels = dimensions.filter(([key])=>!options.skipStates && !(context && order.is_closed && ['risk','block'].includes(key))).map(([key,label])=>{
+  const labels = dimensions.filter(([key])=>!options.skipStates && (!options.only || options.only.includes(key)) && !(context && order.is_closed && ['risk','block'].includes(key))).map(([key,label])=>{
     const value = d.dimensions?.[key];
     return [key,label,key==='operational' ? value : Object.hasOwn(valueLabels[key],value) ? valueLabels[key][value] : undefined, valueTones[key]?.[value] || 'neutral'];
   })
@@ -57,10 +57,10 @@ export function orderDecision(order, shortcut = '', context = false, options = {
     if (order.delivery_completed && logistics && d.dimensions.logistics==='delivered' &&
         ['entregue','levantada','levantado'].includes(fold(operational?.[2]).trim()) &&
         (order.delivery_required===false || fold(operational?.[2]).trim()==='entregue')) {
-      operational[1]='Operacional e logística';
+      operational[1]='Estado e entrega';
       labels.splice(labels.indexOf(logistics),1);
     }
-    return labels.length ? renderStates(labels, options) : '';
+    return labels.length || options.meters ? renderStates(labels, options) : '';
   }
   const blockers = (Array.isArray(d.blockers) ? d.blockers : []).map(value => {
     if (typeof value === 'string') return value;
@@ -84,7 +84,9 @@ export function orderDecision(order, shortcut = '', context = false, options = {
     (options.factsVisible && reason === 'Sem responsável atribuído.' && !order.assignee_name) ||
     (shown?.code==='settle' && reason === 'Entrega ou levantamento registado; o saldo ainda está por regularizar.');
   const reasons = unique([...blockers,...(Array.isArray(d.justification)?d.justification.filter(reason=>typeof reason==='string' && !generatedDuplicate(reason)):[])]);
-  if (context && !labels.length && !reasons.length && !factors.length && !d.if_ignored) return '';
+  // No contexto só interessam o risco e o bloqueio que pedem atenção.
+  const watch = options.watch && !order.is_closed ? ['risk','block'].map(key=>[key,valueLabels[key][d.dimensions?.[key]],valueTones[key][d.dimensions?.[key]]]).filter(([,,watchTone])=>['amber','red'].includes(watchTone)) : [];
+  if (context && !watch.length && !labels.length && !reasons.length && !factors.length && !d.if_ignored) return '';
   return `<section class="decision-panel${context?' decision-context-panel':''}" data-ink="${tone}" aria-labelledby="order-decision-title"${context?'':' data-testid="order-decision"'}>
     ${context ? '<h2 id="order-decision-title">Fundamentação</h2>' : `<div class="decision-action">
       <div><h2 id="order-decision-title">${icon('ListChecks',18)}Próxima ação</h2>
@@ -95,6 +97,7 @@ export function orderDecision(order, shortcut = '', context = false, options = {
       ${shortcut}
     </div>`}
     ${labels.length ? renderStates(labels,options) : ''}
+    ${watch.length ? `<div class="watch-list">${watch.map(([key,label,watchTone])=>badge((key==='risk'?'Risco: ':'')+label,watchTone)).join('')}</div>` : ''}
     ${(reasons.length || d.if_ignored || factors.length) && !order.is_closed ? `<details class="decision-context"><summary>Motivos, bloqueios e impacto ${icon('ChevronDown',16)}</summary>
       ${reasons.length ? `<ul>${reasons.map(label=>`<li>${html(label)}</li>`).join('')}</ul>` : ''}
       ${d.if_ignored ? `<p><strong>Se ninguém agir:</strong> ${html(d.if_ignored)}</p>` : ''}

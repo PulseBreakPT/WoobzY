@@ -12,9 +12,10 @@ function appFor(order,can=()=>false,demo=true) {
   };
 }
 
-test('capa apresenta o título, prazo, responsável e saldo sem repetir o cliente',()=>{
+test('capa apresenta o cliente, prazo, responsável e saldo sem repetir o cliente',()=>{
   const text=orderDetail(appFor({payment:{outstanding_cents:6500,paid_cents:3500,total_cents:10000}}));
-  assert.match(text,/<h1 id="dossier-title" data-testid="page-title">Cabos &lt;especiais&gt;/);
+  assert.match(text,/<h1 id="dossier-title" data-testid="page-title">Cliente &amp; Filhos<\/h1>/);
+  assert.doesNotMatch(text,/Cabos/);
   assert.match(text,/data-phase="late"[\s\S]+2 dias em atraso[^<]*<\//);
   assert.match(text,/<time datetime="2026-12-19">19\/12\/2026<\/time>/);
   assert.match(text,/Responsável<\/dt><dd>Operador<\/dd>/);
@@ -34,7 +35,7 @@ test('ações de artigos, documentos e histórico sobrevivem à nova estrutura d
   const order={can_edit:true,location_id:'L1',items:[{line_id:'l1',product_id:'p1',name:'Peça',qty:5,unit_price:2,received_qty:3,delivered_qty:1}]};
   const text=orderDetail(appFor(order,()=>true,false));
   for (const marker of ['order-return','order-move','order-pdf','order-edit','order-progress','stock-line','line-reserve','flow-return','document-upload','order-note','section-jump-attachments']) assert.ok(text.includes(marker),marker);
-  assert.match(text,/Fornecedor e opções do artigo/);
+  assert.match(text,/<details class="record-row item-row"/);
   for (const id of ['items','attachments','history']) assert.match(text,new RegExp('tabindex="-1" id="'+id+'"'));
 });
 
@@ -83,7 +84,7 @@ test('a conclusão aparece uma vez sem perder confirmação, estado editável ou
   app.status=()=>({id:'closed',name:'Entregue',tone:'green'});
   app.orderDetail.payment_movements=[{kind:'payment',amount_cents:10000,at:'2026-12-20T11:00:00Z'}];
   const text=orderDetail(app);
-  assert.match(text,/Operacional e logística/);
+  assert.match(text,/Estado e entrega/);
   assert.match(text,/Confirmado em/);
   assert.match(text,/status-choose/);
   assert.match(text,/Pagamento ·/);
@@ -105,7 +106,7 @@ test('não esconde o estado independente quando o estado operacional ainda não 
   const text=orderDetail(appFor({delivery_completed:true,delivered_at:'2026-12-20T11:00:00Z',
     decision:{dimensions:{operational:'Confirmada',logistics:'delivered'}}}));
   assert.match(text,/Entregue ou levantada/);
-  assert.doesNotMatch(text,/Operacional e logística/);
+  assert.doesNotMatch(text,/Estado e entrega/);
 });
 
 test('contacto no cabeçalho de dados é acionável mesmo sem artigos e não se repete nas linhas',()=>{

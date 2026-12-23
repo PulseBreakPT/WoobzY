@@ -1,5 +1,5 @@
 import {button, html, icon} from '../ui.js';
-import {quantity} from '../model.js';
+import {quantity, orderClient} from '../model.js';
 
 // Só comparar quantidades do mesmo artigo. Um rolo não equivale a uma caixa.
 export function fulfilment(order) {
@@ -34,7 +34,7 @@ function itemRow(line, pickup) {
 
 export function previewItems(order) {
   const rows=order.items.filter(item=>item.qty>0).map(item=>itemRow(item,order.delivery_required===false));
-  return `<p class="state-caption"><b>${html(order.number)}</b> · ${html(order.title)}</p>
+  return `<p class="state-caption"><b>${html(order.number)}</b> · ${html(orderClient(order))}</p>
     <ul class="quantity-preview">${rows.join('')}</ul>
     <div class="actions">${button('order-inspect-open','Abrir encomenda','ArrowUpRight','primary',order.id)}</div>`;
 }

@@ -5,7 +5,7 @@ import {form,recordList,textField,textarea,checkbox} from './shared.js';
 import {openOrderEditor,resumeWizard} from './order-editor.js';
 import {capture} from './order-wizard-model.js';
 import {saveDraft,readDraft,clearDraft} from './offline-draft.js';
-import {dateTime,quantity} from '../model.js';
+import {dateTime, quantity, orderLabel} from '../model.js';
 
 const current=app=>app.orderDetail.order;
 function draftFrom(order,tenant,item=null) {
@@ -48,7 +48,7 @@ function showImport(app,result=null) {
 }
 export function bulkCandidates(list) {
   return (list?.items || []).filter(order=>order.can_edit && !order.cancellation && order.id && order.updated_at)
-    .map(order=>({id:order.id,version:order.updated_at,label:order.number+' · '+order.title}));
+    .map(order=>({id:order.id,version:order.updated_at,label:orderLabel(order)}));
 }
 export function bulkSelection(candidates, values) {
   return candidates.flatMap(({id,version},index)=>values['order_'+index]==='on' ? [{id,version}] : []);

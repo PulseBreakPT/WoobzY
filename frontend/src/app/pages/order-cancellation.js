@@ -1,5 +1,5 @@
 import {api} from '../api.js';
-import {fold,money} from '../model.js';
+import {fold, money, orderClient} from '../model.js';
 import {button,html,select,submit} from '../ui.js';
 import {DESTINATIONS,METHODS} from './order-flow.js';
 import {errorBox} from './shared.js';
@@ -20,7 +20,7 @@ export function cancellationForm(app,order) {
   const canSubmit=!warning, paid=order.payment?.paid_cents>0;
   const arrived=order.items?.some(line=>!line.service && line.received_qty>0);
   return `<form id="order-cancel-save" data-record="${html(order.id)}" data-version="${html(order.updated_at)}" data-testid="order-cancel-form">
-    <p class="state-caption"><b>${html(order.number)}</b> · ${html(order.title)}</p>
+    <p class="state-caption"><b>${html(order.number)}</b> · ${html(orderClient(order))}</p>
     <p>A encomenda passa para o arquivo. O motivo, os artigos e o histórico ficam guardados. Entregas marcadas e reservas são libertadas.</p>
     ${canSubmit ? `<label>Motivo do cancelamento<textarea required name="reason" rows="3" maxlength="400" data-testid="order-cancel-reason"></textarea></label>
     ${arrived ? select('destination','Artigos já recebidos',DESTINATIONS,'stock') : ''}

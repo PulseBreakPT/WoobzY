@@ -27,7 +27,7 @@ test('agenda mantém a data em português, a urgência e o acesso ao registo',()
   const app = workspace();
   app.dashboard = {
     today:app.clock.date, counts:{open:1,late:1,total:1,week:0,today:0,blocked:1,closed_month:0,created_month:1},
-    upcoming:[{id:'one',number:'E01',title:'<teste>',due_date:'2026-12-19',total:120,blocked:true}],
+    upcoming:[{id:'one',number:'E01',customer_name:'<teste>',due_date:'2026-12-19',total:120,blocked:true}],
     by_assignee:[],by_status:{},open_value:120,recent:[],next_days:[{date:'2026-12-21',count:0},{date:'2026-12-22',count:0}]
   };
   const page = home.view(app);
@@ -109,7 +109,7 @@ test('definições aceitam ligação direta e limitam o conteúdo por função e
 test('vista compacta conserva referência, prioridade, prazo, estado e filtro',()=>{
   const app = workspace();
   const selection = {period:'blocked',q:'Papel',sort:'due',offset:0};
-  app.orderList.items = [{id:'a',number:'E002',title:'Papel & <fita>',total:125,customer_name:'Loja',blocked:true,due_date:'2026-12-19'}];
+  app.orderList.items = [{id:'a',number:'E002',items:[{name:'Papel & <fita>'}],total:125,customer_name:'Loja',blocked:true,due_date:'2026-12-19'}];
   app.orderList.total = 1;
   for (const compact of [false,true]) {
     app.ui.compactOrders = compact;
@@ -188,7 +188,7 @@ test('apenas um utilizador com permissão e uma ficha editável podem mudar o es
 test('pesquisa identifica páginas, distingue registos e mostra prazos em segurança',()=>{
   const app=workspace(['order:read']);
   const data={customers:[{id:'a',name:'<Loja>'},{id:'b',name:'<Loja>'}],products:[],suppliers:[],
-    orders:[{id:'ord',number:'E1',title:'<Peça>',due_date:'2026-12-19',blocked:true}]};
+    orders:[{id:'ord',number:'E1',items:[{name:'<Peça>'}],due_date:'2026-12-19',blocked:true}]};
   const page=searchResults(app,'loja',data);
   assert.match(page,/search-customers-a/);
   assert.match(page,/search-customers-b/);

@@ -34,7 +34,7 @@ def env():
           'priority_id':tenant['priorities'][0]['id'],'assignee_id':users['admin']['id'],'delivery_required':True,'delivery_completed':False,
           'delivery_address':'TEST_Rua 1','notes':'TEST_Notes','due_date':'2026-01-01',
           'items':[{'product_id':product['id'],'name':product['name'],'sku':product['sku'],'ean13':product['ean13'],'qty':2,'unit_price':12.34,'supplier_id':supplier1['id']},
-                   {'name':prefix+'_manual','sku':'000001','ean13':'','qty':3,'unit_price':0.10,'supplier_id':supplier2['id']}]}
+                   {'name':prefix+'_manual','sku':'000001','ean13':'5601234567892','qty':3,'unit_price':0.10,'supplier_id':supplier2['id']}]}
     order=create('admin','orders',body)
     ctx=dict(call=call,create=create,users=users,me=me,prefix=prefix,body=body,order=order,product=product,suppliers=[supplier1,supplier2],foreign=foreign,foreign_product=foreign_product)
     yield ctx

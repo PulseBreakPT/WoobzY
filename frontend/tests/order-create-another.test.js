@@ -17,6 +17,8 @@ test('second submit action is restricted to authorised creation',()=>{
   assert.equal(canCreateAnother({...w,quote:true},true),false);
   assert.equal(canCreateAnother({...w,draft:{id:'existing'}},true),false);
   assert.equal(canCreateAnother(w,false),false);
+  assert.doesNotMatch(wizardView(app),/order-save-another/);
+  w.step=3;
   assert.match(wizardView(app),/data-testid="order-save-another"[\s\S]+data-testid="order-save-submit"/);
   assert.doesNotMatch(wizardView({...app,can:()=>false}),/order-save-another/);
 });

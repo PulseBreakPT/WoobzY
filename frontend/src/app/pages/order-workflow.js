@@ -1,6 +1,6 @@
 import {api} from '../api.js';
 import {badge, button, html, icon, submit} from '../ui.js';
-import {fold} from '../model.js';
+import {fold, orderClient} from '../model.js';
 import {isCancellationStatus} from './order-cancellation.js';
 import {errorBox} from './shared.js';
 
@@ -41,7 +41,7 @@ export function statusChooser(app) {
     </label>`;
   }).join('');
   app.pop('Alterar estado', `<form id="status-save" data-record="${html(order.id)}" data-version="${html(order.updated_at)}">
-    <p class="state-caption"><b>${html(order.number)}</b> · ${html(order.title)}</p>
+    <p class="state-caption"><b>${html(order.number)}</b> · ${html(orderClient(order))}</p>
     <fieldset class="state-options"><legend class="sr-only">Novo estado</legend>${options}</fieldset>
     ${errorBox('status-save')}
     <div class="actions">${button('close','Cancelar')}${submit('Guardar estado','Check','status-save-submit')}</div>

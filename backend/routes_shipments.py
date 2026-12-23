@@ -15,7 +15,7 @@ from fulfil import (ACTIVE, close_shipments, drop_quantity, find_line, fresh_or_
                     settle_items, shift_line, today)
 from messages import queue_message
 from policy import absence, approver, euro, line_amount, order_gate, policy, shipping_fee, zone_for
-from routes_orders import add_event, editable_order, load_order, notify
+from routes_orders import _names, add_event, contact_name, editable_order, load_order, notify
 from uow import atomic
 
 router = APIRouter(prefix="/api")
@@ -108,7 +108,6 @@ async def build(p, order, kind, lines, **data) -> dict:
     count = await p.repo("shipments").count({"order_id": order["id"]})
     customer = await p.repo("customers").find_one({"id": order.get("customer_id")}) if order.get("customer_id") else None
     contact = order.get("customer_contact") or {}
-    from routes_orders import contact_name
     zone = zone_for(p.tenant, data.get("address")) if kind == "delivery" else None
     now = now_iso()
     return {"id": new_id(), "order_id": order["id"], "number": f"{order['number']}/{count + 1}", "order_number": order["number"],
@@ -564,8 +563,11 @@ async def list_shipments(view: Literal["day", "ready", "forgotten", "failed", "u
         for order in orders:
             goods = [i for i in lines_of(order) if not i.get("service")]
             if order["id"] not in busy and all(i["received_qty"] >= i["qty"] for i in goods):
-                waiting.append({"id": order["id"], "number": order["number"], "title": order["title"], "due_date": order.get("due_date"),
+                waiting.append({"id": order["id"], "number": order["number"], "customer_id": order.get("customer_id"), "customer_contact": order.get("customer_contact"), "due_date": order.get("due_date"),
                                 "address": order.get("delivery_address", ""), "zone": (zone_for(p.tenant, order.get("delivery_address")) or {}).get("name", "")})
+    named = await _names(p, "customers", (row["customer_id"] for row in waiting))
+    for row in waiting:
+        row["customer_name"] = named.get(row.pop("customer_id"), "") or contact_name(row.pop("customer_contact"))
     base = {"state": {"$in": list(ACTIVE)}}
     counts = {"ready": await p.repo("shipments").count({"kind": "pickup", "state": "ready"}),
               "forgotten": await p.repo("shipments").count({"kind": "pickup", "state": "ready", "hold_until": {"$lt": now}}),

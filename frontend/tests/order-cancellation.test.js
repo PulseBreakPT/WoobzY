@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {isCancellationStatus,canCancelOrder,cancellationForm} from '../src/app/pages/order-cancellation.js';
-const order={id:'a',can_edit:true,updated_at:'v1',title:'Artigo <marcado>',number:'ENC-0001'};
+const order={id:'a',can_edit:true,updated_at:'v1',customer_name:'Artigo <marcado>',number:'ENC-0001'};
 const app={can:key=>key==='order:cancel',session:{tenant:{statuses:[{name:'Cancelada',closed:true}]}}};
 test('limits cancellation to authorised open orders and excludes it from regular statuses',()=>{
   assert.equal(canCancelOrder(app,order),true);

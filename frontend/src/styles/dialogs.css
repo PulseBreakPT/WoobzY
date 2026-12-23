@@ -93,6 +93,7 @@ dialog.search-dialog,dialog.alerts-dialog{width:min(640px,calc(100% - 32px))}
 .find-record{grid-template-columns:auto minmax(0,1fr) 16px}
 .find-record>span{display:grid}
 .result>.icon{color:var(--faint)}
+.find-order strong small{display:block;margin-top:2px;font-weight:400}
 .result small,.find-key{color:var(--muted);font-size:var(--t-sm)}
 .find-key b{margin-right:8px;color:var(--second)}
 .find-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}

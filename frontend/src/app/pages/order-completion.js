@@ -1,3 +1,4 @@
+import {orderClient} from '../model.js';
 import {api} from '../api.js';
 import {button,html,select,submit} from '../ui.js';
 import {errorBox} from './shared.js';
@@ -12,7 +13,7 @@ export function completionForm(order, states) {
     <p>Estado final: <strong>${html(states[0].name)}</strong></p>` :
     select('status_id','Estado final',[['','Escolher estado final'],...states.map(s=>[s.id,s.name])],'','required');
   return `<form id="order-complete-save" data-record="${html(order.id)}" data-version="${html(order.updated_at)}" data-testid="order-complete-form">
-    <p class="state-caption"><b>${html(order.number)}</b> · ${html(order.title)}</p>
+    <p class="state-caption"><b>${html(order.number)}</b> · ${html(orderClient(order))}</p>
     <p>A entrega ou o levantamento já está confirmado e não há saldo por receber. A ficha sai da lista de encomendas em aberto, mas mantém o histórico.</p>
     ${options}${errorBox('order-complete-save')}
     <div class="actions">${button('close','Voltar','ArrowLeft','secondary')}${submit('Confirmar conclusão','Check','order-complete-submit')}</div>

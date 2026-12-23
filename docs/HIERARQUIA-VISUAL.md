@@ -1,6 +1,6 @@
 # Hierarquia visual do Cais
 
-- Nas rotas principais, o título, a explicação e a ação aparecem sempre na mesma ordem visual e de leitura. O título da encomenda ou da proposta tem precedência sobre a sua referência.
+- Nas rotas principais, o título, a explicação e a ação aparecem sempre na mesma ordem visual e de leitura. Na encomenda, o cliente é o título e o número a referência; não há título escrito à mão. Na proposta, o título mantém-se.
 - Destacar uma ação principal por tarefa; navegação, exportação e outras ações complementares mantêm menor intensidade. Não usar cor isolada para comunicar estado. Preservar os cinco estados da ficha e não reintroduzir os cinco atalhos retirados.
 - No Painel, os prazos e bloqueios vêm primeiro; gráficos e indicadores continuam disponíveis na área expansível. Nas Definições, a categoria atual tem texto e realce.
 - A 320 px, título e ações passam para linhas separadas sem mudar a ordem do teclado. Nomes longos, moradas e valores quebram antes de causar deslocamento horizontal.
@@ -47,3 +47,7 @@ no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
 - **Espaço.** O conteúdo responde à largura do painel (`@container workspace`), não à
   do ecrã. Até 640 px os diálogos abrem a partir de baixo e o formulário de encomenda ocupa o ecrã todo.
 - **Ficha.** A ordem no DOM é a sequência recebida do servidor; as duas colunas são só CSS.
+  Consulta-se tudo sem editar; **Editar encomenda** abre a edição numa só folha.
+- **Criação.** Quatro etapas: Cliente, Artigos, Entrega e Rever. Só se avança com cliente,
+  telemóvel ou email do contacto, e um EAN válido em cada artigo. Produtos e serviços sem
+  EAN recebem um código interno com o prefixo 29.

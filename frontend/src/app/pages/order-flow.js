@@ -1,7 +1,7 @@
 // O que acontece a uma encomenda depois de criada: cancelar parte, devolver, trocar, dividir, juntar, aprovar e confirmar.
 import {api, query} from '../api.js';
 import {badge, button, field, glyph, html, icon, select} from '../ui.js';
-import {dateTime, quantity} from '../model.js';
+import {dateTime, quantity, orderClient, orderGoods} from '../model.js';
 import {checkbox, form, recordList, textarea, textField} from './shared.js';
 import {cents, day, euro, facts, moneyField, note, quantityLines, readQuantities, uid} from './kit.js';
 
@@ -47,11 +47,11 @@ export function moneySection(app) {
   const o = order(app), vat = o.vat, gross = (o.items || []).reduce((sum,item) => sum + (item.subtotal_cents || 0),0), total = Math.round(Number(o.total) * 100);
   if (!o.items?.length || !vat) return '';
   const shipping = o.items.filter(item => item.shipping).reduce((sum,item) => sum + item.subtotal_cents,0);
-  return `<section class="page-section dossier-section" id="totals" data-testid="order-totals"><h2>Valores</h2>${facts([
+  return `<div class="item-totals" id="totals" data-testid="order-totals">${facts([
     ['Artigos',euro(gross - shipping)],o.discount_pct > 0 && [`Desconto de ${quantity(o.discount_pct)}%`,'−' + euro(gross - total)],shipping > 0 && ['Portes',euro(shipping)],
     ['Total sem IVA',euro(vat.net_cents)],...vat.rows.map(row => [`IVA ${row.rate}%`,euro(row.vat_cents)]),['Total com IVA',`<b>${euro(total)}</b>`],
     o.returned_cents > 0 && ['Devolvido','−' + euro(o.returned_cents)]])}
-    ${o.confirmation ? `<p class="field-help">Confirmada pelo cliente em ${dateTime(o.confirmation.at)} · ${CHANNELS[o.confirmation.channel] || ''}</p>` : ''}</section>`;
+    ${o.confirmation ? `<p class="field-help">Confirmada pelo cliente em ${dateTime(o.confirmation.at)} · ${CHANNELS[o.confirmation.channel] || ''}</p>` : ''}</div>`;
 }
 export function taskSection(app) {
   const {tasks = []} = app.orderDetail, can = live(app);
@@ -71,7 +71,7 @@ export function movesSection(app) {
     ${cancelled.map(r => `<div class="record-row"><span class="record-main"><strong>Cancelado: ${quantity(r.qty)} × ${html(r.name)}</strong><small>${html([r.reason,where[r.destination],dateTime(r.at)].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div></section>`;
 }
 
-const open = (app, title, id, contents, label, extra = {}) => { app.flow = {order:order(app),request:uid(),...extra}; app.pop(title,form(id,`<p class="state-caption"><b>${html(order(app).number)}</b> · ${html(order(app).title)}</p>` + contents,label),'wide-dialog'); };
+const open = (app, title, id, contents, label, extra = {}) => { app.flow = {order:order(app),request:uid(),...extra}; app.pop(title,form(id,`<p class="state-caption"><b>${html(order(app).number)}</b> · ${html(orderClient(order(app)))}</p>` + contents,label),'wide-dialog'); };
 export const flowActions = {
   'flow-cancel'(app) {
     const o = order(app), rows = cancellable(o), paid = o.payment?.paid_cents || 0;
@@ -88,7 +88,7 @@ export const flowActions = {
   async 'flow-merge'(app) {
     const o = order(app), found = (await api('/orders' + query({customer:o.customer_id,period:'open',limit:30}))).items.filter(x => x.id !== o.id && x.can_edit);
     if (!found.length) return app.toast('Este cliente não tem outra encomenda aberta.');
-    open(app,'Juntar outra encomenda','flow-merge-save',select('source_id','Encomenda a juntar a esta',found.map(x => [x.id,`${x.number} · ${x.title}`]),found[0].id) + '<p class="field-help">Os artigos passam para esta encomenda. A outra fica no arquivo, com a ligação a esta.</p>','Juntar');
+    open(app,'Juntar outra encomenda','flow-merge-save',select('source_id','Encomenda a juntar a esta',found.map(x => [x.id,`${x.number} · ${orderGoods(x)}`]),found[0].id) + '<p class="field-help">Os artigos passam para esta encomenda. A outra fica no arquivo, com a ligação a esta.</p>','Juntar');
   },
   'flow-approve'(app) { const o = order(app); open(app,'Decidir aprovação','flow-approve-save',`<ul>${(o.approval.reasons || []).map(r => `<li>${html(r)}</li>`).join('')}</ul>` + select('decision','Decisão',[['yes','Aprovar'],['no','Pedir correção']],'yes') + textField('note','Nota','',300)); },
   'flow-confirm'(app) { open(app,'Confirmação do cliente','flow-confirm-save',facts([['Total',euro(Math.round(order(app).total * 100))],['Prazo',html(day(order(app).due_date) || 'Sem prazo')],['Como segue',order(app).delivery_required ? 'Entrega' : 'Levantamento']]) + select('channel','Como confirmou',Object.entries(CHANNELS),'phone') + '<p class="field-help">Se artigos, preço, prazo ou morada mudarem depois, a ficha pede nova confirmação.</p>','Registar confirmação'); },

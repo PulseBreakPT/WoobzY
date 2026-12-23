@@ -2,7 +2,7 @@ import {actionTone,submitTone} from './action-colors.js';
 
 // Componentes partilhados por todas as páginas.
 export const html = str => String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-export const icon = (name,size=20) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}"><use href="#i-${name === 'Pencil' ? 'SquarePen' : name}"/></svg>`;
+export const icon = (name,size=20) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}"><use href="#i-${name === 'SquarePen' ? 'SquarePen' : name}"/></svg>`;
 const slug = value => String(value??'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Identificador estável para testes: ação, valor e registo.
 export const tid = (...parts) => parts.map(slug).filter(Boolean).join('-');
@@ -80,13 +80,13 @@ export function positionPopup(trigger,panel,kind) {
   const left=(viewport?.offsetLeft||0)+8, top=(viewport?.offsetTop||0)+8;
   const width=(viewport?.width||window.innerWidth)-16, height=(viewport?.height||window.innerHeight)-16;
   const picker=kind==='picker';
-  const w=Math.min(width,picker?340:Math.max(200,box.width));
+  const w=Math.min(width,picker?340:kind==='finder'?460:Math.max(kind==='products'?340:200,box.width));
   panel.style.width=w+'px';
   panel.style.left=Math.max(left,Math.min(box.left,left+width-w))+'px';
   const below=top+height-box.bottom-6,above=box.top-6-top;
   const side=Math.max(above,below);
   // Um calendário pode ocupar o centro. Uma lista curta fica junto ao campo.
-  panel.style.maxHeight=(picker?height:Math.min(height,320,side<100?height:side))+'px';
+  panel.style.maxHeight=(picker?height:Math.min(height,kind==='finder'?420:320,side<100?height:side))+'px';
   const need=panel.offsetHeight;
   const y=below>=need?box.bottom+6:above>=need?box.top-6-need:top+(height-need)/2;
   panel.style.top=Math.max(top,Math.min(y,top+height-need))+'px';

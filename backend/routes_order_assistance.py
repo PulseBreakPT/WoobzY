@@ -4,7 +4,7 @@ import re
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from authz import Principal, require, tenant_members
-from catalog_codes import validate_ean13
+from catalog_codes import ensure_eans, validate_ean13
 from routes_orders import ItemIn
 from core import day
 from operational import similar, workload
@@ -61,6 +61,7 @@ async def validate_items(body: ItemsValidation, p: Principal = Depends(require("
 async def product_lookup(ean13: str = Query("", max_length=13), sku: str = Query("", max_length=40),
                          p: Principal = Depends(require("catalog:read"))):
     conditions = []
+    await ensure_eans(p)
     if ean13.strip():
         conditions.append({"ean13": validate_ean13(ean13)})
     if sku.strip():

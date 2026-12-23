@@ -14,7 +14,7 @@ export function filterOrderLines(order, preparation, selection) {
     ]))
   };
   return {active, rows:byType[active], counts:Object.fromEntries(Object.entries(byType).map(([key,rows])=>[key,rows.length])),
-    show:all.length>1 && !order.is_closed && !order.delivery_completed};
+    show:(all.length>5 || active!=='all') && !order.is_closed && !order.delivery_completed};
 }
 
 export function lineFilterBar(order, summary) {

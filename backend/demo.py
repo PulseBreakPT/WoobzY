@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
+from catalog_codes import internal_ean
 from core import NO_DUE, day, db, fold, new_id, now_iso
 
 CUSTOMERS = [
@@ -56,6 +57,9 @@ async def seed_demo(tenant: dict, user: dict):
                   "address": "", "notes": "", "search": fold(n, c, e, ph)} for n, c, e, ph in SUPPLIERS]
     products = [{**base, "id": new_id(), "name": n, "sku": sku, "unit": unit, "price": price, "notes": "",
                  "supplier_id": suppliers[s]["id"], "search": fold(n, sku, unit)} for n, sku, unit, price, s in PRODUCTS]
+    for product in products:
+        product["ean13"] = internal_ean(f"demo:{product['sku'] or product['name']}")
+        product["search"] += " " + product["ean13"]
     open_statuses = [s for s in tenant["statuses"] if not s["closed"]]
     closed_status = next(s for s in tenant["statuses"] if s["closed"])
     priorities = tenant["priorities"]

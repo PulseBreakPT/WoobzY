@@ -37,7 +37,7 @@ async def populate_examples(tid):
         items = order["items"]
         for item in items:
             product = products[item["product_id"]]
-            item.update(line_id=new_id(), sku=product["sku"], ean13="", supplier_id=product["supplier_id"])
+            item.update(line_id=new_id(), sku=product["sku"], ean13=product["ean13"], supplier_id=product["supplier_id"])
             if done or seq == 4:
                 item.update(received_qty=item["qty"], delivered_qty=item["qty"] if done else 0,
                             received_at=stamp, received_on=stamp[:10], supplier_due=order["due_date"])

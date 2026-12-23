@@ -278,7 +278,7 @@ async def convert_quote(quote_id: str, body: QuoteAction, p: Principal = Depends
         result = await p.repo("quotes").update_one({"id": quote_id, "state": "draft", "updated_at": body.expected_updated_at, **p.edit_scope()}, {"$set": {"state": "converting", "updated_at": now_iso()}})
         if not result.matched_count:
             raise HTTPException(409, "O orçamento mudou. Atualize antes de converter.")
-    order = await _create_order(conversion, p, quote_id=quote_id)
+    order = await _create_order(conversion, p, quote_id=quote_id, complete=True)
     await p.repo("quotes").update_one({"id": quote_id, "state": "converting"}, {"$set": {"state": "converted", "order_id": order["id"], "updated_at": now_iso()}})
     return order
 

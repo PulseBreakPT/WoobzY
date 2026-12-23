@@ -1,3 +1,5 @@
+import hashlib
+
 from fastapi import HTTPException
 from stdnum import ean
 
@@ -7,3 +9,29 @@ def validate_ean13(value: str, context: str = "") -> str:
     if code and (len(code) != 13 or not code.isascii() or not code.isdigit() or not ean.is_valid(code)):
         raise HTTPException(422, f"{context}EAN13 inválido. Confirme os 13 algarismos, incluindo o dígito de controlo.")
     return code
+
+
+def internal_ean(seed: str) -> str:
+    """Código próprio da loja, na gama 29 reservada a uso interno. O mesmo registo recebe sempre o mesmo código."""
+    digits = "29" + str(int(hashlib.sha256(seed.encode()).hexdigest(), 16) % 10**10).zfill(10)
+    return digits + ean.calc_check_digit(digits)
+
+
+async def assign_ean(p, doc: dict) -> None:
+    """Todos os produtos e serviços têm EAN: sem código do fabricante, recebem um interno."""
+    if doc.get("ean13"):
+        return
+    code, turn = internal_ean(doc["id"]), 0
+    while await p.repo("products").find_one({"ean13": code, "id": {"$ne": doc["id"]}}, projection={"id": 1}):
+        turn += 1
+        code = internal_ean(f"{doc['id']}:{turn}")
+    doc["ean13"] = code
+    doc["search"] = f"{doc.get('search') or ''} {code}".strip()
+
+
+async def ensure_eans(p) -> None:
+    """Completa os registos criados antes de o EAN ser obrigatório."""
+    rows = await p.repo("products").find({"$or": [{"ean13": {"$exists": False}}, {"ean13": None}, {"ean13": ""}]}, limit=2000)
+    for row in rows:
+        await assign_ean(p, row)
+        await p.repo("products").update_one({"id": row["id"], "ean13": {"$in": [None, ""]}}, {"$set": {"ean13": row["ean13"], "search": row["search"]}})

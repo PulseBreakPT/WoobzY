@@ -11,7 +11,7 @@ test('as quatro criações usam a mesma tabela, com as suas colunas',()=>{
     for (const column of TABLES[page].columns) assert.match(text,new RegExp(`>${column.label}</th>`));
     assert.match(text,/data-testid="entries-count">0/);
   }
-  assert.doesNotMatch(view('servicos'),/>EAN</);
+  assert.equal(TABLES.servicos.columns[0].label,'EAN');
 });
 test('NIF válido e empresa reconhecida pelo nome ou pelo NIF',()=>{
   assert.equal(validNif('PT 123 456 789'),true);

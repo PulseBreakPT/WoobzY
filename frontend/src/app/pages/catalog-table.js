@@ -21,10 +21,10 @@ const NAME_ALIAS = /^(nome|designacao|descricao|artigo|produto|servico|empresa|c
 
 // O que muda entre registos: as colunas. O comportamento da tabela é sempre o mesmo.
 export const TABLES = {
-  produtos: {kind:'products',one:'produto',many:'produtos',hint:'Leia o EAN ou escreva a designação. Também pode colar linhas do Excel.',supplier:true,
-    columns:[text('ean13','EAN',13,{width:164,mode:'numeric',placeholder:'Ler EAN',alias:/^(ean|ean ?13|codigo|codigo de barras)$/}),name('Designação','Nome do artigo'),sku,unit('un'),price]},
-  servicos: {kind:'products',type:'service',one:'serviço',many:'serviços',hint:'Um serviço entra nas encomendas sem receção de fornecedor. Também pode colar linhas do Excel.',
-    columns:[name('Designação','Nome do serviço'),sku,unit('hora'),price]},
+  produtos: {kind:'products',one:'produto',many:'produtos',hint:'Leia o EAN ou escreva a designação. Sem EAN, é criado um código interno. Também pode colar linhas do Excel.',supplier:true,
+    columns:[text('ean13','EAN',13,{width:164,mode:'numeric',placeholder:'EAN',alias:/^(ean|ean ?13|codigo|codigo de barras)$/}),name('Designação','Nome do artigo'),sku,unit('un'),price]},
+  servicos: {kind:'products',type:'service',one:'serviço',many:'serviços',hint:'Cada serviço também tem um EAN: se ficar em branco, é criado um código interno. Também pode colar linhas do Excel.',
+    columns:[text('ean13','EAN',13,{width:164,mode:'numeric',placeholder:'Automático',alias:/^(ean|ean ?13|codigo|codigo de barras)$/}),name('Designação','Nome do serviço'),sku,unit('hora'),price]},
   clientes: {kind:'customers',one:'cliente',many:'clientes',hint:'Basta o nome. As empresas são reconhecidas pelo nome ou pelo NIF. Também pode colar linhas do Excel.',address:true,
     columns:[name('Nome ou empresa','Nome do cliente'),...contact]},
   fornecedores: {kind:'suppliers',one:'fornecedor',many:'fornecedores',hint:'Basta o nome da empresa. Também pode colar linhas do Excel.',address:true,

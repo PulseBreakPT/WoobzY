@@ -21,10 +21,11 @@ class World:
         self.open_status = next(s["id"] for s in tenant["statuses"] if not s["closed"])
         self.done_status = next(s["id"] for s in tenant["statuses"] if s["closed"] and "ancel" not in s["name"])
         self.priority = tenant["priorities"][1]["id"]
+        self.customer = send("/customers", "POST", {"name": "Cliente do percurso", "phone": "911000222"})["id"]
 
     def order(self, items, **extra):
         body = {"title": "Percurso", "items": items, "status_id": self.open_status, "priority_id": self.priority,
-                "location_id": self.place, "request_id": key(), "due_date": later(20), "delivery_required": False, **extra}
+                "location_id": self.place, "customer_id": self.customer, "request_id": key(), "due_date": later(20), "delivery_required": False, **extra}
         return self.send("/orders", "POST", body)
 
     def get(self, order_id):
@@ -207,7 +208,7 @@ def shipments(w):
 
 def money_and_limits(w):
     p = w.product("Percurso valores", cost=5, vat_rate=6)
-    customer = w.send("/customers", "POST", {"name": "Percurso cliente", "discount_pct": 10, "deposit_pct": 50, "payment_terms_days": 30, "credit_limit_cents": 100000,
+    customer = w.send("/customers", "POST", {"name": "Percurso cliente", "phone": "911000333", "discount_pct": 10, "deposit_pct": 50, "payment_terms_days": 30, "credit_limit_cents": 100000,
         "addresses": [{"label": "Loja", "address": "Rua C 1"}, {"label": "Casa", "address": "Rua D 2", "primary": True, "instructions": "2.º esq."}]})
     assert customer["address"] == "Rua D 2"
     order = w.order([w.line(p, 10, discount_pct=10)], customer_id=customer["id"])
@@ -251,7 +252,7 @@ def money_and_limits(w):
 def changes(w):
     p = w.product("Percurso alterações")
     customer = w.send("/customers", "POST", {"name": "Percurso junto", "phone": "933111222"})
-    order = w.order([w.line(p, 4), {"name": "Avulso", "qty": 2, "unit_price": 3}], customer_id=customer["id"])
+    order = w.order([w.line(p, 4), {"name": "Avulso", "ean13": "4006381333931", "qty": 2, "unit_price": 3}], customer_id=customer["id"])
     oid = order["id"]
     w.act(oid, "confirm", {"channel": "phone"})
     current = w.get(oid)["order"]
@@ -296,7 +297,7 @@ def people(w):
     w.send(path, "PUT", {"absences": [{"start": later(0), "end": later(5), "substitute_id": third["user_id"]}]}, error=422)
     moved = w.send(path, "PUT", {"absences": [{"start": later(0), "end": later(5), "substitute_id": other["user_id"]}], "workdays": [0, 1, 2, 3, 4], "move_open": True})
     assert moved["moved"] >= 0
-    made = w.order([{"name": "Tarefa", "qty": 1, "unit_price": 1}], assignee_id=third["user_id"])
+    made = w.order([{"name": "Tarefa", "ean13": "4006381333931", "qty": 1, "unit_price": 1}], assignee_id=third["user_id"])
     assert made["assignee_id"] == other["user_id"]
     w.send(f"/team/members/{other['user_id']}/handover", "POST", {"to_id": third["user_id"]}, error=409)
     w.send(f"/team/members/{other['user_id']}/handover", "POST", {"to_id": w.me})

@@ -5,6 +5,7 @@ export default `<svg xmlns="http://www.w3.org/2000/svg"><symbol viewBox="0 0 24 
 <symbol viewBox="0 0 24 24" id="i-ChartNoAxesColumn"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-ChartPie"><path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-Check"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-ArrowRight"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-ChevronDown"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-ChevronLeft"><path d="m15 18-6-6 6-6"/></symbol>
 <symbol viewBox="0 0 24 24" id="i-ChevronRight"><path d="m9 18 6-6-6-6"/></symbol>

@@ -13,7 +13,7 @@ from authz import Principal, forbid, not_found, require
 from core import fold, new_id, now_iso
 from contact_search import catalog_query
 from contact_attempts import ATTEMPT_FILTER, contact_attempt
-from catalog_codes import validate_ean13
+from catalog_codes import assign_ean, ensure_eans, validate_ean13
 from catalog_rules import customer_fields, product_fields, supplier_fields
 
 router = APIRouter(prefix="/api")
@@ -121,7 +121,7 @@ async def _clean(p: Principal, kind: str, body: dict, own_id=None) -> dict:
         if service not in ("product", "service"):
             raise HTTPException(422, "Indique se é um produto ou um serviço.")
         doc["type"] = service
-        doc["ean13"] = "" if service == "service" else validate_ean13(doc["ean13"])
+        doc["ean13"] = validate_ean13(doc["ean13"])
         try:
             price = round(float(body.get("price") or 0), 2)
         except (TypeError, ValueError):
@@ -221,6 +221,8 @@ def register(kind: str):
                          offset: int = Query(0, ge=0), type: Literal["", "product", "service"] = "",
                          archived: bool = False, category: str = Query("", max_length=60),
                          p: Principal = Depends(require("catalog:read"))):
+        if kind == "products":
+            await ensure_eans(p)
         query = typed(catalog_query(kind, q), kind, type)
         flag = "discontinued" if kind == "products" else "archived"
         query = {"$and": [part for part in (query, {flag: True} if archived else {flag: {"$ne": True}}, {"category": category} if category else None) if part]}
@@ -232,6 +234,8 @@ def register(kind: str):
     async def create_item(body: dict = Body(...), p: Principal = Depends(require(spec["create"]))):
         doc = {"id": new_id(), **await _clean(p, kind, body), "created_by": p.user_id,
                "created_at": now_iso(), "updated_at": now_iso()}
+        if kind == "products":
+            await assign_ean(p, doc)
         if body.get("check_duplicates") is True:
             await clash(p, kind, doc, doc["id"])
         await p.repo(kind).insert(doc)
@@ -248,6 +252,8 @@ def register(kind: str):
                 raise HTTPException(error.status_code, f"Linha {index + 1}: {error.detail}") from error
             seed = json.dumps([p.tenant_id, p.user_id, body.request_id, index, doc], sort_keys=True, ensure_ascii=False)
             docs.append({"id": str(uuid.uuid5(uuid.NAMESPACE_OID, seed)), **doc})
+            if kind == "products":
+                await assign_ean(p, docs[-1])
         ids = [doc["id"] for doc in docs]
         saved = {row["id"] for row in await p.repo(kind).find({"id": {"$in": ids}}, projection={"id": 1}, limit=100)}
         fresh = [doc for doc in docs if doc["id"] not in saved]
@@ -283,8 +289,12 @@ def register(kind: str):
             if "expected_updated_at" in body and body["expected_updated_at"] != current.get("updated_at"):
                 raise HTTPException(409, "Outra alteração foi guardada. Fecha e reabre a ficha para rever a versão mais recente.")
             match["updated_at"] = current.get("updated_at")
-            body = {**body, "type": current.get("type", "product")}
+            body = {**body, "type": current.get("type", "product"), "ean13": body.get("ean13") or current.get("ean13") or ""}
         changes = {**await _clean(p, kind, body, item_id), "updated_at": now_iso()}
+        if kind == "products":
+            coded = {**changes, "id": item_id}
+            await assign_ean(p, coded)
+            changes.update(ean13=coded["ean13"], search=coded["search"])
         if body.get("check_duplicates") is True:
             await clash(p, kind, changes, item_id, previous or current)
         update = {"$set": changes}

@@ -5,6 +5,18 @@ export function canCreateAnother(wizard, canCreate) {
   return !!(wizard && !wizard.quote && !wizard.draft?.id && canCreate);
 }
 
+// Criar é um percurso; editar mostra tudo na mesma folha.
+export const STEPS = [['Cliente','Contact'],['Artigos','Package'],['Entrega','Truck'],['Rever','ListChecks']];
+export const stepped = wizard => !wizard.draft.id;
+export const lastStep = wizard => !stepped(wizard) || (wizard.step || 0) === STEPS.length - 1;
+export function customerIssue({draft,newCustomerOpen}) {
+  if (newCustomerOpen) return {field:'new_customer_name',text:'Guarde o novo cliente ou cancele a criação.'};
+  if (!draft.customer_id) return {field:'customer_id',text:'Escolha o cliente.'};
+  const contact = draft.customer_contact || {};
+  if (![contact.phone,contact.email].some(value => String(value || '').trim())) return {field:'order_contact_phone',text:'Indique o telemóvel ou o email do contacto.'};
+  return null;
+}
+
 export function initialDraft(app, old) {
   const tenant = app.session.tenant;
   return {location_id:!old?.id && tenant.locations?.length === 1 ? tenant.locations[0].id : '',title:'',customer_id:'',supplier_id:'',reference:'',items:[],total:0,discount_pct:0,use_stock:undefined,

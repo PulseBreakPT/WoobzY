@@ -1,6 +1,6 @@
 import {api, ApiError, query} from '../api.js';
 import {blankChoice} from './shared.js';
-import {eanPhotoControl, validEan13} from './order-ean-reader.js';
+import {eanPhotoControl, internalEan, validEan13} from './order-ean-reader.js';
 import {fold, money} from '../model.js';
 import {button, field, glyph, html, positionPopup, select} from '../ui.js';
 import {isFilled, lineSubtotal} from './order-wizard-model.js';
@@ -45,6 +45,8 @@ export function wizardRows(items = []) {
 export function rowIssue(row) {
   if (row.ean13 && !validEan13(row.ean13)) return {field:'ean13',text:/^\d{13}$/.test(row.ean13) ? 'O EAN não confere. Verifique os algarismos.' : 'O EAN tem 13 algarismos.'};
   if (!row.name?.trim()) return {field:'name',text:'Falta a designação.'};
+  // As linhas antigas sem código continuam editáveis; tudo o que entra agora tem EAN.
+  if (!row.ean13 && !row.shipping && !row.line_id) return {field:'ean13',missing:true,text:'Falta o EAN.'};
   const qty = plain(row.qty), price = row.unit_price === '' ? 0 : plain(row.unit_price);
   if (!(qty > 0 && qty <= 1_000_000)) return {field:'qty',text:'Indique uma quantidade superior a zero.'};
   if (qty < committed(row)) return {field:'qty',text:`Já foram ${row.service ? 'realizadas' : 'recebidas'} ${numberText(committed(row))}. A quantidade não pode ser inferior.`};
@@ -60,12 +62,14 @@ export function rowHint(row, products = []) {
     return {text:`No catálogo: ${money(product.price)}`,restore:true};
   return row.touched && Number(row.unit_price || 0) === 0 ? {text:'Sem PVP'} : row.stock ? {text:row.stock} : null;
 }
+// Um código lido aos grupos (5601 2345 …) é um só número.
+const searchText = text => /^[\d\s]+$/.test(text) ? String(text).replace(/\s/g,'') : fold(text);
 export function searchProducts(products, text, limit = 6) {
-  const words = fold(text).split(/\s+/).filter(Boolean);
+  const words = searchText(text).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return products.map(product => ({product,name:fold(product.name),all:fold([product.name,product.sku,product.ean13].filter(Boolean).join(' '))}))
     .filter(entry => words.every(word => entry.all.includes(word)))
-    .sort((a,b) => b.name.startsWith(words[0]) - a.name.startsWith(words[0]) || a.name.localeCompare(b.name,'pt'))
+    .sort((a,b) => (b.product.ean13 || '').startsWith(words[0]) - (a.product.ean13 || '').startsWith(words[0]) || b.name.startsWith(words[0]) - a.name.startsWith(words[0]) || a.name.localeCompare(b.name,'pt'))
     .slice(0,limit).map(entry => entry.product);
 }
 export function productByCode(products, code) {
@@ -117,8 +121,8 @@ export function itemRow(app, item, index) {
   const locked = isLocked(item);
   const fixed = locked ? `readonly title="Linha já ${item.service ? 'realizada' : 'recebida'}: só pode mudar a quantidade e o PVP"` : '';
   return `<tbody class="order-row" data-item="${index}" data-testid="wizard-item-${index}"><tr>
-    <td class="cell-ean" data-label="EAN">${cell(index,'ean13','EAN',item.ean13,`inputmode="numeric" maxlength="40" placeholder="Ler EAN" ${fixed}`)}${locked ? '' : eanPhotoControl(index)}</td>
-    <td class="cell-name" data-label="Designação">${cell(index,'name','Designação',item.name,`maxlength="160" placeholder="Procurar ou escrever artigo" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="product-options" ${fixed}`)}<div class="row-note" data-row-note></div></td>
+    <td class="cell-ean" data-label="EAN">${cell(index,'ean13','EAN',item.ean13,`inputmode="numeric" maxlength="40" placeholder="EAN" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="product-options" ${fixed}`)}${locked ? '' : eanPhotoControl(index) + button('order-item-find','Procurar','Search','text-btn ean-find',index,'','aria-haspopup="dialog" aria-label="Procurar artigo por EAN ou designação"')}</td>
+    <td class="cell-name" data-label="Designação">${cell(index,'name','Designação',item.name,`maxlength="160" placeholder="Designação do artigo" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="product-options" ${fixed}`)}<div class="row-note" data-row-note></div></td>
     <td class="cell-qty" data-label="Quantidade">${cell(index,'qty','Quantidade',numberText(item.qty),'inputmode="decimal" maxlength="14"')}</td>
     <td class="cell-price" data-label="PVP">${cell(index,'unit_price','PVP em euros',numberText(item.unit_price,true),'inputmode="decimal" maxlength="16" placeholder="0,00"')}</td>
     <td class="cell-total" data-label="Total"><strong data-line-total="${index}" data-testid="wizard-line-total-${index}">${isFilled(item) ? lineSubtotal(item) : ''}</strong></td>
@@ -143,6 +147,10 @@ export function itemTable(app) {
     ${app.orderWizard.rows.map(row => itemRow(app,row,row.key)).join('')}
   </table></div>
   <div class="ui-select-content product-options" id="product-options" role="listbox" aria-label="Produtos do catálogo" popover="manual"></div>
+  <div class="ui-select-content product-options product-finder" id="product-finder" role="dialog" aria-label="Procurar artigo" popover="auto">
+    <label class="finder-field"><span class="sr-only">EAN ou designação</span><input type="search" placeholder="EAN ou designação" maxlength="120" autocomplete="off" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="finder-results" data-testid="input-product-finder"></label>
+    <div id="finder-results" role="listbox" aria-label="Artigos encontrados"></div>
+  </div>
   <p class="sr-only" role="status" id="order-table-status"></p>`;
 }
 
@@ -159,11 +167,12 @@ export function focusCell(row, key, all = true) {
 }
 function say(text) { const status = document.getElementById('order-table-status'); if (status) status.textContent = text; }
 
-export function markIssue(row, issue) {
+export function markIssue(app, row, issue) {
   row.touched = true;
-  paint(null,row);
+  paint(app,row);
   focusCell(row,issue.field);
 }
+const notes = new WeakMap();
 function paint(app, row) {
   const body = bodyOf(row);
   if (!body) return;
@@ -176,8 +185,9 @@ function paint(app, row) {
     if (issue?.field === input.dataset.cell) input.setAttribute('aria-invalid','true'); else input.removeAttribute('aria-invalid');
   });
   const note = body.querySelector('[data-row-note]');
-  const content = issue ? html(issue.text) : hint ? html(hint.text) + (hint.restore ? ` ${button('order-item-price','Repor','','text-btn',row.key)}` : '') : '';
-  if (note.innerHTML !== content) note.innerHTML = content;
+  const content = issue ? html(issue.text) + (issue.missing ? ` ${button('order-item-code','Gerar EAN interno','','text-btn',row.key)}` : '') : hint ? html(hint.text) + (hint.restore ? ` ${button('order-item-price','Repor','','text-btn',row.key)}` : '') : '';
+  // Refazer a nota a meio de um clique faria perder o botão que lá está.
+  if (notes.get(note) !== content) { note.innerHTML = content; notes.set(note,content); }
   body.querySelector('[data-line-total]').textContent = isFilled(row) ? lineSubtotal(row) : '';
 }
 export const repaintRow = (app, row) => paint(app,row);
@@ -220,7 +230,7 @@ export function restorePrice(app, row, changed) {
 
 function fill(row, product) {
   Object.assign(row,{product_id:product.id,name:product.name,sku:product.sku || '',ean13:product.ean13 || (!row.product_id && validEan13(row.ean13) ? row.ean13 : ''),
-    supplier_id:product.supplier_id || row.supplier_id || '',unit_price:String(product.price ?? ''),note:''});
+    supplier_id:product.supplier_id || row.supplier_id || '',service:product.type === 'service',unit_price:String(product.price ?? ''),note:''});
   if (!(plain(row.qty) > 0)) row.qty = '1';
 }
 // Devolve a linha onde o artigo ficou: a atual, ou a que já o tinha.
@@ -246,6 +256,18 @@ function choose(app, row, product) {
   return row;
 }
 
+// Mostra o que coincide com o que foi escrito.
+function marked(value, words) {
+  const text = String(value || ''), low = text.toLowerCase(), word = words.find(item => item && low.includes(item));
+  if (!word) return html(text);
+  const at = low.indexOf(word);
+  return `${html(text.slice(0,at))}<mark>${html(text.slice(at,at + word.length))}</mark>${html(text.slice(at + word.length))}`;
+}
+function productOptions(products, typed, id) {
+  const words = (/^[\d\s]+$/.test(typed) ? typed.replace(/\s/g,'') : typed.toLowerCase().trim()).split(/\s+/);
+  return products.map((p,index) => `<div class="ui-select-option" role="option" id="${id}-${index}" data-product="${index}" data-testid="${id}-${index}" aria-selected="false">
+    <span><strong>${marked(p.name,words)}</strong><small>${[p.ean13,p.sku].filter(Boolean).map(value => marked(value,words)).join(' · ')}</small></span><b>${money(p.price)}</b></div>`).join('');
+}
 let menu = null;
 function closeMenu() {
   if (!menu) return;
@@ -257,6 +279,7 @@ function closeMenu() {
 }
 function highlight(index) {
   const rows = [...menu.panel.children];
+  if (!rows.length) return;
   menu.active = (index + rows.length) % rows.length;
   rows.forEach((option,i) => { option.toggleAttribute('data-highlighted',i === menu.active); option.setAttribute('aria-selected',String(i === menu.active)); });
   menu.input.setAttribute('aria-activedescendant',rows[menu.active].id);
@@ -266,39 +289,73 @@ function openMenu(input, products) {
   const panel = document.getElementById('product-options');
   if (!products.length || document.activeElement !== input) return closeMenu();
   if (menu && menu.input !== input) closeMenu();
-  panel.innerHTML = products.map((p,index) => `<div class="ui-select-option" role="option" id="product-option-${index}" data-product="${index}" data-testid="product-option-${index}" aria-selected="false">
-    <span><strong>${html(p.name)}</strong><small>${html([p.sku,p.ean13].filter(Boolean).join(' · '))}</small></span><b>${money(p.price)}</b></div>`).join('');
+  panel.innerHTML = productOptions(products,input.value,'product-option');
   menu = {panel,input,products,active:-1};
   if (!panel.matches(':popover-open')) panel.showPopover();
-  positionPopup(input,panel,'list');
+  positionPopup(input,panel,'products');
   input.setAttribute('aria-expanded','true');
   input.removeAttribute('aria-activedescendant');
 }
 let searching;
-function suggest(app, input) {
-  const w = app.orderWizard, text = input.value;
-  const local = searchProducts(w.products,text);
-  openMenu(input,local);
+// Primeiro o que já está carregado; num catálogo grande, completa com o servidor.
+function findProducts(app, text, limit, current, show) {
+  const w = app.orderWizard, local = searchProducts(w.products,text,limit);
+  show(local,w.products.length >= CATALOG_PAGE);
   clearTimeout(searching);
-  // Catálogos grandes: a lista local pode não ter tudo.
-  if (w.products.length < CATALOG_PAGE || fold(text).length < 2) return;
+  if (w.products.length < CATALOG_PAGE || searchText(text).length < 2) return;
   searching = setTimeout(async () => {
     try {
-      const {items} = await api('/products' + query({q:text,limit:8}));
-      if (app.orderWizard !== w || !input.isConnected || input.value !== text) return;
+      const {items} = await api('/products' + query({q:searchText(text),limit}));
+      if (app.orderWizard !== w || !current()) return;
       const known = new Set(local.map(p => p.id));
-      openMenu(input,[...local,...items.filter(p => !known.has(p.id))].slice(0,8));
-    } catch { /* mantém as sugestões locais */ }
+      show([...local,...items.filter(p => !known.has(p.id))].slice(0,limit),false);
+    } catch { if (current()) show(local,false); }
   },220);
+}
+function suggest(app, input) {
+  const text = input.value;
+  findProducts(app,text,8,() => input.isConnected && input.value === text,products => openMenu(input,products));
+}
+// O botão por baixo do EAN abre uma procura única: aceita o código ou a designação.
+let finder = null;
+export function openFinder(app, row, el) {
+  const panel = document.getElementById('product-finder'), input = panel?.querySelector('input');
+  if (!panel) return;
+  closeMenu();
+  finder = {row,trigger:el.closest('td').querySelector('input'),products:[],active:-1};
+  input.value = row.product_id ? '' : row.ean13 || row.name || '';
+  panel.showPopover();
+  paintFinder(app);
+  input.focus({preventScroll:true}); input.select();
+}
+function paintFinder(app) {
+  const panel = document.getElementById('product-finder'), input = panel.querySelector('input'), list = panel.querySelector('[role=listbox]'), text = input.value, state = finder;
+  const show = (products, waiting) => {
+    if (finder !== state) return;
+    state.products = products; state.active = -1;
+    list.innerHTML = products.length ? productOptions(products,text,'finder-option') : `<p class="finder-empty" role="status">${waiting ? 'A procurar…' : text.trim() ? 'Nenhum artigo com este EAN ou designação.' : 'O catálogo ainda não tem artigos.'}</p>`;
+    if (products.length && text.trim()) markFinder(0);
+    positionPopup(state.trigger,panel,'finder');
+  };
+  if (text.trim()) findProducts(app,text,12,() => finder === state && input.value === text,show);
+  else show([...app.orderWizard.products].filter(p => !p.discontinued).sort((a,b) => a.name.localeCompare(b.name,'pt')).slice(0,12),false);
+}
+function markFinder(index) {
+  const panel = document.getElementById('product-finder'), rows = [...panel.querySelectorAll('[data-product]')];
+  if (!rows.length) return;
+  finder.active = (index + rows.length) % rows.length;
+  rows.forEach((option,i) => { option.toggleAttribute('data-highlighted',i === finder.active); option.setAttribute('aria-selected',String(i === finder.active)); });
+  panel.querySelector('input').setAttribute('aria-activedescendant',rows[finder.active].id);
+  rows[finder.active].scrollIntoView({block:'nearest'});
 }
 
 export function mountTable(app, changed) {
   const root = table(), w = app.orderWizard;
   if (!root) return;
-  const panel = document.getElementById('product-options');
+  const panel = document.getElementById('product-options'), search = document.getElementById('product-finder');
   const live = row => root.isConnected && app.orderWizard === w && w.rows.includes(row);
   w.rows.forEach(row => paint(app,row));
-  root.closest('dialog').onscroll = () => { if (menu) positionPopup(menu.input,menu.panel,'list'); };
+  root.closest('dialog').onscroll = () => { if (menu) positionPopup(menu.input,menu.panel,'products'); if (finder) positionPopup(finder.trigger,search,'finder'); };
 
   const nextLine = row => {
     ensureBlank(app);
@@ -329,7 +386,7 @@ export function mountTable(app, changed) {
       } catch { if (!live(row)) return true; }
       finally { row.pending = false; row.advance = false; }
     }
-    if (!row.name.trim()) row.note = 'Código novo. Escreva a designação e o PVP.';
+    row.note = row.name.trim() ? 'Este EAN não está no catálogo. Confirme a designação e o PVP.' : 'Código novo. Escreva a designação e o PVP.';
     paint(app,row);
     if (inputOf(row,'ean13') === document.activeElement) focusCell(row,row.name.trim() ? 'qty' : 'name');
     return true;
@@ -344,7 +401,7 @@ export function mountTable(app, changed) {
     else row[key] = key === 'ean13' ? input.value.replace(/\s/g,'') : input.value;
     if (key === 'ean13') {
       row.product_id = null;
-      if (validEan13(row.ean13)) resolveCode(row);
+      if (validEan13(row.ean13)) { closeMenu(); resolveCode(row); } else suggest(app,input);
     }
     if (key === 'name') suggest(app,input);
     if (isFilled(row)) ensureBlank(app);
@@ -366,7 +423,7 @@ export function mountTable(app, changed) {
   root.addEventListener('focusout',event => {
     const input = event.target, row = rowOf(w,input), key = input.dataset?.cell;
     if (!row || !key) return;
-    if (key === 'name') closeMenu();
+    if (key === 'name' || key === 'ean13') closeMenu();
     if (key === 'qty' || key === 'unit_price') input.value = numberText(row[key],key === 'unit_price');
     // Só avisa quando a pessoa já saiu da linha, nunca a meio.
     if (!event.relatedTarget || !bodyOf(row)?.contains(event.relatedTarget)) row.touched = isFilled(row);
@@ -376,7 +433,7 @@ export function mountTable(app, changed) {
   root.addEventListener('keydown',event => {
     const input = event.target, row = rowOf(w,input), key = input.dataset?.cell;
     if (!row || !key || event.isComposing) return;
-    if (key === 'name' && ['ArrowDown','ArrowUp'].includes(event.key)) {
+    if ((key === 'name' || key === 'ean13' && menu) && ['ArrowDown','ArrowUp'].includes(event.key)) {
       event.preventDefault();
       if (!menu) suggest(app,input);
       if (menu) highlight(menu.active < 0 && event.key === 'ArrowUp' ? -1 : menu.active + (event.key === 'ArrowDown' ? 1 : -1));
@@ -392,10 +449,12 @@ export function mountTable(app, changed) {
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) { input.form.requestSubmit(input.form.querySelector('[data-testid=order-save-submit]')); return; }
     if (key === 'ean13') {
+      if (menu?.active >= 0) return pick(row,menu.products[menu.active]);
       if (row.pending) { row.advance = true; return; }
       if (!row.ean13) return;
       const known = productByCode(w.products,row.ean13);
       if (known && row.product_id !== known.id) return pick(row,known);
+      if (menu?.products.length === 1) return pick(row,menu.products[0]);
       if (!validEan13(row.ean13)) { row.touched = true; paint(app,row); input.select(); return; }
       return focusCell(row,row.name.trim() ? 'qty' : 'name');
     }
@@ -420,7 +479,7 @@ export function mountTable(app, changed) {
     for (const line of lines.slice(0,free)) {
       const row = isFilled(start) || added ? ensureBlank(app) : start;
       if (!row) break;
-      const product = productByCode(w.products,line.ean13);
+      const product = productByCode(w.products,line.ean13) || (named => named.length === 1 && !line.ean13 ? named[0] : null)(w.products.filter(p => fold(p.name) === fold(line.name || '')));
       if (product) fill(row,product);
       Object.assign(row,Object.fromEntries(Object.entries(line).filter(([,value]) => value !== '')));
       row.touched = true;
@@ -437,6 +496,24 @@ export function mountTable(app, changed) {
     const option = event.target.closest('[data-product]');
     if (option && menu) pick(rowOf(w,menu.input),menu.products[Number(option.dataset.product)]);
   });
+  search.querySelector('input').addEventListener('input',event => { event.stopPropagation(); if (finder) paintFinder(app); });
+  search.addEventListener('keydown',event => {
+    if (!finder || event.isComposing) return;
+    if (['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); markFinder(finder.active < 0 && event.key === 'ArrowUp' ? -1 : finder.active + (event.key === 'ArrowDown' ? 1 : -1)); }
+    else if (event.key === 'Enter') { event.preventDefault(); if (finder.products[finder.active]) found(finder.products[finder.active]); }
+    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); const {row} = finder; search.hidePopover(); focusCell(row,'ean13'); }
+  });
+  const found = product => { const {row} = finder; search.hidePopover(); if (live(row)) pick(row,product); };
+  search.addEventListener('click',event => {
+    const option = event.target.closest('[data-product]');
+    if (option && finder) found(finder.products[Number(option.dataset.product)]);
+  });
+  search.addEventListener('toggle',event => { if (event.newState === 'closed') { finder = null; clearTimeout(searching); } });
+}
+export function giveCode(app, row, changed) {
+  row.ean13 = internalEan();
+  show(row); paint(app,row); changed();
+  focusCell(row,Number(row.unit_price) > 0 ? 'qty' : 'unit_price');
 }
 export function rowFromAction(app, el) {
   const row = app.orderWizard?.rows.find(item => String(item.key) === el.dataset.value);

@@ -7,7 +7,7 @@ test('renders the five independent states as readable label and value pairs in o
   const text=orderDecision(order,'',true);
   assert.match(text,/class="decision-dimensions decision-states" aria-label="Estados independentes"/);
   assert.deepEqual([...text.matchAll(/data-state-dimension="(\w+)" data-ink="\w+"><dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(([,k,l,v])=>[k,l,v]),[
-    ['operational','Operacional','Em preparação'],['logistics','Logística','A aguardar receção'],['finance','Financeiro','Por pagar'],
+    ['operational','Estado','Em preparação'],['logistics','Logística','A aguardar receção'],['finance','Financeiro','Por pagar'],
     ['risk','Risco','Atenção'],['block','Bloqueio','Bloqueada']
   ]);
 });

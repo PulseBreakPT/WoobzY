@@ -1,17 +1,20 @@
-// As secções da ficha mantêm no documento a ordem do servidor. Em duas colunas, a coluna de apoio
-// sobe até encostar à secção anterior, para não deixar um vazio ao lado de um cartão alto.
+// As secções da ficha mantêm no documento a ordem do servidor. Em duas colunas, cada coluna
+// sobe até encostar à sua secção anterior, para não deixar um vazio ao lado de um cartão alto.
 let watcher;
 export function settleDossier(body) {
   watcher?.disconnect();
   if (!body || typeof ResizeObserver === 'undefined') return;
-  const rail = [...body.children].filter(stage => !stage.classList.contains('dossier-work'));
+  const stages = [...body.children];
   const settle = () => {
-    for (const stage of rail) stage.style.marginTop = '';
-    const wide = rail[0] && getComputedStyle(rail[0]).float === 'right';
-    for (let i = 1; wide && i < rail.length; i++) {
-      const above = rail[i-1].getBoundingClientRect(), gap = parseFloat(getComputedStyle(rail[i-1]).marginBottom);
-      const lift = above.bottom + gap - rail[i].getBoundingClientRect().top;
-      if (lift < -1) rail[i].style.marginTop = `${lift}px`;
+    for (const stage of stages) stage.style.marginTop = '';
+    if (!stages.length || getComputedStyle(body).display === 'flex') return;
+    const top = body.getBoundingClientRect().top, edge = {left:top,right:top};
+    // Pela ordem do documento: cada secção flutuante depende das anteriores, nunca das seguintes.
+    for (const stage of stages) {
+      const side = stage.classList.contains('dossier-work') ? 'left' : 'right';
+      const lift = edge[side] - stage.getBoundingClientRect().top;
+      if (lift < -1) stage.style.marginTop = `${lift}px`;
+      edge[side] = stage.getBoundingClientRect().bottom + parseFloat(getComputedStyle(stage).marginBottom);
     }
   };
   watcher = new ResizeObserver(settle);

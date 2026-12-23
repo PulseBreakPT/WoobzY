@@ -27,7 +27,7 @@ test('single screen shows the automatic owner, the summed total and the create a
   assert.match(text,/data-testid="wizard-summary-total"/);
   assert.match(text,/A atribuir automaticamente ao guardar/);
   assert.match(text,/Criar encomenda/);
-  assert.equal((text.match(/Pedido teste/g)||[]).length,1);
+  assert.doesNotMatch(text,/Pedido teste|name="title"/);
 });
 test('quick filters survive search; additional situations can override or clear',()=>{
   assert.equal(submittedPeriod('today',''),'today');

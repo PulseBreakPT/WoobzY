@@ -292,7 +292,7 @@ async def shift_summary(p:Principal=Depends(require("dashboard:read"))):
     for row in rows:
         flags=attention(row,today,rules(p.tenant))
         if row.get("blocked") or row.get("due_date","") and row["due_date"]<=today or any(f["kind"] in ("sla","stale") for f in flags):
-            lines.append(f"{row['number']} · {row['title']} · "+("bloqueada" if row.get("blocked") else flags[0]["reason"] if flags else "prazo próximo"))
+            lines.append(f"{row['number']} · "+("bloqueada" if row.get("blocked") else flags[0]["reason"] if flags else "prazo próximo"))
     if len(rows)==100:
         lines.append("Apenas as primeiras 100 encomendas em aberto foram analisadas.")
     return {"text":"\n".join(lines)}

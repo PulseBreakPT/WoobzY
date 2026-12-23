@@ -1,7 +1,7 @@
 import {deliveryWindowLabel} from './order-delivery-window.js';
 import {api, download, query} from '../api.js';
 import {badge, button, createButton, html, icon, moreActions, pageHeading} from '../ui.js';
-import {ago, duePeriod, dueText, initials, label, money} from '../model.js';
+import {ago, duePeriod, dueText, initials, label, money, orderClient, orderGoods} from '../model.js';
 import {deadlineChart, statusChart, workload} from './dashboard-charts.js';
 import {guidance} from './dashboard-guidance.js';
 
@@ -66,14 +66,14 @@ function upcoming(app, data) {
     return `<button class="schedule-row ${period}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="upcoming-${html(order.id)}">
       ${selected ? `<span class="agenda-method">${icon(order.delivery_required?'Truck':'Package',19)}</span>` :
         `<time datetime="${html(order.due_date)}"><b>${date[0]}</b>${date[1]}</time>`}
-      <span class="schedule-order"><small><b>${html(order.number)}</b> ${html(order.customer_name || 'Sem cliente')}</small>
-        <strong>${html(order.title)}</strong></span>
+      <span class="schedule-order"><small><b>${html(order.number)}</b> ${html(orderGoods(order))}</small>
+        <strong>${html(orderClient(order))}</strong></span>
       <span class="schedule-state">${order.blocked ? badge('Bloqueada','red') : badge(status?.name || '',status?.tone)}<small>${period === 'late' ? icon('Clock3',13) : ''}${html(due)}${deliveryWindowLabel(order)?' · '+html(deliveryWindowLabel(order)):''}</small></span>
       <span class="schedule-price">${money(order.total)}</span>${icon('ChevronRight',16)}
     </button>`;
   }).join('');
   const columns = `<div class="agenda-columns" aria-hidden="true">
-    <span>${selected?'Tipo':'Prazo'}</span><span>Encomenda e cliente</span><span>Estado</span><span>Total</span>
+    <span>${selected?'Tipo':'Prazo'}</span><span>Cliente e artigos</span><span>Estado</span><span>Total</span>
   </div>`;
   let contents = columns + rows;
   if (busy) contents = '<div class="compact-empty"><span class="spinner"></span>A carregar o dia…</div>';

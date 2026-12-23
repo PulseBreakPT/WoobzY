@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {canCompleteOrder,completionForm,orderCompletionForms} from '../src/app/pages/order-completion.js';
 
-const order={id:'a',number:'ENC-0001',title:'Tema <exemplo>',updated_at:'v1',can_edit:true};
+const order={id:'a',number:'ENC-0001',customer_name:'Tema <exemplo>',updated_at:'v1',can_edit:true};
 const states=[{id:'one',name:'Entregue'}];
 const app={can:key=>key==='order:update',ui:{params:['a']},orderDetail:{order,closure_statuses:states}};
 test('conclusion requires permission and a server-provided valid final state',()=>{

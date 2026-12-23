@@ -1,3 +1,4 @@
+import {orderLabel} from '../model.js';
 import {button, html, icon} from '../ui.js';
 import {decisionSummary} from './order-decision.js';
 
@@ -23,6 +24,6 @@ export function guidance(app, data) {
     ${tasks}
     ${risks.length ? `<details class="risk-list"><summary>${icon('TriangleAlert',18)}<span>Sugestões</span><b>${risks.length}</b>${icon('ChevronDown',16)}</summary>
       ${risks.map(r=>`<button type="button" data-act="go" data-value="encomendas/${html(r.id)}">
-        <strong>${html(r.number)} · ${html(r.title)}</strong><span>${html(decisionSummary(r)?.action || r.action)}</span></button>`).join('')}</details>` : ''}
+        <strong>${html(orderLabel(r))}</strong><span>${html(decisionSummary(r)?.action || r.action)}</span></button>`).join('')}</details>` : ''}
   </section>`;
 }

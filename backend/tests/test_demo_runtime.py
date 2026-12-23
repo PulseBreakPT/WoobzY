@@ -433,7 +433,10 @@ def run(root):
     assert a.send(stock + query)["available"] == 1
 
     base_order = {"title":"Encomenda sintética para concluir", "status_id":me["tenant"]["statuses"][0]["id"],
-                  "priority_id":me["tenant"]["priorities"][0]["id"], "delivery_required":False, "total":10}
+                  "priority_id":me["tenant"]["priorities"][0]["id"], "delivery_required":False, "total":10, "customer_id":a.send("/customers")["items"][0]["id"]}
+    a.send("/orders", "POST", {**base_order, "customer_id":None}, error=422)
+    a.send("/orders", "POST", {**base_order, "items":[{"name":"Sem EAN","qty":1,"unit_price":1}]}, error=422)
+    a.send("/orders", "POST", {**base_order, "items":[{"name":"EAN errado","ean13":"4006381333932","qty":1,"unit_price":1}]}, error=422)
     prepared = a.send("/orders", "POST", base_order)
     prepared_route = "/orders/" + prepared["id"]
     final = next(s["id"] for s in me["tenant"]["statuses"] if s["name"]=="Entregue")
@@ -604,7 +607,7 @@ def run(root):
     # Increasing a fully received line makes it partial again. A future
     # completion must not inherit the obsolete date of the former quantity.
     extra = a.send("/orders", "POST", {**base_order, "title":"Receção alargada sintética",
-                   "items":[{"name":"Artigo sintético","qty":2,"unit_price":1,
+                   "items":[{"name":"Artigo sintético","ean13":"4006381333931","qty":2,"unit_price":1,
                              "supplier_id":suppliers["items"][0]["id"]}]})
     extra_route = "/orders/" + extra["id"]
     def receive(order, quantity):
@@ -674,6 +677,10 @@ def run(root):
     assert same["duplicates"][0]["field"]=="NIF"
     service=a.send("/products?type=service")["items"]
     assert [row["name"] for row in service]==["Montagem"]
+    code=service[0]["ean13"]
+    assert len(code)==13 and code.startswith("29"), "services also have an EAN"
+    assert a.send("/product-lookup?ean13="+code)["matches"][0]["name"]=="Montagem"
+    assert all(row["ean13"] for row in a.send("/products?limit=500")["items"])
     assert all(row.get("type")!="service" for row in a.send("/products?type=product")["items"])
     found=a.send("/search?q=Montagem")
     assert len(found["services"])==1 and not found["products"]
@@ -681,10 +688,11 @@ def run(root):
     assert edited["type"]=="service", "the type is fixed on creation"
     # Um serviço numa encomenda não fica à espera de receção nem impede alterações.
     line={"name":"Montagem","product_id":service[0]["id"],"qty":2,"unit_price":40}
-    base={"title":"Obra","status_id":order_status(a),"priority_id":a.send("/me")["tenant"]["priorities"][0]["id"]}
+    base={"title":"Obra","customer_id":a.send("/customers")["items"][0]["id"],"customer_contact":{"first_name":"Ana","phone":"911000222"},"status_id":order_status(a),"priority_id":a.send("/me")["tenant"]["priorities"][0]["id"]}
     oid=a.send("/orders","POST",{**base,"items":[line]})["id"]
     order=a.send("/orders/"+oid)["order"]
     item=order["items"][0]
+    assert item["ean13"]==code
     assert item["service"] and item["received_qty"]==2 and order["total"]==80
     assert not any(flag["kind"]=="dependency" for flag in order.get("attention",[]))
     a.send("/orders/"+oid,"PUT",{**base,"expected_updated_at":order["updated_at"],"items":[{**line,"line_id":item["line_id"],"qty":3}]})

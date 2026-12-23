@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from authz import DEFAULT_NOTIFY, Principal, forbid, not_found, require, tenant_members
 from core import NO_DUE, db, day, fold, new_id, now_iso, valid_date
 from storage import APP_NAME, MIME_TYPES, extension, get_object, put_object, storage_error
-from catalog_codes import validate_ean13
+from catalog_codes import ensure_eans, validate_ean13
 from operational import progress, validate_progress, risk, rules, success_status, cancellation_status, workload
 
 from contact_search import order_search_parts
@@ -343,6 +343,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
             assignee_id = min(loads, key=lambda uid: (loads[uid], members[uid].casefold(), uid))
     items = [i.model_dump() for i in body.items] if enabled.get("items", True) else (old or {}).get("items", [])
     item_suppliers = await _names(p, "suppliers", (i.get("supplier_id") for i in items))
+    if any(item.get("product_id") and not item.get("ean13") for item in items):
+        await ensure_eans(p)
     catalog = await products_of(p, items)
     known_products = {i.get("product_id") for i in (old or {}).get("items", [])}
     supplier_rows = {r["id"]: r for r in await p.repo("suppliers").find({"id": {"$in": [i for i in item_suppliers]}}, limit=500)} if item_suppliers else {}
@@ -390,6 +392,9 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
             used.add(prior["line_id"])
         if prior and locked_quantity(prior) and any(prior.get(k) != item.get(k) for k in ("name", "sku", "ean13", "product_id", "supplier_id")):
             raise HTTPException(422, "Não é possível substituir um artigo já recebido.")
+        linked = catalog.get(item.get("product_id"))
+        if linked and not item["ean13"] and not (prior and locked_quantity(prior)):
+            item["ean13"] = linked.get("ean13") or ""
         item["line_id"] = (prior or {}).get("line_id") or new_id()
         if prior:
             for key in ("issued_qty", "from_stock_qty", "damaged_qty"):
@@ -536,6 +541,13 @@ def _search(number: str, fields: dict, names: dict) -> str:
                                        for value in (item.get("name"), item.get("sku"), item.get("ean13"), item.get("supplier_name"))])
 
 
+def _item_facts(items: list[dict]) -> list[dict]:
+    """O que a pessoa vê em cada linha, sem os campos vazios que uma gravação apenas completa."""
+    keys = ("product_id", "name", "sku", "ean13", "supplier_id", "supplier_due", "qty", "unit_price",
+            "discount_pct", "vat_rate", "note", "performer_id")
+    return [{key: item[key] for key in keys if item.get(key)} for item in items]
+
+
 def _date(value) -> str:
     return "-".join(reversed(value.split("-"))).replace("-", "/") if value else "sem prazo"
 
@@ -562,10 +574,9 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append(f"Cliente: {names['customer'] or 'sem cliente'}")
     if old.get("customer_contact") != new.get("customer_contact"):
         lines.append("Dados de contacto do pedido atualizados")
-    if old.get("supplier_id") != new["supplier_id"]:
+    # O fornecedor geral passa para as linhas quando há artigos; isso não é uma alteração feita pela pessoa.
+    if old.get("supplier_id") != new["supplier_id"] and not new["items"]:
         lines.append(f"Fornecedor: {names['supplier'] or 'sem fornecedor'}")
-    if old["title"] != new["title"]:
-        lines.append("Título alterado")
     if round(old.get("total") or 0, 2) != new["total"]:
         lines.append(f"Total: {new['total']:.2f} €".replace(".", ","))
     if (old.get("discount_pct") or 0) != (new.get("discount_pct") or 0):
@@ -574,7 +585,7 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append("Aguarda aprovação: " + " ".join(new["approval"]["reasons"]))
     if old.get("notes", "") != new["notes"]:
         lines.append("Observações atualizadas")
-    if old.get("items", []) != new["items"]:
+    if _item_facts(old.get("items", [])) != _item_facts(new["items"]):
         lines.append("Artigos atualizados: quantidades, códigos, designações, fornecedores ou preços")
     if old.get("delivery_required") != new["delivery_required"]:
         lines.append("Modalidade: " + ("entrega ao cliente" if new["delivery_required"] else "levantamento"))
@@ -658,16 +669,31 @@ async def list_orders(q: str = Query("", max_length=120), status: str = "", prio
 @router.post("/orders", status_code=201)
 @atomic
 async def create_order(body: OrderIn, p: Principal = Depends(require("order:create"))):
-    return await _create_order(body, p)
+    return await _create_order(body, p, complete=True)
 
 
-async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None):
+async def require_essentials(p: Principal, fields: dict):
+    """Uma encomenda nova precisa de cliente, de um contacto e de um EAN em cada artigo."""
+    customer = await p.repo("customers").find_one({"id": fields["customer_id"]}, projection={"phone": 1, "email": 1}) if fields.get("customer_id") else None
+    if not customer:
+        raise HTTPException(422, "Escolha o cliente da encomenda.")
+    contact = fields.get("customer_contact") or {}
+    if not any(source.get(key) for source in (contact, customer) for key in ("phone", "email")):
+        raise HTTPException(422, "Indique o telemóvel ou o email do contacto.")
+    for index, item in enumerate(fields.get("items", []), 1):
+        if not item.get("ean13") and not item.get("shipping"):
+            raise HTTPException(422, f"Artigo {index}: falta o EAN.")
+
+
+async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None, complete: bool = False):
     key = {"quote_id": quote_id} if quote_id else {"request_id": body.request_id, "created_by": p.user_id} if body.request_id else None
     if key:
         existing = await p.repo("orders").find_one({"$and": [key, p.order_scope()]})
         if existing:
             return (await decorate(p, [existing]))[0]
     fields, names = await order_fields(p, body, None)
+    if complete:
+        await require_essentials(p, fields)
     if success_status(_by_id(p.tenant["statuses"], fields["status_id"]) or {}):
         problem = completion_problem({**fields, "is_closed": False})
         if problem:
@@ -703,7 +729,7 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
     if (order.get("approval") or {}).get("state") == "pending":
         await notify_approvers(p, order)
     await add_event(p, order["id"], "created", "Encomenda criada" + (f" · {note}" if note else ""))
-    await notify(p, {order["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {number} · {order['title']}", order)
+    await notify(p, {order["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {' · '.join(filter(None, (number, names['customer'])))}", order)
     return (await decorate(p, [order]))[0]
 
 
@@ -791,7 +817,8 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     tasks = await p.repo("order_tasks").find({"order_id": order_id}, sort=[("done", 1), ("due", 1)], limit=200)
     relations = await p.repo("orders").find({"$and": [p.order_scope(), {"id": {"$in": [i for i in (
         order.get("split_from"), order.get("exchange_of"), order.get("merged_into")) if i]}}]}, projection={"id": 1, "number": 1}, limit=5)
-    return {"order": decorated, "shipments": [shipment_view(s, names) for s in shipments], "relations": relations,
+    customer = await p.repo("customers").find_one({"id": order["customer_id"]}, projection={"phone": 1, "email": 1}) if order.get("customer_id") and p.can("catalog:read") else None
+    return {"order": decorated, "customer": customer and {key: customer.get(key) or "" for key in ("phone", "email")}, "shipments": [shipment_view(s, names) for s in shipments], "relations": relations,
             "tasks": [{**{k: t.get(k) for k in ("id", "title", "due", "done", "required", "assignee_id", "done_at")},
                        "assignee_name": names.get(t.get("assignee_id"), "")} for t in tasks],
             "can_approve": approver(p), "quote_origin": origin, "closure_statuses": closure, "return_movements":returns,
@@ -834,7 +861,7 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
              for key in tracked if key in fields and fields[key] != old.get(key)}
     await add_event(p, old["id"], "updated", text + (f" · {note}" if note else ""),
                     changes=delta, reason=note, origin=origin)
-    label = f"{old['number']} · {fields['title']}"
+    label = " · ".join(filter(None, (old["number"], names["customer"])))
     followers = {fields["assignee_id"], old.get("created_by")}
     if old.get("assignee_id") != fields["assignee_id"]:
         await notify(p, {fields["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {label}", old)
@@ -1085,7 +1112,7 @@ async def add_note(order_id: str, body: NoteIn, p: Principal = Depends(require("
     if called:
         await notify(p, set(called), "assigned", f"{p.name} pediu a sua atenção numa nota em {order['number']}", order)
     await notify(p, {order.get("assignee_id"), order.get("created_by")} - set(called), "notes",
-                 f"{p.name} deixou uma nota em {order['number']} · {order['title']}", order)
+                 f"{p.name} deixou uma nota em {order['number']}", order)
     return {"ok": True}
 
 

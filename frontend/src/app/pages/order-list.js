@@ -1,5 +1,5 @@
 import {pageHeading,badge, button, createButton, empty, field, html, icon, moreActions, searchBox, select, submit} from '../ui.js';
-import {duePeriod, dueText, initials, label, localDate, money, validDate} from '../model.js';
+import {duePeriod, dueText, initials, label, localDate, money, validDate, orderClient, orderGoods} from '../model.js';
 import {choices, errorBox, pager, recordList} from './shared.js';
 import {fulfilment} from './fulfilment.js';
 import {deliveryWindowLabel} from './order-delivery-window.js';
@@ -143,8 +143,8 @@ function row(app, order, financial) {
   return `<div class="order-entry"><button type="button" class="order-line ${due}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="order-row-${html(order.id)}">
     ${deadlineCell(order,app.clock.date)}
     <span class="order-id"><b>${html(order.number)}</b>${priority ? badge(priority.name,priority.tone) : ''}</span>
-    <strong class="order-name" title="${html(order.title)}">${html(order.title)}</strong>
-    <span class="order-client">${html(order.customer_name || 'Sem cliente')}${order.location_name ? `<span class="order-location"> · ${html(order.location_name)}</span>` : ''}</span>
+    <strong class="order-name">${html(orderClient(order))}</strong>
+    <span class="order-client">${html(orderGoods(order))}${order.location_name ? `<span class="order-location"> · ${html(order.location_name)}</span>` : ''}</span>
     <span class="order-tracking">
       <span class="order-state">${risk ? badge(risk,'red') : ''}${status && status.name !== risk ? badge(status.name,status.tone) : ''}</span>
       <span class="order-owner"><b aria-hidden="true">${order.assignee_name ? html(initials(order.assignee_name)) : icon('UserRound',15)}</b><span class="sr-only">Responsável </span>${html(order.assignee_name || 'Por atribuir')}</span>
@@ -177,7 +177,7 @@ export function orderList(app, selection) {
     </section>
     <div class="order-book${app.ui.compactOrders?' is-compact':''}">
       ${items.length ? `<div class="book-head" aria-hidden="true">
-        <span>Prazo</span><span>Encomenda e cliente</span><span>Estado e responsável</span>
+        <span>Prazo</span><span>Cliente e artigos</span><span>Estado e responsável</span>
         <span>Próxima ação</span><span>${financial?'Por receber':'Total'}</span>
       </div>` : ''}
       ${list}

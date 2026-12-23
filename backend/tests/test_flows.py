@@ -82,7 +82,7 @@ def live():
     # Vinte pessoas a tirar do mesmo stock: ninguém leva o que já não há.
     p = w.product("Corrida")
     send(f"/stock/{p['id']}/entry", "POST", {"location_id": w.place, "qty": 7, "request_id": key()})
-    bodies = [{"title": "Corrida", "items": [w.line(p, 1)], "status_id": w.open_status, "priority_id": w.priority, "location_id": w.place,
+    bodies = [{"title": "Corrida", "customer_id": w.customer, "items": [w.line(p, 1)], "status_id": w.open_status, "priority_id": w.priority, "location_id": w.place,
                "request_id": key(), "use_stock": True} for _ in range(20)]
     answers = loop.run_until_complete(together([("/orders", b) for b in bodies]))
     made = [a.json() for a in answers if a.status_code == 201]

@@ -6,12 +6,12 @@ import {canCompleteOrder} from './order-completion.js';
 import {contactAttemptButton} from './order-contact-attempt.js';
 import {canCancelOrder} from './order-cancellation.js';
 import {badge, button, html, icon, moreActions, select} from '../ui.js';
-import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity, validDate} from '../model.js';
+import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity, validDate, orderClient} from '../model.js';
 import {form, recordList, textarea} from './shared.js';
 import {documentShortcut,statusControl} from './order-workflow.js';
 import {paymentSection} from './commercial.js';
 import {advancedDetail,lineControls} from './advanced.js';
-import {decisionPriority, orderDecision} from './order-decision.js';
+import {orderDecision} from './order-decision.js';
 import {detailSections, orderFocus} from './order-focus.js';
 import {hasPreparation, preparationLines} from './order-preparation.js';
 import {filterOrderLines,lineFilterBar} from './order-line-filter.js';
@@ -36,34 +36,49 @@ function itemDetails(app, item, i, stats) {
     supplier?.sample ? `${supplier.late} em atraso num total de ${supplier.sample} ${supplier.sample===1?'receção':'receções'}` : '',
     supplier?.lead_sample ? `Prazo médio de ${quantity(supplier.lead_days_total/supplier.lead_sample)} dias em ${supplier.lead_sample} ${supplier.lead_sample===1?'receção':'receções'}` : ''
   ].filter(Boolean);
-  return `<div class="record-row item-row" data-testid="order-item-${i}">
-    <div class="item-info">
-      <strong>${html(item.name)}</strong>
-      <small>${quantity(item.qty)} × ${money(item.unit_price)}${item.discount_pct>0 ? ` · −${quantity(item.discount_pct)}%` : ''}${item.from_stock_qty>0 ? ` · ${quantity(item.from_stock_qty)} do stock` : ''}</small>
-    </div>
+  const qty = Number(item.qty), out = order.delivery_required===false ? 'Levantado' : 'Entregue';
+  const [state,tone] = item.service ? done>=qty ? ['Realizado','green'] : ['Por realizar','amber'] :
+    done>=qty ? [out,'green'] : received>=qty ? ['Disponível','green'] : received>done ? ['Disponível em parte','amber'] : ['Por receber','amber'];
+  return `<details class="record-row item-row" data-testid="order-item-${i}"><summary class="item-grid">
+    <span class="item-info"><strong>${html(item.name)}</strong>
+      <small>${html([item.ean13 || item.sku,item.supplier_name || (item.service ? 'Serviço' : '')].filter(Boolean).join(' · '))}${item.from_stock_qty>0 ? ` · ${quantity(item.from_stock_qty)} do stock` : ''}</small></span>
+    <span class="item-qty"><b>${quantity(item.qty)}</b><i> × ${money(item.unit_price)}</i></span>
+    <span class="item-unit">${money(item.unit_price)}${item.discount_pct>0 ? `<small>−${quantity(item.discount_pct)}%</small>` : ''}</span>
     <strong class="item-price">${lineSubtotal(item)}</strong>
-    <div class="item-progress">
-      <div class="item-counts">
-        ${item.service ? '' : quantityMeter('Recebidas',item.received_qty,item.qty)}
-        ${quantityMeter(item.service ? 'Realizadas' : order.delivery_required===false?'Levantadas':'Entregues',item.delivered_qty,item.qty)}
+    <span class="item-state">${badge(state,tone)}${!item.service && received<qty && received>0 ? `<small>${quantity(received)} de ${quantity(qty)} recebidas</small>` : done>0 && done<qty ? `<small>${quantity(done)} de ${quantity(qty)} ${out.toLowerCase()}s</small>` : ''}</span>
+    ${icon('ChevronDown',17)}</summary>
+    <div class="item-body">
+      <div class="item-progress">
+        <div class="item-counts">
+          ${item.service ? '' : quantityMeter('Recebidas',item.received_qty,item.qty)}
+          ${quantityMeter(item.service ? 'Realizadas' : order.delivery_required===false?'Levantadas':'Entregues',item.delivered_qty,item.qty)}
+        </div>
+        ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count,tone])=>
+          `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
       </div>
-      ${item.qty>0 ? `<dl class="item-balances" aria-label="Saldo deste artigo">${counts.map(([label,count,tone])=>
-        `<div data-ink="${count>0 ? tone : 'neutral'}"><dt>${label}</dt><dd>${quantity(Math.max(0,count))}</dd></div>`).join('')}</dl>` : ''}
-    </div>
-    <details class="supplier-info"><summary>${item.service ? 'Opções do serviço' : 'Fornecedor e opções do artigo'} ${icon('ChevronDown',16)}</summary>
       <div class="order-item-context">${info.map(label=>`<small>${html(label)}</small>`).join('')}
         ${item.storage_position ? `<small><strong>${received>done?'Localização interna':'Última localização registada'}:</strong> ${html(item.storage_position)}</small>` : ''}
         ${order.can_edit && !order.is_closed && !order.cancellation && app.can('order:update') && !item.service && (received>done || item.storage_position) ?
-          button('order-storage-position',received>done?(item.storage_position?'Alterar localização':'Localizar artigo'):'Remover localização','MapPin','secondary',i) : ''}
-        ${!item.service && canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','secondary',i) : ''}
+          button('order-storage-position',received>done?(item.storage_position?'Alterar localização':'Localizar artigo'):'Remover localização','MapPin','text-btn',i) : ''}
+        ${!item.service && canReportDamage(app,order,item) ? button('order-damage','Registar dano','TriangleAlert','text-btn',i) : ''}
         ${lineControls(app,item,i)}</div>
-    </details>
-    <div class="item-move-actions">
-      ${order.can_edit && !order.is_closed ? button('order-progress','Atualizar quantidades','Check','secondary',i) : ''}
-      ${app.session.tenant.shared_inventory===true && order.location_id && item.line_id && item.product_id && !item.service ?
-        button('stock-line','Stock e reserva','Package','secondary','',item.line_id) : ''}
+      <div class="item-move-actions">
+        ${app.session.tenant.shared_inventory===true && order.location_id && item.line_id && item.product_id && !item.service ?
+          button('stock-line','Stock e reserva','Package','secondary','',item.line_id) : ''}
+        ${order.can_edit && !order.is_closed ? button('order-progress','Atualizar quantidades','Check','secondary',i) : ''}
+      </div>
     </div>
-  </div>`;
+  </details>`;
+}
+
+// Quanto falta para fechar: receber, entregar e cobrar, sem abrir nada.
+function progressMeters(order) {
+  const goods = (order.items || []).filter(item=>!item.service && !item.shipping), sum = key => goods.reduce((total,item)=>total+Number(item[key] || 0),0);
+  const qty = sum('qty'), payment = order.payment, rows = [];
+  if (qty>0) rows.push(['received','Recebido',quantity(sum('received_qty')),quantity(qty),sum('received_qty')/qty],
+    ['handed',order.delivery_required===false?'Levantado':'Entregue',quantity(sum('delivered_qty')),quantity(qty),sum('delivered_qty')/qty]);
+  if (payment?.total_cents>0) rows.push(['paid','Pago',money(payment.paid_cents/100),money(payment.total_cents/100),payment.paid_cents/payment.total_cents]);
+  return rows.map(([key,label,value,total,ratio])=>`<div class="state-meter" data-state-dimension="${key}" data-ink="${ratio>=1?'green':'neutral'}"><dt>${label}</dt><dd><b>${value}</b> de ${total}<progress aria-label="${label}" max="1" value="${Math.max(0,Math.min(1,ratio))}"></progress></dd></div>`).join('');
 }
 
 function neighbours(app,order) {
@@ -137,15 +152,13 @@ function followFocus(app,order,focus,sections) {
 }
 function focusBand(app,order,focus,sections) {
   if (!focus) return '';
-  const priority = decisionPriority(order.decision);
   const action = followFocus(app,order,focus,sections);
   return `<section class="dossier-focus" data-tone="${focus.tone}" data-testid="order-decision" aria-labelledby="dossier-focus-title">
     <div><p class="dossier-focus-kicker">${icon('ListChecks',17)}Próxima ação</p>
       <h2 id="dossier-focus-title">${html(focus.title)}</h2>
       ${focus.reason && focus.reason!==focus.title && !(focus.code==='assign' && !order.assignee_name) ? `<p class="dossier-focus-reason">${html(focus.reason)}</p>` : ''}
     </div>
-    ${priority || action ? `<div class="dossier-focus-tools">
-      ${priority ? `<span class="dossier-focus-score">Prioridade automática <b>${priority.score}/100</b></span>` : ''}
+    ${action ? `<div class="dossier-focus-tools">
       ${action}</div>` : ''}
   </section>`;
 }
@@ -154,20 +167,23 @@ function focusBand(app,order,focus,sections) {
 const workSections = ['items','shipments','payments','history'];
 
 export function orderDetail(app) {
-  const {order, events, documents} = app.orderDetail;
+  const {order, events, documents, customer} = app.orderDetail;
   const status = app.status(order.status_id), priority = app.priority(order.priority_id);
   const stats = order.supplier_performance || {};
   const focus = orderFocus(order,app.clock.date);
   const canAct = order.can_edit && !order.is_closed;
   const info = [
     ...contactDisplayRows(order.customer_contact,order.customer_name).map(row=>[...row,true]),
+    ...(!order.customer_contact && customer ? [['Telemóvel',customer.phone,true],['Email',customer.email,true]].filter(row=>row[1]) : []),
+    ['Modalidade',order.delivery_required ? 'Entrega ao cliente' : order.delivery_required===false ? 'Levantamento' : ''],
     ['Fornecedores',order.supplier_names?.join(', ') || order.supplier_name],
     ['Referência',order.reference], ['Estabelecimento', order.location_name],
     ...(!order.decision?.dimensions?.logistics && !order.delivery_completed ? [['Entregue ou levantada','Não']] : []),
     ...(order.delivery_required ? [['Morada de entrega',order.delivery_address]] : []),
     ...(order.delivered_at && duePeriod(order,app.clock.date)!=='delivered' ? [['Confirmação',dateTime(order.delivered_at)]] : []),
-    ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]])
-  ];
+    ...(app.session.tenant.custom_fields || []).map(f=>[f.label,order.custom?.[f.id]]),
+    ...(order.created_at ? [['Criada',dateTime(order.created_at)+(order.created_by_name ? ' · '+order.created_by_name : '')]] : [])
+  ].filter(([,value])=>value!==undefined && value!==null && value!=='');
   const attemptButton=contactAttemptButton(app,order);
   const quote=app.orderDetail.quote_origin;
   const quoteLink=quote?.id && quote.number && app.can('order:read') ?
@@ -206,25 +222,28 @@ export function orderDetail(app) {
     <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items?.length || 0} ${order.items?.length===1?'linha':'linhas'}</span><div class="heading-actions">${prep ? button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"') : ''}${itemEditor}</div></div>
     ${lineRoundingNote(order.items)}
     ${lineFilterBar(order,filtered)}
+    <div class="item-grid item-head" aria-hidden="true"><span>Artigo</span><span>Qtd.</span><span>PVP</span><span>Total</span><span>Situação</span></div>
     <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || `<p class="muted">${filtered.active==='unlocated' ? 'Todos os artigos disponíveis têm localização registada.' : order.items?.length ? 'Nenhum artigo nesta situação. Escolha «Todos» para voltar à lista completa.' : 'Ainda não há artigos detalhados nesta encomenda.'}</p>`}</div>
+    ${moneySection(app)}
   </section>` : '';
   const attachments = app.demo ? '' : `<section class="page-section dossier-section" tabindex="-1" id="attachments">
     <div class="section-heading"><h2>Documentos</h2><span class="dossier-section-count">${documents.length} ${documents.length===1?'ficheiro':'ficheiros'}</span></div>
-    ${order.can_edit && app.can('document:write') ? form('document-upload', '<label>Ficheiro (até 15 MB)<input type="file" name="file" required></label>', 'Carregar documento') : ''}
+    ${order.can_edit && app.can('document:write') ? `<details class="quiet-form"><summary>${icon('Plus',17)}Carregar documento</summary>${form('document-upload', '<label>Ficheiro (até 15 MB)<input type="file" name="file" required></label>', 'Carregar documento')}</details>` : ''}
     ${recordList(documents, doc => `<div class="record-row" data-testid="document-${html(doc.id)}"><span><strong>${html(doc.filename)}</strong><small>${fileSize(doc.size)}</small></span>${button('document-download', 'Descarregar', 'Download', 'secondary', doc.filename, doc.id)}${order.can_edit && app.can('document:write') ? button('document-remove','Remover','Trash2','text-btn','',doc.id) : ''}</div>`, 'documentos')}
   </section>`;
   const dimensions = {...order.decision?.dimensions, operational:status?.name || 'Sem estado'};
+  const meters = order.cancellation ? '' : progressMeters(order);
   if (!order.is_closed && order.blocked) dimensions.block = 'blocked';
-  const stateBand = orderDecision({...order,decision:{...order.decision,dimensions}},'',true,{statesOnly:true,operationalControl:statusControl(app,order,status)});
-  const advanced = order.is_closed?'':advancedDetail(app,{itemsVisible:!!articles,focus}), decision = orderDecision(order,'',true,{skipStates:true,displayedFocus:focus,itemsVisible:!!articles,factsVisible:true});
+  const stateBand = orderDecision({...order,decision:{...order.decision,dimensions}},'',true,{statesOnly:true,only:['operational',meters.includes('"received"') ? '' : 'logistics',meters.includes('"paid"') ? '' : 'finance'],meters,operationalControl:statusControl(app,order,status)});
+  const advanced = order.is_closed?'':advancedDetail(app,{itemsVisible:!!articles,focus}), decision = orderDecision(order,'',true,{skipStates:true,watch:true,displayedFocus:focus,itemsVisible:!!articles,factsVisible:true});
   const notes = order.notes ? `<section class="page-section dossier-section dossier-note"><h2>Observações</h2><p class="preserve-lines" data-testid="order-notes">${html(order.notes)}</p></section>` : '';
-  const tasks = taskSection(app), values = moneySection(app), moves = movesSection(app);
-  const context = advanced || decision || notes || tasks || values || moves ? `<div class="dossier-side" id="context" tabindex="-1">${advanced}${decision}${values}${tasks}${moves}${notes}</div>` : '';
+  const tasks = taskSection(app), moves = movesSection(app);
+  const context = advanced || decision || notes || tasks || moves ? `<div class="dossier-side" id="context" tabindex="-1">${notes}${tasks}${advanced}${decision}${moves}</div>` : '';
   const stages = {
     items:articles, shipments:shipmentSection(app), payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
     history:`<section class="page-section dossier-section trail" tabindex="-1" id="history">
       <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span>${attemptButton || ''}</div>
-      ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600).replace('rows="3"','rows="2" placeholder="O que aconteceu, com quem falou, o que ficou combinado…"') + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota') : ''}
+      ${order.can_edit && app.can('order:note') ? `<details class="quiet-form"><summary data-testid="order-note-open">${icon('Plus',17)}Adicionar nota</summary>${form('order-note', textarea('text', 'Nova nota', '', 600).replace('rows="3"','rows="2" placeholder="O que aconteceu, com quem falou, o que ficou combinado…"') + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota')}</details>` : ''}
       ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
@@ -238,14 +257,13 @@ export function orderDetail(app) {
       ${button('order-return',back,'ArrowLeft','text-btn','','',`aria-label="Voltar a ${back==='Painel'?'Painel':'Encomendas'}"`)}
       ${neighbours(app,order)}
       ${button('order-pdf','PDF','Download','secondary',order.id,'','aria-label="Descarregar PDF para imprimir" title="Descarregar PDF para imprimir"')}
-      ${order.can_edit && !order.cancellation ? button('order-edit','Editar','Pencil','primary','','','aria-label="Editar encomenda"') : ''}${moreActions(tools,'Ações da encomenda')}
+      ${order.can_edit && !order.cancellation ? button('order-edit','Editar encomenda','SquarePen','primary') : ''}${moreActions(tools,'Ações da encomenda')}
     </div>
     <section class="order-summary dossier-cover" aria-labelledby="dossier-title">
       <div class="dossier-masthead${focus?' has-focus':''}">
         <header class="order-identity">
           <div class="dossier-id-line"><span class="sr-only">Encomenda</span><strong>${html(order.number)}</strong>${!order.is_closed && priority ? badge(priority.name,priority.tone) : ''}</div>
-          <h1 id="dossier-title" data-testid="page-title">${html(order.title)}</h1>
-          <p class="dossier-client">${icon('Contact',17)}<span><small>Cliente</small> <strong>${html(order.customer_name || 'Sem cliente')}</strong></span></p>
+          <h1 id="dossier-title" data-testid="page-title">${html(orderClient(order))}</h1>
         </header>
         ${focusBand(app,order,focus,sections)}
         <div class="dossier-keys">

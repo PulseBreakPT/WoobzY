@@ -9,13 +9,14 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from authz import Principal, current_principal, forbid, require, tenant_members, DEFAULT_NOTIFY, effective_role, in_env, principal_for_user
+from catalog_codes import ensure_eans
 from commercial import outstanding_cents_expr, outstanding_orders_filter
 from core import day, new_id, now_iso, db
 from operational import risk, rules
 from decision import decide
 from routes_catalog import SPECS, typed
 from contact_search import catalog_query, order_search_parts
-from routes_orders import SORTS, decorate, load_order, order_query
+from routes_orders import SORTS, _names, contact_name, decorate, load_order, order_query
 
 router = APIRouter(prefix="/api")
 
@@ -76,7 +77,7 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
         r = risk(order, today, settings)
         decision = decide(order, today, settings, status=statuses.get(order.get("status_id")), priorities=p.tenant["priorities"])
         if r["level"] == "high" or decision["priority_level"] in {"critical", "urgent"}:
-            risk_rows.append({"id": order["id"], "number": order["number"], "title": order["title"], **r, "decision": decision})
+            risk_rows.append({"id": order["id"], "number": order["number"], "customer_id": order.get("customer_id"), "customer_contact": order.get("customer_contact"), **r, "decision": decision})
     risk_rows.sort(key=lambda row: -row["decision"]["priority_score"])
     financial = await orders.aggregate([{"$match": scope}, {"$group": {"_id": None,
         "paid_cents": {"$sum": {"$ifNull": ["$paid_cents", 0]}},
@@ -88,6 +89,9 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
         financial[0]["open_balance_count"] = await orders.count({**scope, **outstanding_orders_filter()})
     counts["blocked"] = await orders.count({**open_q, "blocked": True})
     counts["stale"] = await orders.count({**open_q, "updated_at": {"$lt": day(_tz(p), 1-rules(p.tenant)["stale_days"])}})
+    named = await _names(p, "customers", (row["customer_id"] for row in risk_rows[:5]))
+    for row in risk_rows[:5]:
+        row["customer_name"] = named.get(row.pop("customer_id"), "") or contact_name(row.pop("customer_contact"))
     return {
         "financial": financial[0] if financial else None,
         "risk_orders": risk_rows[:5],
@@ -136,7 +140,7 @@ async def _deadline_alerts(p: Principal):
         key = f"due:{order['id']}:{order['due_date']}:{when}"
         try:
             await p.repo("notifications").update_one({"user_id": p.user_id, "key": key}, {"$setOnInsert": {
-                "id": new_id(), "kind": "deadlines", "text": f"{order['number']} · {order['title']} {phrase}",
+                "id": new_id(), "kind": "deadlines", "text": f"{order['number']} {phrase}",
                 "order_id": order["id"], "read": False, "created_at": now_iso()}}, upsert=True)
         except DuplicateKeyError:
             pass
@@ -189,7 +193,7 @@ async def scheduled_alerts():
             key = f"escalation:{order['id']}:{order.get('due_date')}"
             try:
                 await p.repo("notifications").update_one({"user_id": p.user_id, "key": key}, {"$setOnInsert": {
-                    "id": new_id(), "kind": "deadlines", "text": f"{order['number']} · {order['title']} requer seguimento do gestor",
+                    "id": new_id(), "kind": "deadlines", "text": f"{order['number']} requer seguimento do gestor",
                     "order_id": order["id"], "read": False, "created_at": now_iso()}}, upsert=True)
             except DuplicateKeyError:
                 pass
@@ -316,8 +320,9 @@ async def export_catalog(kind: str, q: Optional[str] = Query("", max_length=120)
     if kind not in SPECS:
         raise HTTPException(404, "Exportação não encontrada.")
     name, columns = EXPORTS[kind]
-    if kind == "products" and type == "service":
-        name, columns = "servicos", [column for column in columns if column[1] != "ean13"]
+    if kind == "products":
+        await ensure_eans(p)
+        name = "servicos" if type == "service" else name
     rows = await p.repo(kind).find(typed(catalog_query(kind, q), kind, type), sort=[("name", 1)], limit=5000)
     data = [[_number(r.get(key)) if key == "price" else r.get(key, "") for _, key in columns] for r in rows]
     return _csv(f"{name}-{day(_tz(p))}.csv", [label for label, _ in columns], data)

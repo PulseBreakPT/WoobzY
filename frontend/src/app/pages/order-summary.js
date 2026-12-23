@@ -1,5 +1,5 @@
 import {button,html} from '../ui.js';
-import {localDate,money,validDate} from '../model.js';
+import {localDate,money,orderGoods,validDate} from '../model.js';
 
 const simple = value=>String(value ?? '').replace(/\s+/gu,' ').trim();
 const get = (app,id)=>app.ui.params[0]===id && app.orderDetail?.order?.id===id && app.can('order:read') ? app.orderDetail.order : null;
@@ -8,7 +8,7 @@ export function internalSummary(order,{status='',includeFinance=false}={}) {
   const items=order.items || [];
   const visible=item=>Number(item.qty)>Number(item.delivered_qty || 0);
   return [
-    [simple(order.number),simple(order.title)].filter(Boolean).join(' · '),
+    [simple(order.number),simple(orderGoods(order))].filter(Boolean).join(' · '),
     'Estado: '+(simple(status) || 'Não indicado'),
     'Responsável: '+(simple(order.assignee_name) || 'Por atribuir'),
     validDate(order.due_date) ? 'Prazo previsto: '+localDate(order.due_date) : '',

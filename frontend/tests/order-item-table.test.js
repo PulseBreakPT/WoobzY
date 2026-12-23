@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {internalEan} from '../src/app/pages/order-ean-reader.js';
 import {matchingRow, newRow, numberText, parseDecimal, parsePasted, productByCode, rowHint, rowIssue, searchProducts, wizardRows} from '../src/app/pages/order-item-table.js';
-import {capture, effectiveTitle, isFilled, totals} from '../src/app/pages/order-wizard-model.js';
+import {capture, customerIssue, effectiveTitle, isFilled, totals} from '../src/app/pages/order-wizard-model.js';
 import {wizardView} from '../src/app/pages/order-wizard-views.js';
 
 const EAN='5601234567892', OTHER='4006381333931';
@@ -30,15 +31,32 @@ test('há sempre uma linha em branco e ela não conta como artigo',()=>{
   assert.notEqual(rows[0].key,rows[1].key);
 });
 test('cada linha explica o que falta',()=>{
-  assert.equal(rowIssue(newRow({name:'Caixa',unit_price:'1.5'})),null);
+  assert.equal(rowIssue(newRow({name:'Caixa',ean13:EAN,unit_price:'1.5'})),null);
+  assert.equal(rowIssue(newRow({name:'Caixa',unit_price:'1.5'})).field,'ean13');
+  assert.equal(rowIssue(newRow({name:'Portes',shipping:true,unit_price:'5'})),null);
+  assert.equal(rowIssue(newRow({name:'Antigo',line_id:'l1',unit_price:'5'})),null);
   assert.equal(rowIssue(newRow({ean13:EAN})).field,'name');
   assert.equal(rowIssue(newRow({name:'Caixa',ean13:'5601234567890'})).field,'ean13');
   assert.equal(rowIssue(newRow({name:'Caixa',ean13:'560'})).field,'ean13');
-  assert.equal(rowIssue(newRow({name:'Caixa',qty:'0'})).field,'qty');
-  assert.equal(rowIssue(newRow({name:'Caixa',qty:'abc'})).field,'qty');
-  assert.equal(rowIssue(newRow({name:'Caixa',qty:'2',received_qty:3})).field,'qty');
-  assert.equal(rowIssue(newRow({name:'Caixa',unit_price:'-1'})).field,'unit_price');
-  assert.equal(rowIssue(newRow({name:'Caixa',unit_price:'1.234'})).field,'unit_price');
+  assert.equal(rowIssue(newRow({name:'Caixa',ean13:EAN,qty:'0'})).field,'qty');
+  assert.equal(rowIssue(newRow({name:'Caixa',ean13:EAN,qty:'abc'})).field,'qty');
+  assert.equal(rowIssue(newRow({name:'Caixa',ean13:EAN,qty:'2',received_qty:3})).field,'qty');
+  assert.equal(rowIssue(newRow({name:'Caixa',ean13:EAN,unit_price:'-1'})).field,'unit_price');
+  assert.equal(rowIssue(newRow({name:'Caixa',ean13:EAN,unit_price:'1.234'})).field,'unit_price');
+});
+test('um EAN interno é sempre válido e o catálogo encontra-se por parte do código',()=>{
+  for (let i=0;i<50;i++) { const code=internalEan(); assert.equal(rowIssue(newRow({name:'Serviço',ean13:code})),null); assert.ok(code.startsWith('29')); }
+  assert.deepEqual(searchProducts(products,'5601 23').map(p=>p.id),['a']);
+});
+test('a criação segue etapas e exige cliente com contacto',()=>{
+  assert.equal(customerIssue({draft:{}}).field,'customer_id');
+  assert.equal(customerIssue({draft:{customer_id:'c'}}).field,'order_contact_phone');
+  assert.equal(customerIssue({draft:{customer_id:'c',customer_contact:{email:'a@b.pt'}}}),null);
+  const text=wizardView(makeApp());
+  assert.equal(text.match(/data-act="order-step"/g).length,4);
+  assert.match(text,/data-step="1"[^>]+hidden/);
+  assert.match(text,/Continuar/);
+  assert.doesNotMatch(wizardView(makeApp({id:'o',number:'E1'})),/data-act="order-step"/);
 });
 test('o catálogo encontra por EAN, referência ou palavras sem acentos',()=>{
   assert.equal(productByCode(products,EAN).id,'a');

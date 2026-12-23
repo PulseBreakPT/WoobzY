@@ -17,7 +17,7 @@ def make_pdf(tenant, record, title):
     def paragraph(text, style="BodyText"):
         return Paragraph(escape(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(text or "—"))).replace("\n", "<br/>"), styles[style])
     story = [paragraph(tenant["name"], "Heading2"), paragraph(f"{title} {record['number']}", "Title"),
-             paragraph(record["title"]), Spacer(1, 10),
+             *([paragraph(record["title"])] if title == "Orçamento" else []), Spacer(1, 10),
              paragraph(f"Cliente: {record.get('customer_name') or 'Não definido'}"),
              paragraph(f"Estabelecimento: {record.get('location_name') or 'Não definido'}"),
              paragraph(f"Prazo previsto: {record.get('due_date') or 'Não definido'}"),

@@ -1,13 +1,13 @@
 import {deliveryWindowError} from './order-delivery-window.js';
 import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
-import {focusCell, markIssue, mountTable, newRow, numberText, removeRow, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
+import {focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
 import {api, ApiError, query} from '../api.js';
 import {html, loading} from '../ui.js';
 import {shift} from '../model.js';
-import {canCreateAnother, capture, completionFromDraft, completionRequired, effectiveTitle, initialDraft, isFilled, titleSuggestion, totals, lineRoundingNote} from './order-wizard-model.js';
+import {canCreateAnother, capture, completionFromDraft, completionRequired, effectiveTitle, customerIssue, initialDraft, isFilled, lastStep, stepped, STEPS, titleSuggestion, totals, lineRoundingNote} from './order-wizard-model.js';
 import {planView, requestPlan} from './order-plan.js';
-import {contactFields, customerField, deliveryFields, moreSummary, notices, totalView, wizardView} from './order-wizard-views.js';
+import {contactFields, customerField, deliveryFields, footerActions, moreSummary, notices, reviewView, stepRail, totalView, wizardView} from './order-wizard-views.js';
 
 const currentForm = () => document.getElementById('order-save');
 function redraw(id, content) {
@@ -26,21 +26,73 @@ export function resumeWizard(app) { draw(app); }
 function draw(app) {
   const w = app.orderWizard;
   if (app.session.tenant.fields.items) w.rows ??= wizardRows(w.draft.items);
-  app.pop(w.draft.id ? `Editar ${w.draft.number}` : w.quote ? 'Novo orçamento' : 'Nova encomenda',wizardView(app),'order-editor');
+  app.pop(w.draft.id ? `Editar ${w.quote ? 'orçamento' : 'encomenda'} ${w.draft.number || ''}`.trim() : w.quote ? 'Novo orçamento' : 'Nova encomenda',wizardView(app),'order-editor');
   if (w.changed) app.markDirty();
   mountTable(app,() => sync(app));
   const more = document.getElementById('order-more');
   more.addEventListener('toggle',() => { w.moreOpen = more.open; });
+  if (stepped(w)) document.getElementById('order-save').closest('dialog').scrollTop = 0;
   // Um campo obrigatório nunca pode falhar escondido.
   currentForm().addEventListener('invalid',event => { const details = event.target.closest('details:not([open])'); if (details) details.open = true; },true);
 }
 // Cada formulário abre no ponto que a pessoa pediu: pedido, artigos ou prazo.
 function focusStart(w, start) {
   if (start === 1 && w.rows) return focusCell(w.rows.find(row => !isFilled(row)) || w.rows[0],'ean13');
+  if (stepped(w)) return arrive(w);
+  if (!start) return;
   const name = start === 2 ? (w.quote ? 'valid_until' : 'due_date') : w.draft.customer_id ? null : 'customer_id';
   if (!name) return w.rows && focusCell(w.rows.find(row => !isFilled(row)) || w.rows[0],'ean13');
   // Os seletores próprios são montados logo a seguir ao formulário.
   setTimeout(() => currentForm()?.elements[name]?.closest('label')?.querySelector('button')?.focus({preventScroll:true}),30);
+}
+const customerButton = () => document.querySelector('#order-customer label button, #order-customer select');
+function arrive(w) {
+  const step = w.step || 0;
+  if (step === 1 && w.rows) return focusCell(w.rows.find(row => !isFilled(row)) || w.rows[0],'ean13');
+  if (step === 0 && !w.draft.customer_id) return void setTimeout(() => customerButton()?.focus({preventScroll:true}),30);
+  document.querySelector(`[data-step="${step}"] h3`)?.focus({preventScroll:true});
+}
+function showStep(app, step) {
+  const w = app.orderWizard, form = currentForm();
+  w.step = step; w.reached = Math.max(w.reached || 0,step);
+  form.querySelectorAll('[data-step]').forEach(section => { section.hidden = Number(section.dataset.step) !== step; });
+  form.querySelectorAll('[data-steps]').forEach(section => { section.hidden = !section.dataset.steps.split(' ').includes(String(step)); });
+  redraw('order-steps',stepRail(w));
+  redraw('order-actions',footerActions(app));
+  if (step === STEPS.length - 1) redraw('order-review',reviewView(app));
+  form.querySelector('.form-error').textContent = '';
+  form.closest('dialog').scrollTop = 0;
+  arrive(w);
+}
+function refuse(input) {
+  // Um campo dentro de um grupo fechado tem de se ver.
+  const details = input.closest('details:not([open])');
+  if (details) details.open = true;
+  input.focus();
+  const label = input.labels?.[0]?.textContent.trim() || 'Campo';
+  throw new ApiError(422,input.validity.valueMissing ? `Preencha: ${label}.` : `${label}: ${input.validationMessage}`);
+}
+// Cada etapa tem de ficar certa antes da seguinte: cliente e contacto, artigos com EAN, entrega.
+function checkStep(app, form, step) {
+  const w = app.orderWizard, d = w.draft;
+  if (step === 0) {
+    const issue = customerIssue(w);
+    if (issue) { if (issue.field === 'customer_id') customerButton()?.focus(); else form.elements[issue.field]?.focus(); throw new ApiError(422,issue.text); }
+  }
+  const invalid = [...form.querySelectorAll(`[data-step="${step}"] :is(input,select,textarea)`)].find(input => !input.checkValidity());
+  if (invalid) { refuse(invalid); }
+  if (step === 1) checkLines(app);
+  if (step === 2 && !w.quote && deliveryWindowError(d)) { form.elements.delivery_from?.focus(); throw new ApiError(422,deliveryWindowError(d)); }
+}
+function moveTo(app, target) {
+  const form = currentForm(), w = app.orderWizard;
+  if (!form) return;
+  capture(app,form);
+  for (let step = w.step || 0; step < target; step++) {
+    try { checkStep(app,form,step); }
+    catch (error) { if (step !== (w.step || 0)) { showStep(app,step); try { checkStep(app,form,step); } catch { /* o erro segue abaixo */ } } throw error; }
+  }
+  showStep(app,target);
 }
 async function assistance(app) {
   const w = app.orderWizard, d = w.draft;
@@ -49,7 +101,7 @@ async function assistance(app) {
     w.assistance = found;
     // Um título automático repete-se em clientes habituais: só interessa se o outro pedido ainda está aberto.
     if (w.quote) found.duplicates = [];
-    else if (!d.title.trim()) found.duplicates = found.duplicates.filter(order => !app.status(order.status_id)?.closed);
+    else found.duplicates = found.duplicates.filter(order => !app.status(order.status_id)?.closed);
   } catch { w.assistance.duplicates = []; }
 }
 function sync(app) {
@@ -66,7 +118,7 @@ function sync(app) {
   refresh('wizard-line-rounding-note',lineRoundingNote(w.draft.items));
   refresh('order-more-summary',html(moreSummary(app)));
   showPlan(app);
-  form.elements.title.placeholder = titleSuggestion(w.draft) || 'Preenchido a partir dos artigos';
+  if (form.elements.title) form.elements.title.placeholder = titleSuggestion(w.draft) || 'Preenchido a partir dos artigos';
 }
 function showPlan(app) {
   const draw = () => { if (app.orderWizard && currentForm()) refresh('order-plan',planView(app)); };
@@ -86,6 +138,7 @@ function customerChanged(app) {
     d.discount_pct = customer?.discount_pct || 0;
     const input = currentForm()?.elements.discount_pct;
     if (input) input.value = d.discount_pct ? numberText(d.discount_pct) : '';
+    d.customer_contact = catalogContactCopy(customer);
     if (['delivery','pickup'].includes(customer?.preferences?.modality)) d.delivery_required = customer.preferences.modality === 'delivery';
     lastOrder(app);
   }
@@ -95,17 +148,27 @@ function customerChanged(app) {
   redraw('order-delivery',deliveryFields(app));
   redraw('order-contact',contactFields(app));
 }
+function checkLines(app) {
+  const w = app.orderWizard;
+  if (!w.rows) return;
+  for (const row of w.rows.filter(isFilled)) {
+    const issue = rowIssue(row);
+    if (issue) { markIssue(app,row,issue); throw new ApiError(422,`${row.name.trim() || 'Artigo '+(w.rows.indexOf(row)+1)}: ${issue.text}`); }
+  }
+  if (!w.draft.items.length && !w.manualTotal) { focusCell(w.rows[0],'ean13'); throw new ApiError(422,'Junte pelo menos um artigo.'); }
+}
 function validate(app, form) {
   const w = app.orderWizard, d = w.draft;
   if (w.newCustomerOpen) throw new ApiError(422,'Guarde o novo cliente ou cancele a criação.');
-  if (w.rows) {
-    for (const row of w.rows.filter(isFilled)) {
-      const issue = rowIssue(row);
-      if (issue) { markIssue(row,issue); throw new ApiError(422,`${row.name.trim() || 'Artigo '+(w.rows.indexOf(row)+1)}: ${issue.text}`); }
-    }
-    if (!d.items.length && !w.manualTotal) { focusCell(w.rows[0],'ean13'); throw new ApiError(422,'Junte pelo menos um artigo.'); }
+  if (stepped(w)) for (let step = 0; step < STEPS.length; step++) {
+    try { checkStep(app,form,step); }
+    catch (error) { if (step !== w.step) { showStep(app,step); try { checkStep(app,form,step); } catch { /* o erro segue abaixo */ } } throw error; }
+  } else {
+    const invalid = [...form.elements].find(input => input.willValidate && !input.checkValidity());
+    if (invalid) { refuse(invalid); }
+    checkLines(app);
   }
-  if (!effectiveTitle(d)) { form.elements.title.focus(); throw new ApiError(422,'Indique um título.'); }
+  if (!effectiveTitle(d)) { if (form.elements.title) form.elements.title.focus(); throw new ApiError(422,w.quote ? 'Indique um título.' : 'Junte pelo menos um artigo.'); }
   if (!(Number(d.discount_pct || 0)>=0 && Number(d.discount_pct || 0)<=100)) { form.elements.discount_pct?.focus(); throw new ApiError(422,'O desconto vai de 0 a 100%.'); }
   if (!totals(d).valid) throw new ApiError(422,'O total não pode ultrapassar 10 mil milhões de euros. Reveja as quantidades e o PVP.');
   if (!w.quote && deliveryWindowError(d)) { document.getElementById('order-more').open = true; throw new ApiError(422,deliveryWindowError(d)); }
@@ -116,10 +179,14 @@ export async function openOrderEditor(app, old = {}, quote = false, start = 0) {
   try {
     const [customers,suppliers,products] = await Promise.all([app.lookup('customers'),app.lookup('suppliers'),app.lookup('products')]);
     const draft = initialDraft(app,old);
+    // O título da encomenda não se mostra: acompanha os artigos, salvo se vier de um registo antigo.
+    if (!quote && draft.title === titleSuggestion(draft)) draft.title = '';
+    for (const item of draft.items) if (!item.ean13 && !(item.received_qty > 0 || item.delivered_qty > 0)) item.ean13 = products.find(p => p.id === item.product_id)?.ean13 || '';
+    if (!old.id && draft.customer_id && !draft.customer_contact) draft.customer_contact = catalogContactCopy(customers.find(c => c.id === draft.customer_id));
     const legacyTotal = Boolean(old.id && !draft.items.length && Number(draft.total) > 0);
     // Sem artigos, só um pedido antigo pode manter o valor que já tinha.
     if (app.session.tenant.fields.items && !legacyTotal) draft.total = 0;
-    const w = app.orderWizard = {quote,requestId:crypto.randomUUID(),draft,customers,suppliers,products:[...products],changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
+    const w = app.orderWizard = {quote,step:0,reached:0,before:old.id ? Number(old.total) || 0 : null,requestId:crypto.randomUUID(),draft,customers,suppliers,products:[...products],changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
       legacyTotal,manualTotal:legacyTotal || Boolean(old.id && !draft.items.length),
       assistance:{can_assign:app.can('order:assign') || app.session.tenant.member_access === 'edit_all',members:[],duplicates:[]}};
     await assistance(app);
@@ -142,6 +209,9 @@ export const editorActions = {
     const {order} = app.orderDetail;
     if (order.can_edit && !order.is_closed) return openOrderEditor(app,order,false,2);
   },
+  'order-step'(app,el) { const target=Number(el.dataset.value), now=app.orderWizard?.step || 0; if (target<now) { capture(app,currentForm()); showStep(app,target); } else if (target>now) moveTo(app,target); },
+  'order-item-find'(app,el) { openFinder(app,rowFromAction(app,el),el); },
+  'order-item-code'(app,el) { giveCode(app,rowFromAction(app,el),() => sync(app)); },
   'order-item-remove'(app,el) { removeRow(app,rowFromAction(app,el)); sync(app); },
   'order-item-more'(app,el) { toggleMore(app,rowFromAction(app,el),el); },
   'order-item-price'(app,el) { restorePrice(app,rowFromAction(app,el),() => sync(app)); },
@@ -162,7 +232,7 @@ export const editorActions = {
     capture(app,currentForm());
     const known=new Map(w.products.map(p=>[p.id,p]));
     // Preços atuais do catálogo; o que já não se vende fica de fora.
-    w.draft.items=order.items.filter(item=>!item.shipping && (!item.product_id || known.has(item.product_id))).map(item=>({product_id:item.product_id,name:item.name,sku:item.sku || '',ean13:item.ean13 || '',
+    w.draft.items=order.items.filter(item=>!item.shipping && (!item.product_id || known.has(item.product_id))).map(item=>({product_id:item.product_id,name:item.name,sku:item.sku || '',ean13:item.ean13 || known.get(item.product_id)?.ean13 || '',
       supplier_id:item.supplier_id || '',qty:String(item.qty),unit_price:String(known.get(item.product_id)?.price ?? item.unit_price)}));
     const left=order.items.filter(item=>!item.shipping).length-w.draft.items.length;
     w.rows=wizardRows(w.draft.items); w.last=null; w.changed=true;
@@ -198,6 +268,7 @@ export const editorActions = {
   async 'order-customer-create'(app,el) {
     const form=currentForm(), name=form.elements.new_customer_name, email=form.elements.new_customer_email, phone=form.elements.new_customer_phone;
     if (!name.value.trim()) { name.focus(); throw new ApiError(422,'Indique o nome do cliente.'); }
+    if (!email.value.trim() && !phone.value.trim()) { phone.focus(); throw new ApiError(422,'Indique o telemóvel ou o email do cliente.'); }
     if (!name.reportValidity() || !email.reportValidity() || !phone.reportValidity()) return;
     if (el.disabled) return;
     el.disabled=true;
@@ -232,6 +303,7 @@ export const editorChanges = {
 export async function saveOrder(app, element, _values, submitter) {
   const w=app.orderWizard;
   if (w.saving) return;
+  if (!lastStep(w)) return moveTo(app,(w.step || 0)+1);
   capture(app,element);
   validate(app,element);
   if (submitter?.hasAttribute('data-confirm-duplicate')) w.duplicateConfirmed=true;

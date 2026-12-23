@@ -1,7 +1,7 @@
 // Pesquisa global e notificações: os dois diálogos acessíveis a partir de qualquer página.
 import {api, query} from './api.js';
 import {badge, button, empty, glyph, html, icon} from './ui.js';
-import {ago, dueText, duePeriod, fold} from './model.js';
+import {ago, dueText, duePeriod, fold, orderClient, orderGoods} from './model.js';
 import {nav,canPage} from './shell.js';
 
 let timer, ticket = 0;
@@ -34,8 +34,8 @@ export function searchResults(app, term, data) {
       const state = app.status(order.status_id);
       const due = dueText(order,app.clock.date).split(' · ')[0];
       return `<button class="result find-order" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="search-order-${html(order.id)}">
-        <span class="find-key"><b>${html(order.number)}</b>${html(order.customer_name || 'Sem cliente')}</span>
-        <strong>${html(order.title)}</strong>
+        <span class="find-key"><b>${html(order.number)}</b></span>
+        <strong>${html(orderClient(order))}<small>${html(orderGoods(order))}</small></strong>
         <span class="find-meta">${order.blocked ? badge('Bloqueada','red') : (state ? badge(state.name,state.tone) : '')}
           <small class="${duePeriod(order,app.clock.date)}">${icon('Clock3',13)} ${html(due)}</small></span>${icon('ChevronRight',16)}</button>`;
     }).join('')}

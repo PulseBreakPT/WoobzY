@@ -34,7 +34,7 @@ export function quoteDetail(app) {
   const q=app.quoteDetail, editable=q.can_edit && q.state==='draft';
   const tools = button('quote-pdf','Descarregar PDF','Download','secondary',q.id) +
     (editable && !q.valid_until ? button('quote-validity-edit','Definir validade','CalendarDays','secondary') : '') +
-    (editable ? button('quote-edit','Editar','Pencil')+button('quote-cancel','Cancelar orçamento','X','text-btn') : '');
+    (editable ? button('quote-edit','Editar','SquarePen')+button('quote-cancel','Cancelar orçamento','X','text-btn') : '');
   const action = editable && q.validity_expired ? button('quote-validity-edit','Rever validade','CalendarDays','primary') :
     (editable || (q.can_edit && q.state==='converting')) ? button('quote-convert','Converter em encomenda','Check','primary') :
     q.order_id ? button('go','Ver encomenda','ArrowUpRight','primary','encomendas/'+q.order_id) : '';

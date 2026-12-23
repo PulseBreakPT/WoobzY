@@ -52,6 +52,9 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .cell-ean{position:relative}
 .cell-ean input{font-variant-numeric:tabular-nums}
 .cell-ean:has(.icon-btn) input[data-cell]{padding-right:44px!important}
+.order-table .ean-find{min-height:28px;margin:-4px 0 7px 5px;padding:3px 7px;font-size:var(--t-sm);color:var(--second)}
+.ean-find .icon{width:15px;height:15px}
+.ean-find:hover{color:var(--red-ink)}
 .cell-ean .icon-btn{position:absolute;top:4px;right:2px;width:40px;min-height:42px}
 .ean-read,.ean-read-results{display:block;padding:0 12px;font-size:var(--t-xs);color:var(--muted)}
 .ean-read:not(:empty),.ean-read-results:not(:empty){padding-bottom:9px}
@@ -78,6 +81,9 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .product-options strong{font-weight:600}
 .product-options small{font-size:var(--t-sm);color:var(--muted)}
 .product-options small:empty{display:none}
+.product-options mark{border-radius:3px;background:var(--highlight,color-mix(in srgb,var(--yellow) 45%,transparent));color:inherit}
+.product-finder .finder-field{position:sticky;top:-6px;z-index:1;display:block;margin:-6px -6px 4px;padding:10px 10px 8px;background:var(--paper)}
+.finder-empty{padding:14px 10px;font-size:var(--t-md);color:var(--muted)}
 .product-options b{flex:none;font-weight:650;font-variant-numeric:tabular-nums}
 
 /* Criar clientes, fornecedores, produtos e serviços: a mesma tabela com outras colunas. */
@@ -110,6 +116,45 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .wizard-suggestion{align-items:center}
 .wizard-suggestion .btn{color:inherit}
 .wizard-suggestion .btn:hover{background:color-mix(in srgb,var(--tint) 88%,var(--mark))}
+
+/* Criar por etapas: cliente, artigos, entrega e revisão. */
+.order-steps{position:sticky;top:68px;z-index:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 calc(-1*var(--dx));padding:0 var(--dx);border-bottom:var(--line);background:var(--paper);list-style:none}
+.order-steps button{white-space:nowrap;position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 4px;font-size:var(--t-md);font-weight:600;color:var(--muted);text-align:left}
+.order-steps button:disabled{cursor:default}
+.order-steps button:not(:disabled):hover{color:var(--ink)}
+.order-steps [aria-current]{color:var(--ink)}
+.order-steps [aria-current]::after{content:"";position:absolute;inset:auto 12px -1px 0;height:3px;border-radius:3px 3px 0 0;background:var(--red)}
+.step-mark{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--edge);border-radius:50%;font:600 .9375rem/1 var(--display)}
+.order-steps [aria-current] .step-mark{border-color:var(--red);background:var(--red);color:#fff}
+.is-done .step-mark{border-color:transparent;background:var(--positive-bg);color:var(--success)}
+.order-step{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+:is(.order-step,.order-sheet>div)[hidden]{display:none}
+.order-step>header{display:grid;gap:4px}
+.order-step>header h3{margin:0;font-size:1.375rem;font-weight:750;letter-spacing:-.025em;outline:none}
+.order-step>header p{font-size:var(--t-md);color:var(--muted)}
+.order-step>.order-customer{grid-column:1/-1}
+.order-step>.order-customer>.btn{top:-8px;right:0}
+.is-stepped .order-sheet{align-content:start;min-height:min(52vh,430px)}
+.is-stepped .order-basics>*{grid-column:span 6}
+.is-stepped .order-basics:has(.order-validity)>.order-delivery{grid-column:1/-1}
+.order-group{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.order-group+.order-group{padding-top:20px;border-top:var(--hair)}
+.order-group h3{margin:0;font-size:var(--t-base);font-weight:700}
+.order-group .wizard-inline-customer{padding:0;border:0}
+#order-review{display:grid;gap:14px}
+.review-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.review-block{display:grid;align-content:start;gap:4px;padding:14px 18px 16px;border:var(--line);border-radius:var(--r-lg)}
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.review-head h3{margin:0;font-size:var(--t-sm);font-weight:600;color:var(--muted)}
+.review-head .btn{min-height:36px;margin-right:-10px;padding:5px 10px;font-size:var(--t-sm)}
+.review-block p{overflow-wrap:anywhere}
+.review-lines{margin:0;padding:0;list-style:none}
+.review-lines li{display:grid;grid-template-columns:minmax(0,1fr) auto 6.5rem;align-items:baseline;gap:4px 18px;padding:10px 0;border-top:var(--hair);font-variant-numeric:tabular-nums}
+.review-lines li>span:first-child{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.review-lines small,.review-lines li>span+span{color:var(--muted);font-size:var(--t-sm)}
+.review-lines b{text-align:right}
+.review-total{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-top:12px;border-top:var(--line)}
+.review-total b{font:600 1.625rem/1 var(--display)}
 
 /* Total: soma dos artigos, sempre à vista, nunca escrito à mão. */
 .order-footer{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-inline:calc(-1*var(--dx));padding:14px var(--dx) calc(14px + env(safe-area-inset-bottom));background:var(--carbon);color:var(--on-carbon)}
@@ -173,6 +218,18 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
   dialog.order-editor{scroll-padding-bottom:200px}
   .order-sheet{flex:1;align-content:start;padding-top:18px}
   .order-basics>*{grid-column:1/-1!important}
+  .order-steps{top:calc(60px + env(safe-area-inset-top))}
+  .order-steps button{justify-content:center;min-height:50px;gap:7px;padding-inline:2px}
+  .order-steps li:not(:has([aria-current])) .step-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .order-steps{display:flex}
+  .order-steps li{flex:1 1 auto}
+  .order-steps [aria-current]::after{right:0}
+  .review-pair{grid-template-columns:minmax(0,1fr)}
+  .review-lines li{grid-template-columns:minmax(0,1fr) auto}
+  .review-lines li>span:first-child{grid-column:1/-1}
+  .order-footer-actions .btn.secondary:not(.order-another){flex:0 0 auto;padding-inline:16px}
+  .order-footer-actions{flex-wrap:wrap}
+  .order-another{order:3;flex-basis:100%!important}
   .order-footer{gap:10px}
   .order-total{flex:1 1 100%;grid-template-columns:1fr auto}
   .order-total>span{grid-column:1}

@@ -37,6 +37,14 @@ const stamp = new Intl.DateTimeFormat('pt-PT',{timeZone:'Europe/Lisbon',day:'2-d
 export const dateTime = iso => iso ? stamp.format(new Date(iso)) : '';
 const euros = new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
 export const money = value => euros.format(Number(value)||0);
+// Uma encomenda reconhece-se pelo cliente e pelos artigos; não tem título próprio.
+export const orderClient = order => order.customer_name || 'Sem cliente';
+export function orderGoods(order) {
+  const names = (order.items || []).filter(item => !item.shipping).map(item => item.name).filter(Boolean);
+  if (!names.length) return 'Sem artigos detalhados';
+  return names[0] + (names.length > 1 ? ` + ${names.length - 1} ${names.length === 2 ? 'artigo' : 'artigos'}` : '');
+}
+export const orderLabel = order => [order.number,order.customer_name].filter(Boolean).join(' · ');
 export const quantity = value => new Intl.NumberFormat('pt-PT',{maximumFractionDigits:3}).format(Number(value)||0);
 export const initials = name => String(name||'').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toUpperCase() || '?';
 export function fileSize(bytes) {

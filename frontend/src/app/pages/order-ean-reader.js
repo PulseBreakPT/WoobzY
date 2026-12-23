@@ -32,6 +32,13 @@ export async function readEanPhoto(file, platform=globalThis) {
   } finally { bitmap?.close(); }
 }
 
+// Código próprio, na gama 29 reservada a uso interno das lojas.
+export function internalEan(random = () => crypto.getRandomValues(new Uint32Array(1))[0] % 10) {
+  const digits = '29' + Array.from({length:10},random).join('');
+  const sum = [...digits].reduce((total,digit,index) => total + Number(digit) * (index % 2 ? 3 : 1),0);
+  return digits + (10 - sum % 10) % 10;
+}
+
 export function eanPhotoControl(index) {
   if (!eanPhotoAvailable()) return '';
   return glyph('order-ean-photo','Ler EAN por fotografia','ScanBarcode','','',index)+
