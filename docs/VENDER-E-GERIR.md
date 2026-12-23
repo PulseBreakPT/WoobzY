@@ -1,6 +1,6 @@
 # Vender, cuidar e gerir
 
-As 25 funcionalidades acrescentadas em dezembro de 2026: o que fazem, onde estão e as regras que seguem.
+O Cais trata de encomendas e pedidos de clientes. As funcionalidades acrescentadas em dezembro de 2026: o que fazem, onde estão e as regras que seguem.
 
 ## Onde está cada uma
 
@@ -11,7 +11,8 @@ As 25 funcionalidades acrescentadas em dezembro de 2026: o que fazem, onde estã
 | Vender | Orçamento aceite online | Orçamento → Mais → O que o cliente vê |
 | Clientes | Área do cliente (encomendas, repetir, documentos) | Ficha do cliente → Área do cliente |
 | Clientes | Reclamações e garantias, avaliações, clientes a arrefecer, pontos | `#posvenda` |
-| Stock | Previsão de rutura, propostas de compra, comparar fornecedores, parados, etiquetas | `#reposicao` |
+| Comprar | O que falta nas encomendas em aberto, compras em curso, reclamações e fornecedores | `#compras` |
+| Produtos | Etiquetas de preço com código de barras | `#produtos/etiquetas` |
 | Entregas | Rota otimizada, «A caminho», modo sem rede | `#entregas/minhas` |
 | Dinheiro | Contas correntes, referências MB Way e Multibanco, faturação | `#contas` |
 | Gestão | Perguntar ao Cais, comparar períodos, automatizações | `#analise` |
@@ -22,7 +23,7 @@ As 25 funcionalidades acrescentadas em dezembro de 2026: o que fazem, onde estã
 - **Balcão:** cria a encomenda, recebe, dá saída de stock e conclui num passo. Se faltar stock avisa, e a pessoa decide se vende na mesma.
 - **Câmara:** cada código conta uma vez até sair da imagem. Usa o leitor do navegador quando existe e o do Cais nos restantes.
 - **Aceitar um orçamento:** guarda o nome de quem aceitou e a hora. A ligação é pessoal, expira e pode ser anulada.
-- **Propostas de compra:** nada segue para o fornecedor sem aprovação. A preparação diária só faz rascunhos.
+- **Encomendar para clientes:** mostra só o que falta nas encomendas em aberto. O stock mínimo assinala o artigo em Stock, mas não gera compras.
 - **Sem rede:** as paragens do dia e as entregas concluídas ficam no telemóvel e seguem quando houver ligação, uma só vez. O que o servidor recusar fica à vista para decidir. Com início de sessão real, a aplicação tem de estar já aberta quando a rede falha.
 - **Perguntar ao Cais:** interpreta a pergunta com regras próprias, sobre os dados da empresa. Não envia nada para fora.
 

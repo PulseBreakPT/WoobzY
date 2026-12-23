@@ -5,6 +5,7 @@ import {changeContactHistoryView,customerContactHistory} from './customer-contac
 import {dateTime, fold, initials, money} from '../model.js';
 import {entryActions, entryChanges, openEntries, saveEntries} from './catalog-table.js';
 import {customerSummary, extraFields, extraPayload, mergeForm, priceHistory} from './catalog-fields.js';
+import {buyTabs} from './kit.js';
 import {openOrderEditor} from './order-editor.js';
 import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
 
@@ -199,7 +200,8 @@ function makePage(page) {
       const download = app.can('catalog:export') ? glyph('catalog-export', 'Exportar ' + spec.title.toLowerCase(), 'Download', 'secondary', '', page) : '';
       const shelves = [['','Ativos'],['yes',priced?'Descontinuados':'Arquivados']];
       const rail = `<div class="flow-tabs" role="group" aria-label="Mostrar">${shelves.map(([value,title])=>`<button type="button" data-act="catalog-shelf" data-value="${value}" data-testid="catalog-shelf-${value||'active'}" aria-pressed="${Boolean(current.archived)===Boolean(value)}">${title}</button>`).join('')}</div>`;
-      return pageHeading(spec.title,descriptions[page],add+download,{variant:'directory-heading',rail}) +
+      const buying = page==='fornecedores', labels = page==='produtos' && app.can('catalog:write') ? glyph('go','Imprimir etiquetas','Printer','secondary','','produtos/etiquetas') : '';
+      return pageHeading(spec.title,descriptions[page],add+labels+download,{variant:'directory-heading',rail:buying ? buyTabs(app,'fornecedores') : rail}) + (buying ? rail.replace('flow-tabs','segments').replace(/<button (.*?aria-pressed="(true|false)")/g,(_,attrs,on) => `<button class="btn segment${on==='true'?' active':''}" ${attrs}`) : '') +
         `<form id="catalog-search" class="catalog-lookup" data-testid="catalog-search">
           ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,priced?'Nome, EAN ou referência':'Nome, email, telefone ou NIF','catalog-search-submit')}
           ${current.categories?.length ? select('category','<span class="sr-only">Categoria</span>',[['','Todas as categorias'],...current.categories.map(c=>[c,c])],current.category||'','data-change="catalog-filter" aria-label="Categoria"') : ''}

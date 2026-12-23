@@ -29,6 +29,8 @@ export const facts = rows => `<dl class="flow-facts">${rows.filter(Boolean).map(
   `<div ${tone ? `data-ink="${tone}"` : ''}><dt>${html(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 export const note = (tone, title, text = '', action = '') =>
   `<div class="wizard-notice ${tone}">${icon(tone === 'blue' ? 'CircleHelp' : tone === 'green' ? 'CircleCheck' : 'TriangleAlert',20)}<div><strong>${html(title)}</strong>${text ? `<p>${html(text)}</p>` : ''}</div>${action}</div>`;
+// Comprar para as encomendas e quem fornece: o mesmo sítio, os mesmos separadores.
+export const buyTabs = (app, path) => { const can = app.can('catalog:write'); return tabs('Encomendar para clientes',path,[can && ['compras','Em falta'],['compras/em-curso','Em curso'],['compras/reclamacoes','Reclamações'],['compras/recebidas','Recebidas'],['compras/canceladas','Canceladas'],['fornecedores','Fornecedores']]); };
 export const tabs = (label, current, items) => `<nav class="flow-tabs" aria-label="${html(label)}">${items.filter(Boolean).map(([path,title,count,tone]) =>
   `<a href="#${path}" data-act="go" data-value="${path}" data-testid="tab-${path.replace(/\//g,'-')}" ${path === current ? 'aria-current="page"' : ''}>${html(title)}${count ? `<b ${tone ? `data-ink="${tone}"` : ''}>${count}</b>` : ''}</a>`).join('')}</nav>`;
 

@@ -64,7 +64,6 @@ def run(send):
     people(w)
     selling(w)
     after_sale(w)
-    planning_ahead(w)
     getting_paid(w)
     knowing(w)
     return w
@@ -131,6 +130,8 @@ def purchases(w):
     line = next(x for x in group["lines"] if x["product_id"] == p["id"])
     assert sum(a["qty"] for a in line["allocations"]) == 7 and line["for_stock"] > 0 and line["qty"] >= 8
     assert group["below_minimum_cents"] > 0
+    spare = w.product("Percurso só mínimo", supplier_id=supplier["id"], cost=1, min_stock=5)
+    assert all(x["product_id"] != spare["id"] for g in w.send("/purchases/needs")["items"] for x in g["lines"])  # só encomendas de clientes
     body = {"supplier_id": supplier["id"], "location_id": w.place, "request_id": key(), "lines": [
         {"product_id": p["id"], "name": p["name"], "ref": "F-1", "qty": 9, "cost": 4,
          "allocations": [{k: a[k] for k in ("order_id", "line_id", "qty")} for a in line["allocations"]]}]}
@@ -368,30 +369,6 @@ def after_sale(w):
     w.send("/cases/" + case["id"], "POST", {"result": "replace", "note": "Trocado", "cost_cents": 500, "expected_updated_at": case["updated_at"]})
     assert w.send("/cases?state=closed")["cost_cents"] == 500
     assert w.send("/customers-cooling")["items"]
-
-
-def planning_ahead(w):
-    row = w.send("/planning/runout?location_id=" + w.place)["items"][0]
-    assert row["days_left"] >= 0 and row["runs_out_on"]
-    offer = w.send("/planning/replenish?location_id=" + w.place)["items"][0]
-    line = offer["lines"][0]
-    body = {"supplier_id": offer["supplier_id"], "location_id": w.place, "lines": [{"product_id": line["product_id"], "qty": line["qty"]}], "request_id": key()}
-    made = w.send("/planning/replenish", "POST", body)
-    assert made["state"] == "sent" and w.send("/planning/replenish", "POST", body)["id"] == made["id"]
-    left = [x["product_id"] for g in w.send("/planning/replenish?location_id=" + w.place)["items"] for x in g["lines"]]
-    assert line["product_id"] not in left  # o que vem a caminho já não se propõe
-    w.send("/planning/replenish/run", "POST", {}, error=409)
-    w.send("/workspace/business-rules", "PUT", {"auto_replenish": True})
-    first = w.send("/planning/replenish/run", "POST", {})["created"]
-    assert w.send("/planning/replenish/run", "POST", {})["created"] == 0 and len(w.send("/planning/replenish")["drafts"]) == first
-    table = w.send("/planning/suppliers")
-    product = table["products"][0]
-    best = next(o for o in product["options"] if o["supplier_id"] == product["best_id"])
-    w.send(f"/products/{product['id']}/supplier", "POST", {"supplier_id": best["supplier_id"]})
-    now = next(x for x in w.send("/products?q=" + product["name"][:12].split()[0])["items"] if x["id"] == product["id"])
-    assert now["supplier_id"] == best["supplier_id"] and now["cost"] == best["cost"]
-    idle = w.send("/planning/idle?days=60")
-    assert idle["items"] and idle["tied_cents"] == sum(r["tied_cents"] for r in idle["items"])
 
 
 def getting_paid(w):

@@ -22,8 +22,8 @@ export const field = (name,title,value='',attrs='') =>
 export const cardTitle = (text,right='') => `<div class="card-title"><h2>${text}</h2>${right}</div>`;
 const headingContext = {
   Encomendas: ['Package','Trabalho diário'], Orçamentos: ['FileText','Trabalho diário'], Entregas: ['MapPin','Trabalho diário'], Balcão: ['Store','Trabalho diário'],
-  Contas: ['Wallet','Clientes'], 'Pós-venda': ['LifeBuoy','Clientes'], Reposição: ['RefreshCw','Catálogo e compras'], Compras: ['Truck','Catálogo e compras'], Stock: ['Box','Catálogo e compras'], Análise: ['ChartNoAxesColumn','Equipa e gestão'],
-  Clientes: ['Contact','Clientes'], Fornecedores: ['Building2','Catálogo e compras'], Produtos: ['Tag','Catálogo e compras'],
+  Contas: ['Wallet','Clientes'], 'Pós-venda': ['LifeBuoy','Clientes'], 'Encomendar para clientes': ['Truck','Catálogo e stock'], Stock: ['Box','Catálogo e stock'], Análise: ['ChartNoAxesColumn','Equipa e gestão'],
+  Clientes: ['Contact','Clientes'], Fornecedores: ['Building2','Catálogo e stock'], Produtos: ['Tag','Catálogo e stock'],
   Equipa: ['Users','Equipa e gestão'], Definições: ['Settings','Equipa e gestão']
 };
 export function pageHeading(title, note='', actions='', options={}) {
@@ -106,7 +106,7 @@ export function moreActions(contents, title = 'Mais ações') {
 }
 
 export function createButton(action, noun, item = '') {
-  const title = `${noun==='encomenda' ? 'Nova' : 'Novo'} ${noun}`;
+  const title = `${['encomenda','compra'].includes(noun) ? 'Nova' : 'Novo'} ${noun}`;
   return `<button type="button" class="btn primary create-record" data-act="${action}" data-value="${html(item)}" data-testid="${tid(action,item)}" aria-label="${title}">${icon('Plus')}<span>${title.split(' ')[0]}<span class="create-noun"> ${noun}</span></span></button>`;
 }
 

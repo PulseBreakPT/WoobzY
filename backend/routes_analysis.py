@@ -208,7 +208,7 @@ async def ask(q: str = Query(min_length=2, max_length=200), p: Principal = Depen
         rows.sort(key=lambda x: (9999 if x[1] is None else x[1], x[0]["available"]))
         answer = (f"{what['name']}: {rows[0][0]['available']:g} disponíveis" + (f", chega para {rows[0][1]} dias." if rows[0][1] is not None else ". Sem consumo recente.")) if what and rows else \
             f"{len(rows)} {'artigo precisa' if len(rows) == 1 else 'artigos precisam'} de atenção." if rows else "Nenhum artigo está a acabar."
-        return reply(answer, ["Artigo", "Disponível", "A chegar", "Chega para"], [{"to": "reposicao", "cells": [r["product"]["name"], f"{r['available']:g}", f"{r['incoming']:g}", "—" if d is None else f"{d} dias"]} for r, d in rows], "Stock")
+        return reply(answer, ["Artigo", "Disponível", "A chegar", "Chega para"], [{"to": "stock", "cells": [r["product"]["name"], f"{r['available']:g}", f"{r['incoming']:g}", "—" if d is None else f"{d} dias"]} for r, d in rows], "Stock")
     if (has("mais vend", "vende mais", "vendem mais", "menos vend") or has("produto", "artigo")) and not what:
         start, end, label = span or (plus(now, -29), now, "últimos 30 dias")
         table = {}

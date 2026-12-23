@@ -152,7 +152,7 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
 .client-order>header>div{display:grid;gap:2px}
 .client-order>header small{color:var(--muted)}
 .client-order>header>b{font:600 1.5rem/1 var(--display);font-variant-numeric:tabular-nums}
-.client-order ul,.due-lines,.proposal-lines{display:grid;margin:0;padding:0;list-style:none}
+.client-order ul,.due-lines{display:grid;margin:0;padding:0;list-style:none}
 .client-order li{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-top:var(--hair);font-size:var(--t-md);overflow-wrap:anywhere}
 .client-form{display:grid;gap:14px;padding-top:18px;border-top:var(--hair)}
 .page-section>.client-form{padding-top:0;border-top:0}
@@ -166,26 +166,7 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
 .client-area .flow-facts small{display:block;color:var(--muted);font-weight:450}
 
 /* Reposição */
-.runway{display:grid;grid-template-columns:max-content minmax(1.5rem,5rem);white-space:nowrap;justify-content:end;align-items:center;gap:10px}
-.runway b{color:var(--mark)}
-.runway i{height:6px;border-radius:6px;background:linear-gradient(var(--dot),var(--dot)) no-repeat 0/var(--bar) 100%,var(--edge)}
-.proposal-lines li{display:grid;grid-template-columns:minmax(0,1fr) 9rem 4.5rem;align-items:center;gap:8px 16px;padding:12px 0;border-top:var(--hair)}
-.proposal-lines li>span{text-align:right;color:var(--muted);font-size:var(--t-md)}
-.proposal-lines .check-line{align-items:flex-start}
-.proposal-lines .check-line>span{display:grid;gap:3px;min-width:0}
-.proposal-lines small{color:var(--muted);font-weight:450;line-height:1.45}
 .flow-card>.form-error:empty{display:none}
-.compare-list{display:grid;gap:26px}
-.compare-list h3{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
-.compare-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));gap:12px}
-.compare-option{display:grid;align-content:start;gap:14px;padding:16px 18px;border:var(--line);border-radius:var(--r-lg)}
-.compare-option.is-best{border-color:var(--success);box-shadow:inset 0 0 0 1px var(--success)}
-.compare-option header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
-.compare-option dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.compare-option dt{font-size:var(--t-sm);color:var(--muted)}
-.compare-option dd{margin-top:2px;font-weight:650;font-variant-numeric:tabular-nums}
-.compare-option>small{color:var(--muted)}
-.compare-option>.btn{justify-self:start;margin-top:auto}
 .label-layout{display:grid;grid-template-columns:minmax(0,1fr) 20rem;gap:var(--gap);align-items:start}
 .label-row{flex-wrap:nowrap}
 .label-row input{width:5rem;text-align:center}
@@ -287,7 +268,6 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
   .stackable.is-dense.data-table th{grid-column:1/-1}
   .stackable.is-dense td[data-label]::before{content:attr(data-label);display:block;font-size:var(--t-sm);color:var(--muted)}
   .stackable.is-dense td:empty{display:none}
-  .is-dense .runway{justify-content:start}
 }
 @container workspace (max-width:46rem){
   .stackable thead{display:none}
@@ -299,7 +279,6 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
   .stackable.data-table th{grid-column:1/-1}
   .stackable td[data-label]::before{content:attr(data-label);display:block;font-size:var(--t-sm);color:var(--muted)}
   .stackable td:empty{display:none}
-  .runway{justify-content:start}
   .review-board{grid-template-columns:minmax(0,1fr)}
   .rule-flow{grid-template-columns:minmax(0,1fr)}
   .rule-flow>.icon{rotate:90deg}
@@ -314,8 +293,6 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
   .stepper{grid-area:2/1;justify-self:start}.sale-line>b{grid-area:2/2}
   .sale-reader .btn{width:62px;padding:0;gap:0;font-size:0}
   .ask-box{grid-template-columns:minmax(0,1fr)}
-  .proposal-lines li{grid-template-columns:minmax(0,1fr) auto}
-  .proposal-lines .check-line{grid-column:1/-1}
   .flow-card>footer>.btn:not(.icon-btn){flex:1 1 auto}
   .due-lines li{grid-template-columns:minmax(0,1fr) auto}
   .due-lines span{grid-area:2/1/auto/-1}

@@ -44,25 +44,6 @@ def runout(available, use, today) -> dict:
     return {"days_left": days, "runs_out_on": plus(today, min(days, 3650))}
 
 
-def replenish(product, available, coming, use, lead_days, *, cover=30, safety=3) -> dict:
-    """Quanto comprar: repõe quando o que há e o que vem não chega até à próxima entrega do fornecedor."""
-    lead = 7 if lead_days is None else lead_days
-    minimum = product.get("min_stock") or 0
-    point = max(minimum, use * (lead + safety))
-    position = available + coming
-    if point <= 0 or position > point or (minimum and position == point and use == 0):
-        return {"qty": 0, "point": round(point, 3)}
-    target = max(product.get("target_stock") or 0, minimum * 2 if not product.get("target_stock") else 0, use * (lead + cover))
-    return {"qty": max(1, math.ceil(target - position - 1e-9)), "point": round(point, 3)}
-
-
-def supplier_score(cost, best_cost, lead, best_lead, punctual) -> int:
-    """0 a 100: metade preço, um quarto prazo, um quarto pontualidade. O que não se sabe vale metade."""
-    price = 50 * best_cost / cost if cost and best_cost else 25
-    speed = 25 * (best_lead + 1) / (lead + 1) if lead is not None and best_lead is not None else 12.5
-    return round(price + speed + (25 * punctual / 100 if punctual is not None else 12.5))
-
-
 # Clientes ----------------------------------------------------------------------------------------
 def cooling(dates, today):
     """Três ou mais dias de compra e um silêncio acima do ritmo do próprio cliente."""

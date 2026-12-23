@@ -32,7 +32,7 @@ main:has([data-scene=painel]){--scene:url(./scenes/painel.svg)}
 main:has([data-scene=encomendas]){--scene:url(./scenes/encomendas.svg)}
 main:has([data-scene=orcamentos]){--scene:url(./scenes/orcamentos.svg)}
 main:has([data-scene=entregas]){--scene:url(./scenes/entregas.svg)}
-main:has([data-scene=compras]){--scene:url(./scenes/compras.svg)}
+main:has([data-scene="encomendar para clientes"]){--scene:url(./scenes/compras.svg)}
 main:has([data-scene=clientes]){--scene:url(./scenes/clientes.svg)}
 main:has([data-scene=fornecedores]){--scene:url(./scenes/fornecedores.svg)}
 main:has([data-scene=produtos]){--scene:url(./scenes/produtos.svg)}
@@ -42,7 +42,6 @@ main:has([data-scene=equipa]){--scene:url(./scenes/equipa.svg)}
 main:has([data-scene=definicoes]){--scene:url(./scenes/definicoes.svg)}
 main:has([data-scene=balcao]){--scene:url(./scenes/produtos.svg)}
 main:has([data-scene=pos-venda]){--scene:url(./scenes/clientes.svg)}
-main:has([data-scene=reposicao]){--scene:url(./scenes/stock.svg)}
 main:has([data-scene=contas]){--scene:url(./scenes/orcamentos.svg)}
 main:has([data-scene=analise]){--scene:url(./scenes/painel.svg)}
 

@@ -3,12 +3,12 @@ import {button, glyph, html, icon, tid} from './ui.js';
 import {initials, ROLE_LABELS} from './model.js';
 
 export const nav = {
-  inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], entregas:['Entregas','MapPin'], compras:['Compras','Truck'], clientes:['Clientes','Contact'],
+  inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], entregas:['Entregas','MapPin'], compras:['Encomendar para clientes','Truck'], clientes:['Clientes','Contact'],
   fornecedores:['Fornecedores','Building2'], produtos:['Produtos','Tag'], stock:['Stock','Box'], servicos:['Serviços','Wrench'], equipa:['Equipa','Users'],
-  balcao:['Balcão','Store'], posvenda:['Pós-venda','LifeBuoy'], reposicao:['Reposição','RefreshCw'], contas:['Contas','Wallet'], analise:['Análise','ChartNoAxesColumn'],
+  balcao:['Balcão','Store'], posvenda:['Pós-venda','LifeBuoy'], contas:['Contas','Wallet'], analise:['Análise','ChartNoAxesColumn'],
   definicoes:['Definições','Settings']
 };
-const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read',balcao:'order:create',posvenda:'order:read',reposicao:'catalog:read',contas:'payment:manage',analise:'order:read'};
+const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read',balcao:'order:create',posvenda:'order:read',contas:'payment:manage',analise:'order:read'};
 const strict={balcao:true,contas:true};
 export const canPage=(app,key)=>strict[key.split('/')[0]]&&app.session&&!app.can(pagePermissions[key.split('/')[0]])?false:!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
 // Entre as páginas permitidas abre-se primeiro a de uso mais geral.
@@ -23,7 +23,7 @@ function sideMenu(app) {
     const isQuote = key === 'orcamentos';
     const [title,ic] = isQuote ? ['Orçamentos','FileText'] : nav[key];
     const path = isQuote ? 'encomendas/orcamentos' : key;
-    const selected = quotes ? isQuote : page===key;
+    const selected = quotes ? isQuote : page===key || key==='compras' && page==='fornecedores';
     const count = key==='encomendas' && app.openCount ? `<b>${app.openCount>99?'99+':app.openCount}</b>` : '';
     return `<a class="nav-link${active(selected)}" href="#${path}" data-act="go" data-value="${path}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${selected?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${count}</a>`;
   };
@@ -32,7 +32,7 @@ function sideMenu(app) {
   return `<nav class="links" aria-label="Navegação principal">
       ${group('Trabalho diário',['inicio','balcao','encomendas','orcamentos','entregas'])}
       ${group('Clientes',['clientes','contas','posvenda'])}
-      ${group('Catálogo e compras',['produtos','servicos','stock','reposicao','compras','fornecedores'])}
+      ${group('Catálogo e stock',['produtos','servicos','stock','compras'])}
       ${group('Equipa e gestão',['analise','equipa'])}
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}

@@ -82,5 +82,10 @@ test('o balcão e as contas só aparecem a quem pode vender e cobrar',() => {
   const who = permissions => ({session:{user:{},permissions},can:p => permissions.includes(p)});
   assert.equal(canPage(who([]),'balcao'),false); assert.equal(canPage(who(['order:create']),'balcao'),true);
   assert.equal(canPage(who(['order:create']),'contas'),false); assert.equal(canPage(who(['payment:manage']),'contas/faturacao'),true);
-  for (const key of ['balcao','posvenda','reposicao','contas','analise']) assert.equal(nav[key].length,2);
+  for (const key of ['balcao','posvenda','contas','analise']) assert.equal(nav[key].length,2);
+});
+test('endereços antigos abrem o sítio novo',async () => {
+  const {movedHash} = await import('../src/app/workspace-route.js');
+  assert.equal(movedHash('#reposicao/etiquetas'),'#produtos/etiquetas'); assert.equal(movedHash('#reposicao/propostas'),'#compras');
+  assert.equal(movedHash('#compras/faltas'),'#compras'); assert.equal(movedHash('#compras/em-curso'),'#compras/em-curso');
 });

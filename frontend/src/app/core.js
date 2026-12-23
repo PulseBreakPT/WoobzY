@@ -1,6 +1,6 @@
 import {settleDossier} from './dossier-layout.js';
 import {discardGuard} from './discard-guard.js';
-import {parseWorkspaceHash} from './workspace-route.js';
+import {movedHash, parseWorkspaceHash} from './workspace-route.js';
 // Controlador: sessão, rotas, diálogo partilhado, avisos e encaminhamento de eventos para as páginas.
 import {installSiteSelects} from './ui-select.js';
 import {installSiteDateTime} from './ui-date-time.js';
@@ -22,7 +22,7 @@ import {kit} from './pages/kit.js';
 import settings from './pages/settings.js';
 import counterSale from './pages/counter-sale.js';
 import afterSales from './pages/after-sales.js';
-import replenish from './pages/replenish.js';
+import {withLabels} from './pages/labels.js';
 import accounts from './pages/accounts.js';
 import analysis from './pages/analysis.js';
 import orderExtras from './pages/order-extras.js';
@@ -44,8 +44,8 @@ export function mountApp(host, bridge) {
   const abort = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
-    produtos:catalog.produtos, servicos:catalog.servicos, entregas:shipments, compras:purchases, stock, equipa:team, definicoes:settings,
-    balcao:counterSale, posvenda:afterSales, reposicao:replenish, contas:accounts, analise:analysis};
+    produtos:withLabels(catalog.produtos), servicos:catalog.servicos, entregas:shipments, compras:purchases, stock, equipa:team, definicoes:settings,
+    balcao:counterSale, posvenda:afterSales, contas:accounts, analise:analysis};
   const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory, kit, orderExtras, clientArea])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
   let routeHash;
@@ -117,7 +117,8 @@ export function mountApp(host, bridge) {
   function reload() { return app.session?.tenant ? load() : render(); }
   function route() {
     if (!app.session?.tenant) return render();
-    const {key,params,malformed} = parseWorkspaceHash(location.hash);
+    const target = movedHash(location.hash), {key,params,malformed} = parseWorkspaceHash(target);
+    if (target !== location.hash) history.replaceState(null, '', target);
     let page = Object.hasOwn(pages, key) ? key : 'inicio';
     if (!canPage(app,page)) page = firstPage(app);
     if (malformed || (key && page !== key)) history.replaceState(null, '', '#' + page);

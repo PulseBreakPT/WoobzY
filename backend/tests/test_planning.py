@@ -3,7 +3,7 @@ import os
 os.environ.setdefault("MONGO_URL", "mongodb://127.0.0.1:1")
 os.environ.setdefault("DB_NAME", "cais_test_planning")
 
-from planning import aging, best_route, cooling, daily_use, dunning_stage, points_earned, replenish, runout, supplier_score  # noqa: E402
+from planning import aging, best_route, cooling, daily_use, dunning_stage, points_earned, runout  # noqa: E402
 from pricing import price_for  # noqa: E402
 from routes_analysis import amount_of, spans, when_of  # noqa: E402
 
@@ -20,9 +20,6 @@ def test_stock_plan():
     use = daily_use([("a", 60, "2026-12-01"), ("a", 60, "2026-01-01")], "2026-12-20", 60)
     assert use["a"] == 3  # conta desde a primeira venda da janela
     assert runout(10, 1, "2026-12-20") == {"days_left": 10, "runs_out_on": "2026-12-30"}
-    assert replenish({}, 100, 0, 1, 5)["qty"] == 0
-    assert replenish({}, 2, 0, 1, 5)["qty"] >= 30
-    assert replenish({}, 2, 100, 1, 5)["qty"] == 0
 
 
 def test_customers_and_money():
@@ -33,7 +30,6 @@ def test_customers_and_money():
     assert account["overdue_cents"] == 1000 and account["days_late"] == 19
     assert [dunning_stage(x) for x in (0, 1, 15, 45)] == [0, 1, 2, 3]
     assert points_earned({"total": 10, "paid_cents": 500, "is_closed": False}, 1) == 0
-    assert supplier_score(10, 10, 2, 2, 100) > supplier_score(12, 10, 5, 2, 60)
 
 
 def test_route_keeps_windows():

@@ -1,5 +1,4 @@
 """Compras a fornecedores: do que falta nas encomendas até à receção distribuída por elas."""
-import math
 import re
 from typing import Literal, Optional
 
@@ -10,7 +9,6 @@ from pymongo import ReturnDocument
 from authz import Principal, not_found, require
 from core import db, new_id, now_iso, valid_date
 from fulfil import find_line, lines_of, move_stock, products_of, r3, save_order, settle_items, shift_line, stamp_reception, to_milli, today
-from inventory import SCALE
 from policy import policy, source_for, supplier_eta
 from routes_orders import add_event, notify
 from uow import atomic, session_args, stock_enabled
@@ -54,7 +52,7 @@ async def incoming(p, location_id=None) -> dict:
 
 @router.get("/purchases/needs")
 async def needs(p: Principal = Depends(write)):
-    """Agrupa por fornecedor o que falta nas encomendas e o que está abaixo do mínimo."""
+    """Agrupa por fornecedor o que falta nas encomendas em aberto."""
     covered = await pending_by_line(p)
     orders = await p.repo("orders").find({"is_closed": False, "delivery_completed": {"$ne": True}}, sort=[("due_sort", 1)], limit=3000)
     items = [i for o in orders for i in o.get("items") or []]
@@ -62,14 +60,11 @@ async def needs(p: Principal = Depends(write)):
     suppliers = {s["id"]: s for s in await p.repo("suppliers").find({}, limit=2000)}
     groups = {}
 
-    def add(supplier_id, location_id, key, base, part=None, extra=0):
+    def add(supplier_id, location_id, key, base, part):
         group = groups.setdefault((supplier_id or "", location_id or ""), {})
         line = group.setdefault(key, {**base, "qty": 0, "for_stock": 0, "allocations": []})
-        if part:
-            line["qty"] = r3(line["qty"] + part["qty"])
-            line["allocations"].append(part)
-        line["for_stock"] = r3(line["for_stock"] + extra)
-        line["qty"] = r3(line["qty"] + extra)
+        line["qty"] = r3(line["qty"] + part["qty"])
+        line["allocations"].append(part)
 
     for order in orders:
         for item in lines_of(order):
@@ -85,29 +80,11 @@ async def needs(p: Principal = Depends(write)):
                 {"product_id": item.get("product_id"), "name": item["name"], "sku": item.get("sku", ""), "ref": source.get("ref", ""),
                  "cost": source.get("cost", (product or {}).get("cost")), "min_qty": source.get("min_qty")},
                 {"order_id": order["id"], "line_id": item["line_id"], "number": order["number"], "qty": missing, "received": 0, "due_date": order.get("due_date")})
-    packs = {key: value.get("pack_size") or 1 for key, value in catalog.items()}
-    if stock_enabled():
-        coming = await incoming(p)
-        low = {pr["id"]: pr for pr in await p.repo("products").find({"min_stock": {"$gt": 0}, "discontinued": {"$ne": True}}, limit=2000)}
-        for ledger in await p.repo("inventory").find({"product_id": {"$in": list(low)}}, limit=5000):
-            product = low[ledger["product_id"]]
-            packs[product["id"]] = product.get("pack_size") or 1
-            free = (ledger["on_hand"] - ledger["reserved"]) / SCALE + coming.get((product["id"], ledger["location_id"]), 0)
-            if free < product["min_stock"]:
-                source = source_for(product) or {}
-                target = product.get("target_stock") or product["min_stock"] * 2
-                add(product.get("supplier_id"), ledger["location_id"], product["id"],
-                    {"product_id": product["id"], "name": product["name"], "sku": product.get("sku", ""), "ref": source.get("ref", ""),
-                     "cost": source.get("cost", product.get("cost")), "min_qty": source.get("min_qty")}, extra=r3(target - free))
     out = []
     for (supplier_id, location_id), lines in groups.items():
         supplier, rows = suppliers.get(supplier_id) or {}, list(lines.values())
         for line in rows:
             line["pack"] = 1
-            size = packs.get(line.get("product_id"), 1)
-            if size > 1 and not line["allocations"]:  # só para stock: compra-se em embalagens inteiras
-                boxes = math.ceil(line["qty"] / size)
-                line.update(pack=size, qty=boxes, for_stock=boxes, cost=round((line["cost"] or 0) * size, 4))
             if line.get("min_qty") and line["qty"] < line["min_qty"]:
                 line["for_stock"], line["qty"] = r3(line["for_stock"] + line["min_qty"] - line["qty"]), line["min_qty"]
         value = sum(round((l["cost"] or 0) * l["qty"] * 100) for l in rows)

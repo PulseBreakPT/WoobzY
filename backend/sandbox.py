@@ -57,7 +57,7 @@ team/members/{user_id}/availability team/members/{user_id}/handover team/metrics
 sales sales/related loyalty customers/{customer_id}/redeem automations automations/{automation_id}
 client-area/{kind}/{item_id} client-area/{kind}/{item_id}/pdf/{ref_id} reviews orders/{order_id}/review orders/{order_id}/review/handled
 customers-cooling customers/{customer_id}/cooling-contact cases cases/{case_id} orders/{order_id}/warranty
-planning/runout planning/replenish planning/replenish/run planning/suppliers planning/idle products/{product_id}/supplier shipments/route shipments/{shipment_id}/on-my-way
+shipments/route shipments/{shipment_id}/on-my-way
 accounts accounts.csv accounts/{customer_id}/remind accounts/{customer_id}/receive payment-requests payment-requests/{request_id} orders/{order_id}/payment-requests
 billing billing.csv orders/{order_id}/invoice analysis/compare ask
 """.split())

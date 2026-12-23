@@ -181,7 +181,6 @@ class RulesIn(BaseModel):
     points_minimum: Optional[int] = Field(None, ge=1, le=1_000_000)
     warranty_months: Optional[int] = Field(None, ge=0, le=600)
     case_days: Optional[int] = Field(None, ge=1, le=365)
-    auto_replenish: Optional[bool] = None
 
 
 NULLABLE = {"deposit_over_cents", "min_margin_pct"}
@@ -371,7 +370,7 @@ async def alerts(p: Principal = Depends(require("order:read"))):
     add("delivery", "Entregas de hoje", await shipments.count({"kind": "delivery", "state": {"$in": ["scheduled", "preparing", "ready", "out"]}, "date": {"$lte": now, "$ne": None}}), "entregas", "blue")
     if p.can("catalog:write"):
         purchases = p.repo("purchases")
-        add("purchase_late", "Compras em atraso", await purchases.count({"state": {"$in": ["sent", "confirmed", "partial"]}, "expected_on": {"$lt": now, "$ne": None}}), "compras", "red")
+        add("purchase_late", "Compras em atraso", await purchases.count({"state": {"$in": ["sent", "confirmed", "partial"]}, "expected_on": {"$lt": now, "$ne": None}}), "compras/em-curso", "red")
         add("claims", "Reclamações a fornecedores", await purchases.count({"claims": {"$elemMatch": {"state": "open"}}}), "compras/reclamacoes")
         if stock_enabled():
             low = {r["id"]: r["min_stock"] for r in await p.repo("products").find({"min_stock": {"$gt": 0}, "discontinued": {"$ne": True}}, projection={"id": 1, "min_stock": 1}, limit=2000)}
@@ -411,8 +410,6 @@ async def daily_reminders(p):
         if overdue and stage:
             await queue_message(p, order, "payment", f"etapa{stage}", amount=overdue,
                                 text=f"{STAGES[stage - 1][1]}: está por regularizar o valor de {euro(overdue)} da encomenda {order['number']}, vencido há {late} dias.")
-    from routes_planning import auto_replenish
     from automation import run_automations
-    await auto_replenish(p)
     for order in await p.repo("orders").find({"is_closed": False, "due_date": {"$ne": None, "$lt": now}, "delivery_completed": {"$ne": True}}, limit=1000):
         await run_automations(p, "late", order, key=order["due_date"])

@@ -1,23 +1,23 @@
 // Compras: das faltas nas encomendas ao pedido, à receção e às reclamações.
 import {api, query} from '../api.js';
-import {badge, button, empty, field, html, icon, moreActions, pageHeading, searchBox, select, submit} from '../ui.js';
+import {badge, button, createButton, empty, field, html, icon, moreActions, pageHeading, searchBox, select, submit} from '../ui.js';
 import {dateTime, money, quantity} from '../model.js';
 import {checkbox, errorBox, form, recordList, textarea, textField} from './shared.js';
-import {decimal, cents, day, euro, facts, moneyField, note, tabs, uid} from './kit.js';
+import {decimal, cents, day, euro, facts, moneyField, note, uid, buyTabs} from './kit.js';
 import {numberText} from './order-item-table.js';
 
 const TONES = {draft:'neutral',sent:'blue',confirmed:'blue',partial:'amber',received:'green',cancelled:'neutral'};
 const KINDS = {damaged:'Danificado',wrong:'Artigo errado',surplus:'A mais',short:'Em falta'};
 const OUTCOMES = {credit:'Crédito',replacement:'Substituição',kept:'Ficámos com o artigo',dismissed:'Sem seguimento'};
-const FILTERS = {'':'open',recebidas:'received',reclamacoes:'claims',canceladas:'cancelled'};
+const FILTERS = {'em-curso':'open',recebidas:'received',reclamacoes:'claims',canceladas:'cancelled'};
 const writable = app => app.can('catalog:write');
 const place = (app, id) => app.session.tenant.locations?.find(l => l.id === id)?.name || '';
-const mode = app => { const first = app.ui.params[0] || ''; return first === 'faltas' || first in FILTERS ? first : 'detail'; };
+const mode = app => { const first = app.ui.params[0] || ''; return !first || first === 'faltas' ? (writable(app) ? 'faltas' : 'em-curso') : first in FILTERS ? first : 'detail'; };
 const row = app => app.purchase;
 
 function needsView(app) {
   const groups = app.needs?.items || [];
-  if (!groups.length) return empty('CircleCheck','Nada em falta','Tudo o que as encomendas precisam já foi recebido ou está encomendado.');
+  if (!groups.length) return empty('CircleCheck','Nada em falta','Todas as encomendas em aberto têm os artigos recebidos ou já encomendados.');
   return groups.map((g,index) => `<form class="page-section need-group" id="need-${index}" data-form="purchase-needs" data-testid="need-group-${index}">
     <div class="section-heading"><h2>${html(g.supplier_name)}</h2>${place(app,g.location_id) ? `<span class="dossier-section-count">${html(place(app,g.location_id))}</span>` : ''}<strong class="need-total">${money(g.value_cents / 100)}</strong></div>
     ${!g.supplier_id ? note('amber','Escolha o fornecedor','Defina o fornecedor do artigo no catálogo, ou indique-o aqui.') + select('supplier_id','Fornecedor',[['','Selecionar'],...(app.purchaseSuppliers || []).map(s => [s.id,s.name])],'') : ''}
@@ -29,7 +29,7 @@ function needsView(app) {
 }
 function listView(app) {
   const {items = [],late,today} = app.purchases || {}, claims = app.ui.params[0] === 'reclamacoes';
-  return (late && !app.ui.params[0] ? note('red',late === 1 ? '1 compra em atraso' : `${late} compras em atraso`,'Peça uma nova data ao fornecedor: as encomendas afetadas são recalculadas.') : '') +
+  return (late && mode(app) === 'em-curso' ? note('red',late === 1 ? '1 compra em atraso' : `${late} compras em atraso`,'Peça uma nova data ao fornecedor: as encomendas afetadas são recalculadas.') : '') +
     `<form id="purchase-search" class="catalog-lookup">${searchBox('Pesquisar compras',app.purchaseQuery || '','Número, fornecedor ou artigo','purchase-search-submit')}<span role="status">${items.length} ${items.length === 1 ? 'compra' : 'compras'}</span></form>` +
     (items.length ? '<div class="list-head purchase-grid" aria-hidden="true"><span>Compra e fornecedor</span><span>Recebido</span><span>Chegada prevista</span><span>Estado</span><span class="is-number">Total</span></div>' : '') +
     recordList(items,r => {
@@ -44,7 +44,7 @@ function detailView(app) {
   const main = !can ? '' : r.state === 'draft' ? step('send','Marcar como enviada','Mail','primary') : r.state === 'sent' ? step('confirm','Fornecedor confirmou','Check','primary') + button('purchase-receive','Receber','Package','secondary') : ['confirmed','partial'].includes(r.state) ? button('purchase-receive','Receber','Package','primary') : '';
   const more = can && ['draft','sent','confirmed','partial'].includes(r.state) ? step('reschedule','Mudar data prevista','CalendarDays') + step('cancel',r.state === 'partial' ? 'Cancelar o que falta' : 'Cancelar compra','X') : '';
   const open = r.claims.filter(c => c.state === 'open'), closed = r.claims.filter(c => c.state !== 'open');
-  return `<div class="record-actions order-toolbar">${button('go','Compras','ArrowLeft','text-btn','compras')}${main}${moreActions((can ? button('purchase-copy','Copiar pedido','Copy','secondary') : '') + more,'Ações da compra')}</div>
+  return `<div class="record-actions order-toolbar">${button('go','Compras','ArrowLeft','text-btn','compras/em-curso')}${main}${moreActions((can ? button('purchase-copy','Copiar pedido','Copy','secondary') : '') + more,'Ações da compra')}</div>
     ${pageHeading(r.supplier_name,'',badge(r.state_name,TONES[r.state]),{noContext:true,section:'Compras',variant:'detail-heading',meta:`<p class="muted"><b>${html(r.number)}</b> · criada por ${html(r.created_by_name)}</p>`})}
     ${facts([['Chegada prevista',html(day(r.expected_on) || 'Por definir')],place(app,r.location_id) && ['Estabelecimento',html(place(app,r.location_id))],r.total_cents !== undefined && ['Total ao custo',euro(r.total_cents)],r.cancel_reason && ['Motivo do cancelamento',html(r.cancel_reason)]])}
     ${r.notes ? `<p class="preserve-lines">${html(r.notes)}</p>` : ''}
@@ -153,7 +153,7 @@ export default {
   view(app) {
     const which = mode(app);
     if (which === 'detail') return detailView(app);
-    return pageHeading('Compras','O que falta comprar, o que vem a caminho e as diferenças a resolver.',writable(app) ? button('purchase-new','Nova compra','Plus','primary') : '',{rail:tabs('Vistas de compras','compras' + (which ? '/' + which : ''),[['compras','Em curso'],writable(app) && ['compras/faltas','Faltas'],['compras/reclamacoes','Reclamações'],['compras/recebidas','Recebidas'],['compras/canceladas','Canceladas']])}) + (which === 'faltas' ? needsView(app) : listView(app));
+    return pageHeading('Encomendar para clientes','O que falta nas encomendas em aberto, o que vem a caminho e a quem se compra.',writable(app) ? createButton('purchase-new','compra') : '',{rail:buyTabs(app,which === 'faltas' ? 'compras' : 'compras/' + which)}) + (which === 'faltas' ? needsView(app) : listView(app));
   },
   actions, forms,
   inputs: {'purchase-line'(app,el) { const [key,index] = el.name.split('_'); app.purchaseDraft.lines[Number(index)][key] = el.value; }},

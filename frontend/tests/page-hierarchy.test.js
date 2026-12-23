@@ -6,7 +6,7 @@ import {quoteDetail} from '../src/app/pages/commercial.js';
 test('route heading keeps location, title, support text and actions in reading order',()=>{
   const header=pageHeading('Fornecedores','Consulta <dados>.','<button type="button">Novo</button>');
   assert.equal((header.match(/<h1\b/g)||[]).length,1);
-  const positions=['Catálogo e compras','<h1','Consulta &lt;dados&gt;','<button'].map(s=>header.indexOf(s));
+  const positions=['Catálogo e stock','<h1','Consulta &lt;dados&gt;','<button'].map(s=>header.indexOf(s));
   assert.ok(positions.every((p,i)=>p>=0&&(!i||p>positions[i-1])));
   assert.doesNotMatch(pageHeading('<texto>','',{},{noContext:true}),/<h1[^>]*><texto>/);
 });
