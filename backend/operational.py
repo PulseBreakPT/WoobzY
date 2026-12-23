@@ -142,7 +142,7 @@ def supplier_statistics(orders, supplier_ids, *, include_distribution=False, tim
         created = _business_date(order.get("created_at"), tz)
         for i in order.get("items", []):
             sid = i.get("supplier_id")
-            if sid not in result or (i.get("qty") or 0) <= 0 or i.get("received_qty", 0) != i["qty"]:
+            if sid not in result or i.get("from_stock_qty") or i.get("service") or (i.get("qty") or 0) <= 0 or i.get("received_qty", 0) != i["qty"]:
                 continue
             received = _business_date(i.get("received_on"), tz) or _business_date(i.get("received_at"), tz)
             if received is None or (created is not None and received < created):

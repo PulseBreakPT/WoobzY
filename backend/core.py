@@ -76,6 +76,8 @@ def valid_date(value: str) -> bool:
 
 
 def public_tenant(tenant: dict) -> dict:
+    from policy import policy
+    from uow import stock_enabled
     brand = tenant.get("brand", {})
     return {
         **{k: tenant.get(k) for k in ("id", "name", "sector", "prefix", "contact", "statuses", "priorities",
@@ -83,7 +85,7 @@ def public_tenant(tenant: dict) -> dict:
         "operational_rules": rules(tenant),
         "locations": tenant.get("locations", []),
         "module_flags": tenant.get("module_flags", {}),
-        "shared_inventory": MODE == "demo",
+        "shared_inventory": stock_enabled(), "business_rules": policy(tenant),
         "plan": tenant.get("plan") or {"plan":"unlimited","monthly_limit":0},
         "usage": tenant.get("usage") or {},
         "brand": {"primary": brand.get("primary"), "accent": brand.get("accent"),

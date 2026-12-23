@@ -144,6 +144,8 @@ async def _deadline_alerts(p: Principal):
 
 async def scheduled_alerts():
     """Called periodically by the server, independently of open browser sessions."""
+    from routes_people import daily_reminders
+    reminded = set()
     async for user in db.users.find({"tenant_id": {"$ne": None}, **in_env()}, {"_id": 0}):
         preferences = {**DEFAULT_NOTIFY, **(user.get("notify") or {})}
         if not preferences.get("deadlines"):
@@ -154,6 +156,9 @@ async def scheduled_alerts():
         p = principal_for_user(user, tenant)
         if not p.can("order:read"):
             continue
+        if p.role in ("admin", "manager") and p.tenant_id not in reminded:
+            reminded.add(p.tenant_id)
+            await daily_reminders(p)
         await _deadline_alerts(p)
         from advanced import attention, date_age
         manager = p.role in ("admin", "manager")

@@ -15,6 +15,10 @@ from commercial_pdf import make_pdf
 
 from contact_search import order_search_parts
 
+from fulfil import add_credit
+from policy import euro, limit
+from uow import atomic
+
 router = APIRouter(prefix="/api")
 
 
@@ -39,13 +43,14 @@ class MovementIn(BaseModel):
     kind: Literal["payment", "refund"]
     purpose: Literal["standard", "deposit"] = "standard"
     amount_cents: int = Field(gt=0, le=1_000_000_000_000)
-    method: Literal["cash", "card", "transfer", "other"]
+    method: Literal["cash", "card", "transfer", "other", "credit"]
     reference: str = Field("", max_length=120)
     request_id: str = Field(min_length=16, max_length=64)
     expected_updated_at: str
 
 
 @router.post("/orders/{order_id}/payments")
+@atomic
 async def payment(order_id: str, body: MovementIn, p: Principal = Depends(require("payment:manage"))):
     order = await editable_order(p, order_id)
     previous = next((m for m in order.get("payment_movements", []) if m["id"] == body.request_id), None)
@@ -64,9 +69,14 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
     if len(order.get("payment_movements", [])) >= 500:
         raise HTTPException(409, "Limite de movimentos atingido; contacte o suporte.")
     try:
-        paid = payment_balance(order["total"], order.get("paid_cents", 0), body.amount_cents, body.kind)
+        paid = payment_balance(order["total"], order.get("paid_cents", 0), body.amount_cents, body.kind, order.get("returned_cents", 0))
+        if body.kind == "refund" and (ceiling := limit(p, "refund_cents")) is not None and body.amount_cents > ceiling:
+            raise ValueError(f"O seu limite para reembolsar é {euro(ceiling)}. Peça a um gestor.")
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+    if body.method == "credit":
+        await add_credit(p, order.get("customer_id"), body.amount_cents * (-1 if body.kind == "payment" else 1),
+                         f"{'Usado' if body.kind == 'payment' else 'Devolvido'} em {order['number']}", order_id)
     move = {"id": body.request_id, "kind": body.kind, "purpose": body.purpose, "amount_cents": body.amount_cents,
             "method": body.method, "reference": body.reference.strip(), "at": now_iso(), "by": p.name}
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
@@ -251,6 +261,7 @@ async def cancel_quote(quote_id: str, body: QuoteAction, p: Principal = Depends(
 
 
 @router.post("/quotes/{quote_id}/convert")
+@atomic
 async def convert_quote(quote_id: str, body: QuoteAction, p: Principal = Depends(require("order:create"))):
     old = await quote_record(p, quote_id, True)
     if old["state"] == "converted":

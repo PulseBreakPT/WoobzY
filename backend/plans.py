@@ -4,6 +4,7 @@ from pydantic import BaseModel,Field
 from typing import Literal
 from authz import current_user,in_env,forbid,not_found
 from core import db, day, valid_date
+from uow import session_args
 from routes_commercial import platform_admin
 
 router=APIRouter(prefix="/api")
@@ -32,7 +33,7 @@ async def set_plan(tenant_id:str,body:PlanIn,user:dict=Depends(current_user)):
 
 async def reserve_order_slot(p):
     # Re-read entitlement at creation; existing companies are unlimited unless explicitly configured.
-    tenant=await db.tenants.find_one({"id":p.tenant_id},{"_id":0,"plan":1,"usage":1,"timezone":1})
+    tenant=await db.tenants.find_one({"id":p.tenant_id},{"_id":0,"plan":1,"usage":1,"timezone":1},**session_args())
     plan=tenant.get("plan") or {}
     today=day(tenant.get("timezone","Europe/Lisbon"))
     if plan.get("plan")=="trial" and plan.get("trial_until","")<today:
@@ -42,13 +43,13 @@ async def reserve_order_slot(p):
         return None
     month=today[:7]
     if (tenant.get("usage") or {}).get("month")!=month:
-        count=await db.orders.count_documents({"tenant_id":p.tenant_id,"created_at":{"$gte":month+"-01"}})
-        await db.tenants.update_one({"id":p.tenant_id,"usage.month":{"$ne":month}},{"$set":{"usage":{"month":month,"orders":count}}})
-    result=await db.tenants.update_one({"id":p.tenant_id,"usage.month":month,"usage.orders":{"$lt":limit}},{"$inc":{"usage.orders":1}})
+        count=await db.orders.count_documents({"tenant_id":p.tenant_id,"created_at":{"$gte":month+"-01"}},**session_args())
+        await db.tenants.update_one({"id":p.tenant_id,"usage.month":{"$ne":month}},{"$set":{"usage":{"month":month,"orders":count}}},**session_args())
+    result=await db.tenants.update_one({"id":p.tenant_id,"usage.month":month,"usage.orders":{"$lt":limit}},{"$inc":{"usage.orders":1}},**session_args())
     if not result.matched_count:
         raise HTTPException(403,"Limite mensal de criação de encomendas atingido.")
     return month
 
 async def release_order_slot(tenant_id,month):
     if month:
-        await db.tenants.update_one({"id":tenant_id,"usage.month":month,"usage.orders":{"$gt":0}},{"$inc":{"usage.orders":-1}})
+        await db.tenants.update_one({"id":tenant_id,"usage.month":month,"usage.orders":{"$gt":0}},{"$inc":{"usage.orders":-1}},**session_args())

@@ -248,14 +248,14 @@ def run(root):
         assert order["id"] not in {row["id"] for row in b.send("/orders?"+qarg)["items"]}
         assert order["id"] not in {row["id"] for row in b.send("/search?"+qarg)["orders"]}
     schedule_path = "/orders/" + order["id"]
-    draft = {**order, "due_date":"2026-12-24", "delivery_from":"10:00", "delivery_to":"12:30",
+    draft = {**order, "due_date":"2098-12-24", "delivery_from":"10:00", "delivery_to":"12:30",
              "expected_updated_at":order["updated_at"]}
     a.send(schedule_path, "PUT", {**draft, "due_date":None}, error=422)
     a.send(schedule_path, "PUT", {**draft, "delivery_to":"09:00"}, error=422)
     a.send(schedule_path, "PUT", {**draft, "delivery_to":"24:00"}, error=422)
     order = a.send(schedule_path, "PUT", draft)
     assert (order["delivery_from"],order["delivery_to"]) == ("10:00","12:30")
-    assert a.send("/orders?due_from=2026-12-24&due_to=2026-12-24")["items"][0]["delivery_from"] == "10:00"
+    assert a.send("/orders?due_from=2098-12-24&due_to=2098-12-24")["items"][0]["delivery_from"] == "10:00"
     converted_detail = a.send(schedule_path)
     assert any("Janela horária" in e["text"] for e in converted_detail["events"])
     assert converted_detail["quote_origin"] == {"id":quote["id"],"number":quote["number"]}

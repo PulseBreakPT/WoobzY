@@ -16,6 +16,14 @@ from routes_commercial import router as commercial_router
 from routes_advanced import router as advanced_router, run_recurrences
 from integration import router as integration_router, run_webhooks
 from plans import router as plans_router
+from routes_inventory import router as inventory_router
+from routes_flow import router as flow_router
+from routes_shipments import router as shipments_router
+from routes_purchasing import router as purchasing_router
+from routes_stock import router as stock_router
+from routes_people import router as people_router
+from messages import router as messages_router, run_messages
+from uow import detect_transactions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -31,6 +39,8 @@ app.include_router(commercial_router)
 app.include_router(advanced_router)
 app.include_router(integration_router)
 app.include_router(plans_router)
+for extra in (inventory_router, flow_router, shipments_router, purchasing_router, stock_router, people_router, messages_router):
+    app.include_router(extra)
 
 app.add_middleware(
     CORSMiddleware,
@@ -68,14 +78,27 @@ async def readiness():
 
 @app.on_event("startup")
 async def create_indexes():
+    if not await detect_transactions():
+        logging.warning("MongoDB sem transações: o módulo de stock fica desligado. Use um replica set para o ativar.")
     await db.users.create_index("user_id", unique=True)
     await db.users.create_index("tenant_id")
     await db.tenants.create_index("id", unique=True)
     await db.invites.create_index([("email", 1), ("status", 1)])
-    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates"):
+    for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates",
+                 "shipments", "purchases", "order_tasks", "messages", "handovers"):
         await db[name].create_index([("tenant_id", 1), ("id", 1)], unique=True)
     await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("due_sort", 1)])
     await db.orders.create_index([("tenant_id", 1), ("assignee_id", 1)])
+    await db.orders.create_index([("tenant_id", 1), ("customer_id", 1), ("created_at", -1)])
+    await db.inventory.create_index([("tenant_id", 1), ("product_id", 1), ("location_id", 1)], unique=True)
+    await db.shipments.create_index([("tenant_id", 1), ("state", 1), ("date", 1)])
+    await db.shipments.create_index([("tenant_id", 1), ("order_id", 1)])
+    await db.shipments.create_index([("tenant_id", 1), ("code", 1)])
+    await db.purchases.create_index([("tenant_id", 1), ("state", 1), ("created_at", -1)])
+    await db.purchases.create_index([("tenant_id", 1), ("request_id", 1)], unique=True)
+    await db.order_tasks.create_index([("tenant_id", 1), ("order_id", 1)])
+    await db.messages.create_index([("tenant_id", 1), ("key", 1)], unique=True)
+    await db.messages.create_index([("state", 1), ("channel", 1), ("created_at", 1)])
     await db.order_links.create_index("token_hash", unique=True)
     await db.integration_keys.create_index("token_hash", unique=True)
     await db.order_events.create_index([("tenant_id",1),("at",1),("id",1)])
@@ -109,6 +132,10 @@ async def alert_loop():
             await run_webhooks()
         except Exception:
             logging.exception("Webhook cycle failed")
+        try:
+            await run_messages()
+        except Exception:
+            logging.exception("Customer message cycle failed")
         await asyncio.sleep(300)
 
 

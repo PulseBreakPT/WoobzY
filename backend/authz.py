@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from clerk_auth import require_user
 from core import db, now_iso
+from uow import session_args
 
 # Da função mais alta para a mais baixa; `admin` existe sempre.
 ROLES = ["admin", "manager", "member"]
@@ -63,7 +64,8 @@ def user_role_label(user, tenant):
     return ROLE_LABELS[effective_role(user.get("role"))]
 
 TENANT_COLLECTIONS = {"inventory", "orders", "order_events", "documents", "customers", "suppliers", "products",
-                      "teams", "notifications", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates"}
+                      "teams", "notifications", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates",
+                      "shipments", "purchases", "order_tasks", "messages", "handovers", "stock_archive"}
 
 
 def env_name() -> str:
@@ -100,39 +102,39 @@ class Scoped:
         return {**(query or {}), "tenant_id": self.tenant_id, "is_deleted": {"$ne": True}}
 
     async def find(self, query=None, sort=None, skip=0, limit=1000, projection=None) -> list:
-        cursor = self.coll.find(self._q(query), {**(projection or {}), "_id": 0})
+        cursor = self.coll.find(self._q(query), {**(projection or {}), "_id": 0}, **session_args())
         if sort:
             cursor = cursor.sort(sort)
         return await cursor.skip(skip).limit(limit).to_list(limit)
 
     async def find_one(self, query=None, projection=None):
-        return await self.coll.find_one(self._q(query), {**(projection or {}), "_id": 0})
+        return await self.coll.find_one(self._q(query), {**(projection or {}), "_id": 0}, **session_args())
 
     async def count(self, query=None) -> int:
-        return await self.coll.count_documents(self._q(query))
+        return await self.coll.count_documents(self._q(query), **session_args())
 
     async def insert(self, doc: dict):
-        await self.coll.insert_one({**doc, "tenant_id": self.tenant_id})
+        await self.coll.insert_one({**doc, "tenant_id": self.tenant_id}, **session_args())
 
     async def insert_many(self, docs: list):
         if docs:
-            await self.coll.insert_many([{**d, "tenant_id": self.tenant_id} for d in docs])
+            await self.coll.insert_many([{**d, "tenant_id": self.tenant_id} for d in docs], **session_args())
 
     async def update_one(self, query, update, upsert=False):
-        return await self.coll.update_one(self._q(query), update, upsert=upsert)
+        return await self.coll.update_one(self._q(query), update, upsert=upsert, **session_args())
 
     async def update_many(self, query, update):
-        return await self.coll.update_many(self._q(query), update)
+        return await self.coll.update_many(self._q(query), update, **session_args())
 
     async def remove(self, query, by: str = "") -> int:
         """Eliminação reversível: marca os registos e devolve quantos foram marcados."""
         result = await self.coll.update_many(self._q(query), {
-            "$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": by}})
+            "$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": by}}, **session_args())
         return result.modified_count
 
     async def aggregate(self, pipeline: list) -> list:
         stages = [{"$match": self._q()}, *pipeline]
-        return await self.coll.aggregate(stages).to_list(1000)
+        return await self.coll.aggregate(stages, **session_args()).to_list(1000)
 
 
 @dataclass
@@ -249,7 +251,8 @@ def require(action: str):
 async def tenant_members(tenant_id: str) -> list:
     rows = await db.users.find(
         {"tenant_id": tenant_id, **in_env()},
-        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "team_id": 1, "location_ids": 1, "custom_role_id": 1, "membership_revision": 1},
+        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "team_id": 1, "location_ids": 1, "custom_role_id": 1, "membership_revision": 1,
+         "absences": 1, "workdays": 1, "max_load": 1, "skills": 1},
     ).sort("name", 1).to_list(500)
     tenant = await db.tenants.find_one({"id":tenant_id},{"_id":0,"custom_roles":1}) if any(r.get("custom_role_id") for r in rows) else {}
     for row in rows:

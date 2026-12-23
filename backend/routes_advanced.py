@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 from authz import Principal, require, current_principal, forbid, not_found, env_name, in_env, effective_role, DEFAULT_NOTIFY
 from core import db, day, now_iso, new_id, valid_date
-from advanced import attention, make_token, token_hash, line_reservation, returned_quantity, read_csv
+from advanced import attention, make_token, token_hash, line_reservation, read_csv
 from operational import rules, progress
 from routes_orders import OrderIn, StatusChange, editable_order, load_order, _create_order, add_event, order_fields, change_status, order_query, decorate
 from routes_insights import _csv
@@ -129,7 +129,7 @@ async def portal_confirm(body: ConfirmSupplier, authorization: str | None=Header
 
 class LineOperation(BaseModel):
     index: int = Field(ge=0,le=99)
-    kind: Literal["reserve","return"]
+    kind: Literal["reserve"]
     qty: float = Field(ge=0,le=1_000_000,allow_inf_nan=False)
     reason: str = Field("",max_length=300)
     version: str
@@ -143,29 +143,22 @@ async def line_operation(order_id: str, body: LineOperation, p: Principal=Depend
         not_found("Artigo")
     item=items[body.index]
     update={"items":items,"updated_at":now_iso()}
-    extra={}
     try:
-        if body.kind=="reserve":
-            if order.get("is_closed"):
-                raise ValueError("A encomenda está fechada.")
-            item["reserved_qty"]=line_reservation(item["qty"],item["received_qty"],item["delivered_qty"],body.qty)
-        else:
-            if not body.reason.strip():
-                raise ValueError("Indique o motivo da devolução.")
-            item["returned_qty"]=returned_quantity(item["delivered_qty"],item.get("returned_qty",0),body.qty)
-            extra={"$push":{"return_movements":{"id":new_id(),"item":item["name"],"qty":body.qty,"reason":body.reason.strip(),"at":now_iso(),"by":p.name}}}
+        if order.get("is_closed"):
+            raise ValueError("A encomenda está fechada.")
+        item["reserved_qty"]=line_reservation(item["qty"],item["received_qty"],item["delivered_qty"],body.qty)
     except ValueError as exc:
         raise HTTPException(422,str(exc))
-    result=await p.repo("orders").update_one({"id":order_id,"updated_at":body.version,**p.edit_scope()},{"$set":update,**extra})
+    result=await p.repo("orders").update_one({"id":order_id,"updated_at":body.version,**p.edit_scope()},{"$set":update})
     if not result.matched_count:
         raise HTTPException(409,"A encomenda mudou. Atualize a ficha.")
-    await add_event(p,order_id,body.kind,f"{item['name']}: {body.qty:g} · {'Reserva atualizada' if body.kind=='reserve' else 'Devolução registada: '+body.reason.strip()}")
+    await add_event(p,order_id,body.kind,f"{item['name']}: {body.qty:g} · Reserva atualizada")
     return {"ok":True}
 
 
 def template_from(order, tenant):
     return {"title":order["title"],"customer_id":order.get("customer_id"),"location_id":order.get("location_id"),
-        "supplier_id":order.get("supplier_id"),"reference":order.get("reference",""),"items":[{k:v for k,v in i.items() if k in ("product_id","supplier_id","name","sku","ean13","qty","unit_price")} for i in order.get("items",[])],
+        "supplier_id":order.get("supplier_id"),"reference":order.get("reference",""),"items":[{k:v for k,v in i.items() if k in ("product_id","supplier_id","name","sku","ean13","qty","unit_price","discount_pct","vat_rate","performer_id")} for i in order.get("items",[])],
         "total":order.get("total",0),"status_id":next(s["id"] for s in tenant["statuses"] if not s["closed"]),
         "priority_id":order["priority_id"],"assignee_id":order.get("assignee_id"),"delivery_required":order.get("delivery_required",False),
         "delivery_address":order.get("delivery_address",""),"delivery_completed":False,"custom":order.get("custom",{})}
@@ -404,10 +397,8 @@ async def audit_events(p:Principal=Depends(require("settings:manage"))):
 @router.get("/workspace/backup")
 async def backup(p:Principal=Depends(require("settings:manage"))):
     # Logical export, deliberately excludes account tokens and stored file bytes.
-    collections=("orders","quotes","customers","suppliers","products","order_events","teams","recurrences","documents","order_templates","security_events")
-    from runtime_mode import MODE
-    if MODE == "demo":
-        collections += ("inventory",)
+    collections=("orders","quotes","customers","suppliers","products","order_events","teams","recurrences","documents","order_templates","security_events",
+                 "inventory","stock_archive","shipments","purchases","order_tasks","messages","handovers")
     result={"format":"cais-logical-backup-v1","created_at":now_iso(),"company":p.tenant["name"],"collections":{},"truncated":[]}
     for name in collections:
         repo=p.repo(name)

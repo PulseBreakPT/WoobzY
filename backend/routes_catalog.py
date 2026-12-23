@@ -14,6 +14,7 @@ from core import fold, new_id, now_iso
 from contact_search import catalog_query
 from contact_attempts import ATTEMPT_FILTER, contact_attempt
 from catalog_codes import validate_ean13
+from catalog_rules import customer_fields, product_fields, supplier_fields
 
 router = APIRouter(prefix="/api")
 
@@ -82,7 +83,7 @@ def _named_contacts(value) -> list[dict]:
     return out
 
 
-async def _clean(p: Principal, kind: str, body: dict) -> dict:
+async def _clean(p: Principal, kind: str, body: dict, own_id=None) -> dict:
     spec, doc = SPECS[kind], {}
     for key, limit in spec["text"].items():
         value = body.get(key, "")
@@ -131,8 +132,14 @@ async def _clean(p: Principal, kind: str, body: dict) -> dict:
         if supplier_id and not await p.repo("suppliers").find_one({"id": supplier_id}):
             not_found("Fornecedor")
         doc.update(price=price, supplier_id=supplier_id)
+        await product_fields(p, body, doc, own_id)
+    elif kind == "customers":
+        customer_fields(body, doc)
+    else:
+        supplier_fields(body, doc)
     doc["search"] = fold(*(doc[k] for k in spec["text"] if k != "notes"),
                          *(doc.get(key) for key in ("first_name", "last_name", "company_name")),
+                         doc.get("category"), doc.get("variant"),
                          *(value for row in doc.get("contacts", []) for value in row.values()))
     return doc
 
@@ -183,7 +190,27 @@ def _duplicates(kind: str, docs: list[dict], existing: list[dict]) -> list[dict]
 
 
 def _view(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k not in ("search", "tenant_id", "consent_history")}
+    return {k: v for k, v in doc.items() if k not in ("search", "tenant_id", "consent_history", "credit_movements", "price_history")}
+
+
+def shown(p, kind, doc):
+    """O custo é informação de gestão."""
+    view = _view(doc)
+    if kind == "products" and not p.can("catalog:write"):
+        view.pop("cost", None)
+        view["sources"] = [{k: v for k, v in s.items() if k != "cost"} for s in view.get("sources") or []]
+    return view
+
+
+async def clash(p, kind, doc, own_id, before=None):
+    """Um registo repetido é avisado, nunca escondido: quem grava decide."""
+    fields = {key: 1 for key in ("id", "name", "ean13", "sku", "type", "tax_id", "email", "phone")}
+    existing = await p.repo(kind).find({"id": {"$ne": own_id}, "archived": {"$ne": True}}, projection=fields, limit=20000)
+    known = set(_identity(kind, before)) if before else set()
+    for row in existing:
+        same = next((k for k in _identity(kind, row) if k in _identity(kind, doc) and k not in known), None)
+        if same:
+            raise HTTPException(409, f"Já existe «{row['name']}» com o mesmo {same[0]}. Confirme se quer guardar mesmo assim.")
 
 
 def register(kind: str):
@@ -192,16 +219,21 @@ def register(kind: str):
     @router.get(f"/{kind}", name=f"list_{kind}")
     async def list_items(q: str = Query("", max_length=120), limit: int = Query(50, ge=1, le=500),
                          offset: int = Query(0, ge=0), type: Literal["", "product", "service"] = "",
+                         archived: bool = False, category: str = Query("", max_length=60),
                          p: Principal = Depends(require("catalog:read"))):
         query = typed(catalog_query(kind, q), kind, type)
+        flag = "discontinued" if kind == "products" else "archived"
+        query = {"$and": [part for part in (query, {flag: True} if archived else {flag: {"$ne": True}}, {"category": category} if category else None) if part]}
         repo = p.repo(kind)
         rows = await repo.find(query, sort=[("name", 1)], skip=offset, limit=limit)
-        return {"items": [_view(r) for r in rows], "total": await repo.count(query)}
+        return {"items": [shown(p, kind, r) for r in rows], "total": await repo.count(query)}
 
     @router.post(f"/{kind}", status_code=201, name=f"create_{kind}")
     async def create_item(body: dict = Body(...), p: Principal = Depends(require(spec["create"]))):
         doc = {"id": new_id(), **await _clean(p, kind, body), "created_by": p.user_id,
                "created_at": now_iso(), "updated_at": now_iso()}
+        if body.get("check_duplicates") is True:
+            await clash(p, kind, doc, doc["id"])
         await p.repo(kind).insert(doc)
         return _view(doc)
 
@@ -245,25 +277,39 @@ def register(kind: str):
             body = {**previous, **body}
         if kind == "products":
             # O tipo fica decidido na criação: as encomendas já dependem dele.
-            current = await repo.find_one(match) or {}
+            current = await repo.find_one(match)
+            if not current:
+                not_found(spec["label"])
+            if "expected_updated_at" in body and body["expected_updated_at"] != current.get("updated_at"):
+                raise HTTPException(409, "Outra alteração foi guardada. Fecha e reabre a ficha para rever a versão mais recente.")
+            match["updated_at"] = current.get("updated_at")
             body = {**body, "type": current.get("type", "product")}
-        changes = {**await _clean(p, kind, body), "updated_at": now_iso()}
-        result = await repo.update_one(match, {"$set": changes})
+        changes = {**await _clean(p, kind, body, item_id), "updated_at": now_iso()}
+        if body.get("check_duplicates") is True:
+            await clash(p, kind, changes, item_id, previous or current)
+        update = {"$set": changes}
+        if kind == "products":
+            log = [{"at": changes["updated_at"], "by": p.name, "field": key, "before": current.get(key), "after": changes[key]}
+                   for key in ("price", "cost") if key in changes and changes[key] != current.get(key)]
+            if log:
+                update["$push"] = {"price_history": {"$each": log, "$slice": -50}}
+        result = await repo.update_one(match, update)
         if not result.matched_count:
-            if previous is not None:
-                raise HTTPException(409, "O registo mudou entretanto. Fecha e reabre a ficha antes de voltar a guardar.")
-            not_found(spec["label"])
-        return _view({**previous, **changes} if previous is not None else await repo.find_one({"id": item_id}))
+            raise HTTPException(409, "O registo mudou entretanto. Fecha e reabre a ficha antes de voltar a guardar.")
+        return shown(p, kind, {**previous, **changes} if previous is not None else await repo.find_one({"id": item_id}))
 
     @router.delete(f"/{kind}/{{item_id}}", name=f"delete_{kind}")
     async def delete_item(item_id: str, p: Principal = Depends(require("catalog:delete"))):
-        from runtime_mode import MODE
-        if MODE == "demo" and kind == "products" and await p.repo("inventory").find_one({"product_id": item_id}):
+        if kind == "products" and await p.repo("inventory").find_one({"product_id": item_id}):
             raise HTTPException(409, "Este produto tem histórico de stock. Conserve o registo.")
         if not await p.repo(kind).find_one({"id": item_id}):
             not_found(spec["label"])
         if await p.repo("quotes").count({"$or": [{"customer_id": item_id}, {"supplier_id": item_id}, {"items.supplier_id": item_id}, {"items.product_id": item_id}]}):
             raise HTTPException(409, "Existem orçamentos associados. Conserve o registo para preservar o histórico.")
+        if kind == "suppliers" and await p.repo("purchases").count({"supplier_id": item_id}) or kind == "products" and await p.repo("purchases").count({"lines.product_id": item_id}):
+            raise HTTPException(409, "Existem compras associadas. Arquive o registo para preservar o histórico.")
+        if kind == "customers" and (await p.repo("customers").find_one({"id": item_id})).get("credit_cents"):
+            raise HTTPException(409, "O cliente ainda tem crédito por usar.")
         if spec["order_field"]:
             usage = {"$or": [{"supplier_id": item_id}, {"items.supplier_id": item_id}]} if kind == "suppliers" else {spec["order_field"]: item_id}
             used = await p.repo("orders").count(usage)
@@ -274,6 +320,7 @@ def register(kind: str):
         await p.repo(kind).remove({"id": item_id}, p.user_id)
         if kind == "suppliers":
             await p.repo("products").update_many({"supplier_id": item_id}, {"$set": {"supplier_id": None}})
+            await p.repo("products").update_many({"sources.supplier_id": item_id}, {"$pull": {"sources": {"supplier_id": item_id}}})
         return {"ok": True}
 
 

@@ -44,6 +44,16 @@ orders/{order_id}/line-operation orders/{order_id}/template orders/bulk-status
 order-templates order-templates/{template_id} product-lookup order-assistance order-assistance/validate-items
 quotes quotes/{quote_id} quotes/{quote_id}/pdf quotes/{quote_id}/cancel quotes/{quote_id}/convert
 export/orders.csv export/{kind}.csv reports/orders
+workspace/business-rules operations/alerts messages messages/{message_id} counter
+shipments shipments/reorder shipments/{shipment_id} shipments/{shipment_id}/state shipments/{shipment_id}/done shipments/{shipment_id}/fail
+shipments/{shipment_id}/extend shipments/{shipment_id}/photo shipments/{shipment_id}/qr
+orders/{order_id}/shipments orders/{order_id}/modality orders/{order_id}/shipping-fee orders/{order_id}/cancel-lines orders/{order_id}/returns
+orders/{order_id}/approval orders/{order_id}/confirm orders/{order_id}/reopen orders/{order_id}/split orders/{order_id}/merge
+orders/{order_id}/tasks orders/{order_id}/use-stock order-assistance/plan tasks tasks/{task_id}
+purchases purchases/needs purchases/{purchase_id} purchases/{purchase_id}/action purchases/{purchase_id}/receive purchases/{purchase_id}/claims/{claim_id}
+stock stock/count stock/transfer stock/{product_id}/entry
+customers/{customer_id}/summary customers/{customer_id}/merge {kind}/{item_id}/archive products/{product_id}/history product-categories
+team/members/{user_id}/availability team/members/{user_id}/handover team/metrics handovers handovers/{handover_id}/confirm
 """.split())
 
 
@@ -68,6 +78,12 @@ def business_routes():
     from routes_advanced import router as advanced
     from routes_order_assistance import router as assistance
     from routes_inventory import router as inventory
+    from routes_flow import router as flow
+    from routes_shipments import router as shipments
+    from routes_purchasing import router as purchasing
+    from routes_stock import router as stock
+    from routes_people import router as people
+    from messages import router as messages
 
     # Private in-process dispatcher. The authenticated owner exists only inside
     # the current snapshot. Never override dependencies on the production app.
@@ -81,7 +97,7 @@ def business_routes():
 
     inner.dependency_overrides[current_user] = owner
     local = APIRouter()
-    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory):
+    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory, flow, shipments, purchasing, stock, people, messages):
         local.routes.extend(r for r in router.routes if r.path.removeprefix("/api/") in ALLOWED)
     inner.include_router(local)
     return inner

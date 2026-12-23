@@ -1,6 +1,6 @@
 """Encomendas: lista com filtros, ficha, histórico, notas e documentos."""
 
-from typing import Any, Optional
+from typing import Literal, Any, Optional
 from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import quote
 
@@ -21,6 +21,12 @@ from catalog_codes import validate_ean13
 from operational import progress, validate_progress, risk, rules, success_status, cancellation_status, workload
 
 from contact_search import order_search_parts
+
+from fulfil import (active_shipments, close_shipments, drop_allocations, give_back, lines_of, products_of,
+                    settle_items, shift_line, stamp_reception, trim_shipments)
+from policy import (absence, approver, confirmation_changes, deposit_missing, euro, limit, line_cents, margin_pct, order_gate,
+                    order_amount, policy, receivable, source_for, stand_in, supplier_eta, vat_breakdown, works)
+from uow import atomic, session_args
 
 router = APIRouter(prefix="/api")
 MAX_DOCUMENT = 15 * 1024 * 1024
@@ -48,6 +54,10 @@ class ItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     qty: float = Field(gt=0, le=1_000_000, allow_inf_nan=False)
     unit_price: float = Field(0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    discount_pct: float = Field(0, ge=0, le=100, allow_inf_nan=False)
+    vat_rate: Optional[int] = Field(None, ge=0, le=30)
+    shipping: bool = False
+    performer_id: Optional[str] = Field(None, max_length=64)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -116,6 +126,8 @@ class OrderIn(BaseModel):
     custom: dict[str, Any] = Field(default_factory=dict)
     followup: str = Field("", max_length=600)
     commercial_commitment: Optional[bool] = None
+    discount_pct: Optional[float] = Field(None, ge=0, le=100, allow_inf_nan=False)
+    use_stock: bool = False
 
     @field_validator("title", mode="before")
     @classmethod
@@ -136,6 +148,9 @@ class CompleteOrderIn(BaseModel):
 class CancelOrderIn(BaseModel):
     reason: str = Field(min_length=1, max_length=400)
     expected_updated_at: str = Field(min_length=1, max_length=64)
+    destination: Optional[Literal["stock", "supplier", "loss"]] = None
+    settlement: Optional[Literal["refund", "credit"]] = None
+    method: Literal["cash", "card", "transfer", "other"] = "transfer"
 
 
 class ProgressIn(BaseModel):
@@ -188,6 +203,11 @@ async def decorate(p: Principal, orders: list) -> list:
             order["cancellation"] = {key: order["cancellation"][key] for key in ("at", "by", "reason")}
         order["location_name"] = location_name(p.tenant, order.get("location_id"))
         order["payment"] = payment_summary(order)
+        order["vat"] = vat_breakdown(order, policy(p.tenant)["default_vat"])
+        order["deposit_missing_cents"] = 0 if order.get("is_closed") else deposit_missing(order, p.tenant)
+        order["changed_since_confirmation"] = confirmation_changes(order)
+        if order.get("confirmation"):
+            order["confirmation"] = {k: order["confirmation"][k] for k in ("at", "by", "channel")}
         order["items"] = progress(order.get("items", []), order.get("delivery_completed", False))
         status = _by_id(p.tenant["statuses"], order["status_id"]) or {}
         order["attention"] = attention(order, today, settings)
@@ -195,6 +215,9 @@ async def decorate(p: Principal, orders: list) -> list:
         order["decision"] = decide(order, today, settings, status=status, priorities=p.tenant["priorities"])
         for line in order["items"]:
             line["quantity_state"] = line_amounts(line)
+            line["subtotal_cents"] = line_cents(line)
+            if not p.can("catalog:write"):
+                line.pop("cost", None)
         order.pop("payment_movements", None)
         order.pop("return_movements", None)
         if success_status(_by_id(p.tenant["statuses"], order["status_id"]) or {}) and not order.get("delivery_completed"):
@@ -293,6 +316,12 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     members = {m["user_id"]: m["name"] for m in member_rows}
     if p.can_assign():
         assignee_id = body.assignee_id or (old or {}).get("assignee_id") or p.user_id
+        due_day = body.due_date if body.due_date and valid_date(body.due_date) else None
+        now_day = day(tenant.get("timezone", "Europe/Lisbon"))
+        chosen = next((m for m in member_rows if m["user_id"] == assignee_id), None)
+        if chosen and assignee_id != (old or {}).get("assignee_id") and absence(chosen, now_day):
+            assignee_id = stand_in(member_rows, assignee_id, now_day,
+                                   eligible=lambda m: m.get("can_receive_orders", True)) or assignee_id
         if assignee_id and assignee_id not in members:
             not_found("Responsável")
         if assignee_id != (old or {}).get("assignee_id") and not any(m["user_id"]==assignee_id and m.get("can_receive_orders",True) for m in member_rows):
@@ -302,13 +331,20 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
     if old is None and p.can_assign() and not body.assignee_id and rules(tenant)["auto_assign"] and members:
         opened = await p.repo("orders").find({"is_closed": False}, limit=10000)
         loads = {m["user_id"]:0.0 for m in member_rows if m.get("can_receive_orders",True) and (m.get("role")!="member" or not m.get("location_ids") or location_id in m["location_ids"])}
+        present = {m["user_id"] for m in member_rows if works(m, now_day) and works(m, due_day or now_day)}
+        loads = {uid: load for uid, load in loads.items() if uid in present} or loads
         for order in opened:
             if order.get("assignee_id") in loads:
                 loads[order["assignee_id"]] += workload(order, day(tenant.get("timezone", "Europe/Lisbon")))
+        room = {m["user_id"] for m in member_rows if not m.get("max_load") or loads.get(m["user_id"], 0) < m["max_load"]}
+        loads = {uid: load for uid, load in loads.items() if uid in room} or loads
         if loads:
             assignee_id = min(loads, key=lambda uid: (loads[uid], members[uid].casefold(), uid))
     items = [i.model_dump() for i in body.items] if enabled.get("items", True) else (old or {}).get("items", [])
     item_suppliers = await _names(p, "suppliers", (i.get("supplier_id") for i in items))
+    catalog = await products_of(p, items)
+    known_products = {i.get("product_id") for i in (old or {}).get("items", [])}
+    supplier_rows = {r["id"]: r for r in await p.repo("suppliers").find({"id": {"$in": [i for i in item_suppliers]}}, limit=500)} if item_suppliers else {}
     for index, item in enumerate(items, 1):
         item["name"] = item["name"].strip()
         item["sku"] = item.get("sku", "").strip()
@@ -316,11 +352,26 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         if item.get("supplier_id") and item["supplier_id"] not in item_suppliers:
             not_found("Fornecedor do artigo")
         item["supplier_name"] = item_suppliers.get(item.get("supplier_id"), "")
-        product = await p.repo("products").find_one({"id": item["product_id"]}, projection={"id": 1, "type": 1}) if item.get("product_id") else None
+        product = catalog.get(item.get("product_id"))
         if item.get("product_id") and not product:
             not_found("Produto")
         # Um serviço não chega de um fornecedor: não há receção a confirmar.
-        item["service"] = bool(product and product.get("type") == "service")
+        item["service"] = bool(item.get("shipping") or product and product.get("type") == "service")
+        if product:
+            if product.get("discontinued") and product["id"] not in known_products:
+                raise HTTPException(422, f"«{product['name']}» está descontinuado. Escolha o artigo que o substitui.")
+            if item.get("vat_rate") is None:
+                item["vat_rate"] = product.get("vat_rate")
+            source = source_for(product, item.get("supplier_id"))
+            item["cost"] = source["cost"] if source and source.get("cost") is not None else product.get("cost")
+            if item["service"] and not item.get("performer_id"):
+                item["performer_id"] = product.get("performer_id")
+            supplier_row = supplier_rows.get(item.get("supplier_id"))
+            if old is None and not item["service"] and not item.get("supplier_due") and supplier_row:
+                lead = source.get("lead_days") if source and source.get("lead_days") is not None else supplier_row.get("lead_days")
+                item["supplier_due"] = supplier_eta(supplier_row, day(tenant.get("timezone", "Europe/Lisbon")), lead)
+        if item.get("performer_id") and item["performer_id"] not in members:
+            item["performer_id"] = None
     previous = progress((old or {}).get("items", []), (old or {}).get("delivery_completed", False))
     by_line = {i["line_id"]: i for i in previous if i.get("line_id")}
     used = set()
@@ -339,6 +390,17 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         if prior and locked_quantity(prior) and any(prior.get(k) != item.get(k) for k in ("name", "sku", "ean13", "product_id", "supplier_id")):
             raise HTTPException(422, "Não é possível substituir um artigo já recebido.")
         item["line_id"] = (prior or {}).get("line_id") or new_id()
+        if prior:
+            for key in ("issued_qty", "from_stock_qty", "damaged_qty"):
+                if prior.get(key):
+                    item[key] = prior[key]
+            if prior.get("shipping"):
+                item["shipping"] = item["service"] = True
+            if "discount_pct" not in body.items[index].model_fields_set and prior.get("discount_pct"):
+                item["discount_pct"] = prior["discount_pct"]
+            for key in ("vat_rate", "performer_id", "cost"):
+                if item.get(key) is None:
+                    item[key] = prior.get(key)
         if item.get("supplier_due") and not valid_date(item["supplier_due"]):
             raise HTTPException(422, "Prazo do fornecedor inválido.")
         item["received_qty"] = item["qty"] if item["service"] else (prior or {}).get("received_qty", 0)
@@ -362,7 +424,11 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
             raise HTTPException(422, str(exc))
     if any(i.get("line_id") and locked_quantity(i) and i["line_id"] not in used for i in previous):
         raise HTTPException(422, "Não pode remover artigos já recebidos. Corrija primeiro as quantidades na ficha.")
-    amount = sum((Decimal(str(i["qty"])) * Decimal(str(i["unit_price"])) for i in items), Decimal(0)) if items else Decimal(str(body.total or 0))
+    discount = body.discount_pct
+    if discount is None:
+        discount = old.get("discount_pct") if old else (customer or {}).get("discount_pct")
+    discount = float(discount or 0)
+    amount = order_amount(items, discount) if items else Decimal(str(body.total or 0))
     total = float(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     if total > 10_000_000_000:
         raise HTTPException(422, "O total da encomenda ultrapassa o valor máximo permitido.")
@@ -391,7 +457,7 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         forbid("Selecione um estabelecimento permitido.")
     if location_id and not location_name(tenant, location_id):
         not_found("Estabelecimento")
-    if (old or {}).get("paid_cents", 0) > cents(total):
+    if (old or {}).get("paid_cents", 0) > cents(total) - (old or {}).get("returned_cents", 0):
         raise HTTPException(422, "O valor não pode ser inferior aos pagamentos registados. Registe primeiro o reembolso.")
     customer_contact = (old or {}).get("customer_contact")
     if "customer_contact" in body.model_fields_set:
@@ -424,12 +490,42 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         "notes": body.notes.strip(), "custom": _custom_values(p, body.custom),
         "delivery_required": delivery_required, "delivery_completed": delivery_completed,
         "delivery_address": delivery_address, "delivered_at": delivered_at,
+        "discount_pct": discount,
+        "deposit_pct": (customer or {}).get("deposit_pct"),
+        "approval": await approval_state(p, old, customer, items, discount, total),
         "commercial_commitment": (body.commercial_commitment if body.commercial_commitment is not None
                                   else bool((old or {}).get("commercial_commitment"))),
     }
     names = {"status": status["name"], "priority": priority["name"], "customer": customer["name"] if customer else "",
              "supplier": supplier["name"] if supplier else "", "assignee": members.get(assignee_id, "")}
     return fields, names
+
+
+async def approval_state(p, old, customer, items, discount, total):
+    """Descontos, margem e crédito fora das regras ficam à espera de quem os pode autorizar."""
+    rule, reasons = policy(p.tenant), []
+    ceiling = limit(p, "discount_pct")
+    lowest = min([1.0] + [1 - float(i.get("discount_pct") or 0) / 100 for i in items if not i.get("shipping")])
+    top = round((1 - lowest * (1 - discount / 100)) * 100, 2)
+    agreed = float((customer or {}).get("discount_pct") or 0)
+    if ceiling is not None and top > max(ceiling, agreed):
+        reasons.append(f"Desconto de {top:g}% acima do limite de {ceiling:g}%.")
+    margin = margin_pct(items, discount, rule["default_vat"])
+    if margin is not None and rule["min_margin_pct"] is not None and margin < rule["min_margin_pct"] and not approver(p):
+        reasons.append("Margem abaixo do mínimo definido.")
+    if customer and customer.get("credit_limit_cents") is not None and not approver(p):
+        rows = await p.repo("orders").find({"customer_id": customer["id"], "cancellation": {"$exists": False},
+                                            "id": {"$ne": (old or {}).get("id")}}, limit=5000,
+                                           projection={"total": 1, "paid_cents": 1, "returned_cents": 1, "delivered_at": 1})
+        owed = receivable(rows, customer.get("payment_terms_days"), day(p.tenant.get("timezone", "Europe/Lisbon")))["outstanding_cents"]
+        if owed + cents(total) - (old or {}).get("paid_cents", 0) > customer["credit_limit_cents"]:
+            reasons.append(f"Ultrapassa o limite de crédito de {euro(customer['credit_limit_cents'])}.")
+    saved = (old or {}).get("approval") or {}
+    if not reasons:
+        return None
+    if saved.get("state") == "approved" and saved["reasons"] == reasons and cents((old or {}).get("total")) == cents(total):
+        return saved
+    return {"state": "pending", "reasons": reasons, "discount_pct": top, "by": p.name, "at": now_iso()}
 
 
 def _search(number: str, fields: dict, names: dict) -> str:
@@ -471,6 +567,10 @@ async def _changes(p: Principal, old: dict, new: dict, names: dict) -> list:
         lines.append("Título alterado")
     if round(old.get("total") or 0, 2) != new["total"]:
         lines.append(f"Total: {new['total']:.2f} €".replace(".", ","))
+    if (old.get("discount_pct") or 0) != (new.get("discount_pct") or 0):
+        lines.append(f"Desconto: {new.get('discount_pct') or 0:g}%")
+    if (new.get("approval") or {}).get("state") == "pending" and old.get("approval") != new["approval"]:
+        lines.append("Aguarda aprovação: " + " ".join(new["approval"]["reasons"]))
     if old.get("notes", "") != new["notes"]:
         lines.append("Observações atualizadas")
     if old.get("items", []) != new["items"]:
@@ -555,6 +655,7 @@ async def list_orders(q: str = Query("", max_length=120), status: str = "", prio
 
 
 @router.post("/orders", status_code=201)
+@atomic
 async def create_order(body: OrderIn, p: Principal = Depends(require("order:create"))):
     return await _create_order(body, p)
 
@@ -574,7 +675,7 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
     reserved_month = await reserve_order_slot(p)
     counter = await db.tenants.find_one_and_update(
         {"id": p.tenant_id}, {"$inc": {"order_seq": 1}}, return_document=ReturnDocument.AFTER,
-        projection={"_id": 0, "order_seq": 1, "prefix": 1})
+        projection={"_id": 0, "order_seq": 1, "prefix": 1}, **session_args())
     number = f"{counter['prefix']}-{counter['order_seq']:04d}"
     now = now_iso()
     order = {"id": new_id(), "seq": counter["order_seq"], "number": number, **fields, "created_by": p.user_id,
@@ -593,9 +694,30 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
             return (await decorate(p, [existing]))[0]
         raise HTTPException(409, "Já existe um registo para este pedido.")
     note = body.followup.strip()
+    if body.use_stock:
+        from routes_stock import take_stock
+        order, taken = await take_stock(p, order)
+        if taken:
+            note = " · ".join(filter(None, [note, f"{taken} artigo(s) separados do stock"]))
+    if (order.get("approval") or {}).get("state") == "pending":
+        await notify_approvers(p, order)
     await add_event(p, order["id"], "created", "Encomenda criada" + (f" · {note}" if note else ""))
     await notify(p, {order["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {number} · {order['title']}", order)
     return (await decorate(p, [order]))[0]
+
+
+async def notify_approvers(p, order):
+    chiefs = {m["user_id"] for m in await tenant_members(p.tenant_id) if m["role"] in ("admin", "manager")}
+    await notify(p, chiefs, "status", f"{order['number']} precisa de aprovação: {' '.join(order['approval']['reasons'])}", order)
+
+
+async def open_matters(p, order) -> str:
+    """O que ainda está por resolver à volta da encomenda."""
+    if await active_shipments(p, order["id"]):
+        return "Há uma entrega ou levantamento em curso. Conclua-o ou cancele-o primeiro."
+    if await p.repo("order_tasks").count({"order_id": order["id"], "done": {"$ne": True}, "required": True}):
+        return "Há tarefas obrigatórias por concluir."
+    return ""
 
 
 def completion_problem(order: dict) -> str:
@@ -603,6 +725,8 @@ def completion_problem(order: dict) -> str:
         return "A encomenda já está fechada."
     if order.get("blocked"):
         return "Resolva o bloqueio antes de concluir a encomenda."
+    if (order.get("approval") or {}).get("state") == "pending":
+        return "A encomenda aguarda aprovação."
     if not order.get("delivery_completed") or any(
         item.get("received_qty") != item.get("qty") or item.get("delivered_qty") != item.get("qty")
         for item in order.get("items", [])
@@ -650,7 +774,7 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
         product = await p.repo("products").find_one({"id":item["product_id"]}) if item.get("product_id") else None
         item["anomaly"] = anomaly(item, product, comparable)
     closure = [{"id": s["id"], "name": s["name"]} for s in completion_statuses(p.tenant)] if (
-        p.can_edit(order) and not completion_problem(order) and not await order_holds(p, order_id)
+        p.can_edit(order) and not completion_problem(order) and not await order_holds(p, order_id) and not await open_matters(p, order)
     ) else []
     origin = None
     if order.get("quote_id"):
@@ -660,7 +784,16 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
         )
         if quotation:
             origin = {"id": quotation["id"], "number": quotation["number"]}
-    return {"order": decorated, "quote_origin": origin, "closure_statuses": closure, "return_movements":returns,
+    shipments = await p.repo("shipments").find({"order_id": order_id}, sort=[("created_at", 1)], limit=100)
+    from routes_shipments import shipment_view
+    names = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
+    tasks = await p.repo("order_tasks").find({"order_id": order_id}, sort=[("done", 1), ("due", 1)], limit=200)
+    relations = await p.repo("orders").find({"$and": [p.order_scope(), {"id": {"$in": [i for i in (
+        order.get("split_from"), order.get("exchange_of"), order.get("merged_into")) if i]}}]}, projection={"id": 1, "number": 1}, limit=5)
+    return {"order": decorated, "shipments": [shipment_view(s, names) for s in shipments], "relations": relations,
+            "tasks": [{**{k: t.get(k) for k in ("id", "title", "due", "done", "required", "assignee_id", "done_at")},
+                       "assignee_name": names.get(t.get("assignee_id"), "")} for t in tasks],
+            "can_approve": approver(p), "quote_origin": origin, "closure_statuses": closure, "return_movements":returns,
             "payment_movements": movements if p.can("payment:manage") else [],
             "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at", "origin", "changes", "reason")} for e in history],
             "documents": [_document_view(d) for d in files]}
@@ -675,6 +808,7 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     # "Concluir": status chooser, bulk action and full editor cannot bypass it.
     if success_status(next_status) and not (old.get("is_closed") and success_status(previous_status)):
         problem = completion_problem({**old, **fields, "is_closed":False})
+        problem = problem or await open_matters(p, old)
         if problem:
             raise HTTPException(409, problem)
     release_stock = await validate_stock_links(p, old, fields, next_status)
@@ -688,6 +822,8 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página antes de guardar.")
     await release_cancelled_stock(p, old["id"], release_stock)
+    if fields.get("items") != old.get("items"):
+        await trim_shipments(p, {**old, **fields})
     text = " · ".join(changes) or "Ficha atualizada"
     if release_stock:
         text += " · Reservas de stock partilhado libertadas"
@@ -710,6 +846,7 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
 
 
 @router.put("/orders/{order_id}")
+@atomic
 async def update_order(order_id: str, body: OrderIn, p: Principal = Depends(require("order:update"))):
     old = await editable_order(p, order_id)
     if body.expected_updated_at and body.expected_updated_at != old.get("updated_at"):
@@ -719,6 +856,7 @@ async def update_order(order_id: str, body: OrderIn, p: Principal = Depends(requ
 
 
 @router.post("/orders/{order_id}/status")
+@atomic
 async def change_status(order_id: str, body: StatusChange, p: Principal = Depends(require("order:update"))):
     old = await editable_order(p, order_id)
     status = _by_id(p.tenant["statuses"], body.status_id)
@@ -738,7 +876,7 @@ async def change_status(order_id: str, body: StatusChange, p: Principal = Depend
 async def _apply_status(p: Principal, old: dict, status: dict, *, origin="order_status"):
     keep = ("location_id", "title", "customer_id", "supplier_id", "reference", "items", "total", "priority_id", "priority_rank",
             "assignee_id", "due_date", "due_sort", "notes", "custom", "delivery_required", "delivered_at",
-            "delivery_from", "delivery_to", "customer_contact")
+            "delivery_from", "delivery_to", "customer_contact", "discount_pct", "approval", "commercial_commitment")
     fields = {**{k: old.get(k) for k in keep}, "status_id": status["id"], "is_closed": status["closed"]}
     fields.update(delivery_completed=bool(old.get("delivery_completed")), delivery_address=old.get("delivery_address", ""))
     customers = await _names(p, "customers", [old.get("customer_id")])
@@ -749,6 +887,7 @@ async def _apply_status(p: Principal, old: dict, status: dict, *, origin="order_
 
 
 @router.post("/orders/{order_id}/complete")
+@atomic
 async def complete_order(order_id: str, body: CompleteOrderIn, p: Principal = Depends(require("order:update"))):
     old = await editable_order(p, order_id)
     if old.get("updated_at") != body.expected_updated_at:
@@ -764,6 +903,7 @@ async def complete_order(order_id: str, body: CompleteOrderIn, p: Principal = De
 
 
 @router.post("/orders/{order_id}/cancel")
+@atomic
 async def cancel_order(order_id: str, body: CancelOrderIn, p: Principal = Depends(require("order:cancel"))):
     order = await editable_order(p, order_id)
     reason = body.reason.strip()
@@ -779,23 +919,42 @@ async def cancel_order(order_id: str, body: CancelOrderIn, p: Principal = Depend
     status = next((s for s in p.tenant["statuses"] if cancellation_status(s)), None)
     if not status:
         raise HTTPException(409, "Configure um estado final chamado Cancelada ou Cancelado.")
-    if order.get("paid_cents", 0):
-        raise HTTPException(409, "Há pagamentos registados. Regularize o valor manualmente antes de cancelar.")
-    if order.get("delivery_completed") or any(
-        locked_quantity(item) or item.get("delivered_qty", 0) or item.get("reserved_qty", 0)
-        for item in order.get("items", [])
-    ):
-        raise HTTPException(409, "Há quantidades recebidas, entregues ou reservadas nesta ficha. Trate a ocorrência antes de cancelar.")
+    items = lines_of(order)
+    if order.get("delivery_completed") or any(i.get("delivered_qty") for i in items if not i.get("shipping")):
+        raise HTTPException(409, "Já houve artigos entregues. Cancele só o que falta ou registe uma devolução.")
+    ceiling = limit(p, "cancel_cents")
+    if ceiling is not None and cents(order.get("total")) > ceiling:
+        raise HTTPException(403, f"O seu limite para cancelar é {euro(ceiling)}. Peça a um gestor.")
+    if order.get("paid_cents", 0) and not body.settlement:
+        raise HTTPException(409, "Há pagamentos registados. Escolha se o valor é reembolsado ou fica em crédito.")
+    arrived = [i for i in items if not i.get("service") and i["received_qty"]]
+    if arrived and not body.destination:
+        raise HTTPException(409, "Há artigos já recebidos. Indique se ficam em stock, voltam ao fornecedor ou são perda.")
     if await p.repo("recurrences").find_one({"source_id": order_id, "active": True}):
         raise HTTPException(409, "Pause primeiro a rotina ativa associada a esta encomenda.")
     stock = await order_holds(p, order_id)
     now = now_iso()
     cancellation = {"reason": reason, "at": now, "by": p.name, "by_id": p.user_id,
                     "from_version": body.expected_updated_at, "previous_status_id": order["status_id"]}
+    changes, push = {}, {}
+    if arrived:
+        catalog = await products_of(p, items)
+        for item in arrived:
+            await shift_line(p, order, item, 0, 0, product=catalog.get(item.get("product_id")),
+                             loss=body.destination == "loss", to_free=body.destination == "stock", leaves=body.destination == "supplier",
+                             note="Encomenda cancelada")
+            item["reserved_qty"] = 0
+        changes["items"] = items
+        cancellation["destination"] = body.destination
+    if order.get("paid_cents", 0):
+        cancellation["returned_cents"] = await give_back(p, order, order["paid_cents"], body.settlement, body.method,
+                                                         "Cancelamento " + order["number"], changes, push)
+    await close_shipments(p, order_id, "Encomenda cancelada")
+    await drop_allocations(p, order_id)
     result = await p.repo("orders").update_one({
         "id": order_id, "updated_at": body.expected_updated_at, "is_closed": False, **p.edit_scope(),
     }, {"$set": {"status_id": status["id"], "is_closed": True, "closed_at": now, "stage_entered_at": now,
-                "updated_at": now, "cancellation": cancellation}})
+                "updated_at": now, "cancellation": cancellation, **changes}, **({"$push": push} if push else {})})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
     # Only the isolated demo uses shared holds; a stock error rejects its full snapshot.
@@ -804,6 +963,7 @@ async def cancel_order(order_id: str, body: CancelOrderIn, p: Principal = Depend
 
 
 @router.post("/orders/{order_id}/progress")
+@atomic
 async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depends(require("order:update"))):
     order = await editable_order(p, order_id)
     if order.get("is_closed") or body.expected_updated_at != order.get("updated_at"):
@@ -826,26 +986,34 @@ async def update_progress(order_id: str, body: ProgressIn, p: Principal = Depend
     # receipt date for an older record simply because the form was opened.
     if before == {"received_qty": body.received_qty, "delivered_qty": body.delivered_qty}:
         return {"ok": True, "changed": False}
-    item["received_qty"], item["delivered_qty"] = body.received_qty, body.delivered_qty
-    was_complete = before["received_qty"] == item["qty"]
-    item["received_at"] = ((item.get("received_at") if was_complete else None) or now_iso()) if body.received_qty == item["qty"] else None
-    item["reserved_qty"] = min(item.get("reserved_qty", 0), body.received_qty-body.delivered_qty)
-    item["received_on"] = ((item.get("received_on") if was_complete else None) or day(p.tenant.get("timezone", "Europe/Lisbon"))) if body.received_qty == item["qty"] else None
+    if body.delivered_qty > before["delivered_qty"]:
+        problem = order_gate({**order, "blocked": False}, p.tenant)
+        if problem:
+            raise HTTPException(409, problem)
     for line in items:
         line["line_id"] = line.get("line_id") or new_id()
-    completed = all(line["delivered_qty"] == line["qty"] for line in items)
+    catalog = await products_of(p, [item])
+    await shift_line(p, order, item, body.received_qty, body.delivered_qty, product=catalog.get(item.get("product_id")))
+    stamp_reception(p, item, before["received_qty"])
+    state = settle_items(order, items)
+    completed = state["delivery_completed"]
     await validate_stock_links(p, order, {**order, "items": items, "delivery_completed": completed})
     if completed and order.get("blocked"):
         raise HTTPException(422, "Resolva o bloqueio antes de concluir a entrega.")
     delivered_at = (order.get("delivered_at") or now_iso()) if completed else None
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": body.expected_updated_at, **p.edit_scope()},
-        {"$set": {"items": items, "delivery_completed": completed, "delivered_at": delivered_at, "updated_at": now_iso()}})
+        {"$set": {"items": items, "delivery_completed": completed, "delivered_at": delivered_at, "updated_at": (stamp := now_iso())}})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
     await add_event(p, order_id, "progress", f"{item['name']}: {body.received_qty:g} recebidas · {body.delivered_qty:g} entregues de {item['qty']:g}",
                     changes={"line_id": item["line_id"], "quantities": {"before": before,
                              "after": {"received_qty": body.received_qty, "delivered_qty": body.delivered_qty}}},
                     origin="order_progress")
+    if body.delivered_qty > before["delivered_qty"]:
+        await trim_shipments(p, {**order, "items": items, "delivery_completed": completed})
+    if body.received_qty > before["received_qty"]:
+        from routes_shipments import after_reception
+        await after_reception(p, {**order, "items": items, "delivery_completed": completed, "updated_at": stamp})
     return {"ok": True, "changed": True}
 
 
@@ -890,6 +1058,7 @@ async def update_storage_position(order_id: str, body: StoragePositionIn, p: Pri
 
 
 @router.delete("/orders/{order_id}")
+@atomic
 async def delete_order(order_id: str, p: Principal = Depends(require("order:delete"))):
     order = await editable_order(p, order_id)
     if await order_holds(p, order_id):

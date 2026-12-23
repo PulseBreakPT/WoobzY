@@ -9,7 +9,7 @@ from authz import Principal, forbid, not_found, require
 from core import now_iso
 from inventory import StockConflict, apply_stock, as_quantity, empty_stock, milli
 from routes_orders import load_order
-from runtime_mode import MODE
+from uow import atomic, stock_enabled
 
 router = APIRouter(prefix="/api")
 
@@ -24,10 +24,10 @@ class MovementIn(BaseModel):
 
 
 async def context(p, product_id, location_id, order_id, line_id):
-    if MODE != "demo":
+    if not stock_enabled():
         not_found("Stock partilhado")
     location = next((x for x in p.tenant.get("locations", []) if x["id"] == location_id), None)
-    if not location or (p.role == "member" and p.location_ids and location_id not in p.location_ids):
+    if not location or (p._restricted() and p.location_ids and location_id not in p.location_ids):
         not_found("Estabelecimento")
     if len(product_id) > 64 or not await p.repo("products").find_one({"id": product_id}, projection={"id": 1}):
         not_found("Produto")
@@ -45,6 +45,8 @@ async def context(p, product_id, location_id, order_id, line_id):
 def view(stock, p, order, line):
     reserved = next((h["quantity"] for h in stock["holds"] if order and line
                       and h["order_id"] == order["id"] and h["line_id"] == line["line_id"]), 0)
+    ready = next((h.get("ready", 0) for h in stock["holds"] if order and line
+                  and h["order_id"] == order["id"] and h["line_id"] == line["line_id"]), 0)
     movements = stock["movements"] if p.can("catalog:write") else [
         m for m in stock["movements"] if order and line and m.get("order_id") == order["id"]
         and m.get("line_id") == line["line_id"]
@@ -52,10 +54,10 @@ def view(stock, p, order, line):
     return {"product_id": stock["product_id"], "location_id": stock["location_id"],
             "version": stock["version"], "on_hand": as_quantity(stock["on_hand"]),
             "reserved": as_quantity(stock["reserved"]), "available": as_quantity(stock["on_hand"] - stock["reserved"]),
-            "line_reserved": as_quantity(reserved), "can_manage": p.can("catalog:write"),
+            "line_reserved": as_quantity(reserved), "line_ready": as_quantity(ready), "can_manage": p.can("catalog:write"),
             "can_reserve": bool(order and p.can_edit(order) and not order.get("is_closed") and not order.get("delivery_completed")),
             "can_release": bool(reserved and order and p.can_edit(order)),
-            "movements": [{"kind": m["kind"], "quantity": as_quantity(m["quantity"]), "at": m["at"]}
+            "movements": [{"kind": m["kind"], "quantity": as_quantity(m["quantity"]), "at": m["at"], "note": m.get("note", ""), "by": m.get("by", "")}
                           for m in reversed(movements[-15:])]}
 
 
@@ -70,6 +72,7 @@ async def stock(product_id: str, location_id: str = Query(min_length=1, max_leng
 
 
 @router.post("/inventory/{product_id}/movement")
+@atomic
 async def move(product_id: str, body: MovementIn, p: Principal = Depends(require("catalog:read"))):
     order, line = await context(p, product_id, body.location_id, body.order_id, body.line_id)
     is_hold = body.kind in {"reserve", "release"}
@@ -83,7 +86,7 @@ async def move(product_id: str, body: MovementIn, p: Principal = Depends(require
     try:
         quantity = milli(body.quantity)
         event = {"request_id": body.request_id, "kind": body.kind, "quantity": quantity, "order_id": body.order_id,
-                 "line_id": body.line_id, "at": now_iso(), "actor_id": p.user_id}
+                 "line_id": body.line_id, "at": now_iso(), "actor_id": p.user_id, "by": p.name}
         base = empty_stock(product_id, body.location_id)
         pending = max(0, Decimal(str(line["qty"])) - Decimal(str(line.get("received_qty", 0)))) if line else None
         doc = await apply_stock(p.repo("inventory"), base, event, line_limit=pending)

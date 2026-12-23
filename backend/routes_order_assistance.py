@@ -43,6 +43,7 @@ class ProductMatch(BaseModel):
     ean13: str = ""
     supplier_id: str | None = None
     price: float = 0
+    vat_rate: int | None = None
 
 
 class ProductMatches(BaseModel):
@@ -66,8 +67,8 @@ async def product_lookup(ean13: str = Query("", max_length=13), sku: str = Query
         conditions.append({"sku": {"$regex": "^" + re.escape(sku.strip()) + "$", "$options": "i"}})
     if not conditions:
         return ProductMatches(matches=[])
-    rows = await p.repo("products").find({"$and": conditions}, projection={"id": 1, "name": 1, "sku": 1,
-        "ean13": 1, "supplier_id": 1, "price": 1}, limit=10)
+    rows = await p.repo("products").find({"$and": [*conditions, {"discontinued": {"$ne": True}}]}, projection={"id": 1, "name": 1, "sku": 1,
+        "ean13": 1, "supplier_id": 1, "price": 1, "vat_rate": 1}, limit=10)
     return ProductMatches(matches=[ProductMatch(**row) for row in rows])
 
 
