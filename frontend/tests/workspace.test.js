@@ -301,3 +301,19 @@ test('o saldo por receber só substitui o total na vista financeira autorizada',
   delete order.payment;
   assert.match(render(),/Por receber<\/small>—/);
 });
+
+test('a lista por prazo separa atrasos, hoje e fechadas, e só conta grupos inteiros',()=>{
+  const app = workspace();
+  const today = app.clock.date;
+  app.orderList.items = [
+    {id:'l',number:'E1',items:[],total:1,customer_name:'Atrasada',due_date:'2020-01-02'},
+    {id:'h',number:'E2',items:[],total:1,customer_name:'De hoje',due_date:today},
+    {id:'f',number:'E3',items:[],total:1,customer_name:'Fechada',due_date:today,delivery_completed:true,is_closed:true,delivered_at:today+'T10:00:00Z'}
+  ];
+  app.orderList.total = 9;
+  const view = orderList(app,{period:'',q:'',sort:'due',offset:0});
+  assert.deepEqual([...view.matchAll(/data-group="(\w+)"/g)].map(m=>m[1]),['late','today','done']);
+  assert.match(view,/Em atraso<b>1<\/b>/);
+  assert.match(view,/<h2>Fechadas<\/h2>/);
+  assert.doesNotMatch(orderList(app,{period:'',q:'',sort:'number',offset:0}),/data-group=/);
+});

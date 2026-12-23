@@ -5,7 +5,7 @@ import {form,recordList,textField,textarea,checkbox} from './shared.js';
 import {openOrderEditor,resumeWizard} from './order-editor.js';
 import {capture} from './order-wizard-model.js';
 import {saveDraft,readDraft,clearDraft} from './offline-draft.js';
-import {dateTime, quantity, orderLabel} from '../model.js';
+import {dateTime, localDate, quantity, orderLabel} from '../model.js';
 
 const current=app=>app.orderDetail.order;
 function draftFrom(order,tenant,item=null) {
@@ -33,7 +33,7 @@ export function advancedDetail(app,{itemsVisible=false,focus=null}={}) {
     itemsVisible && flag.kind==='dependency' && focus?.code==='supplier' && focus.title==='Confirmar disponibilidade com o fornecedor'
   ));
   const estimate = order.estimated_delivery;
-  return `${estimate ? `<div class="wizard-notice blue"><div><strong>Estimativa histórica de entrega · ${html(estimate.date)}</strong><p>${html(estimate.method)} · ${estimate.sample} entregas de referência. Não é uma data confirmada. ${estimate.behind?'Estimativa já ultrapassada.':''}</p></div></div>` : ''}
+  return `${estimate ? `<div class="wizard-notice blue"><div><strong>Estimativa histórica de entrega · ${html(localDate(estimate.date))}</strong><p>${html(estimate.method)} · ${estimate.sample} entregas de referência. Não é uma data confirmada. ${estimate.behind?'Estimativa já ultrapassada.':''}</p></div></div>` : ''}
     ${flags.length ? `<section class="page-section order-flags"><h2>Acompanhamento</h2><div>${flags.map(flag=>attentionRow(flag,itemsVisible)).join('')}</div></section>` : ''}`;
 }
 async function showLinks(app) {

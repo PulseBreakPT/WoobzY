@@ -108,7 +108,7 @@ kbd{padding:2px 6px;border:var(--line);border-radius:5px;background:var(--paper)
 .empty-icon .icon{width:28px;height:28px}
 :is(main,.record-list,.order-book)>.empty::before{content:"";width:min(17rem,100%);height:170px;margin-bottom:10px;border-radius:var(--r-xl);background:var(--scene,none) no-repeat center/auto 158px,var(--deck)}
 :is(main,.record-list,.order-book)>.empty>.empty-icon{display:none}
-main>.empty{border:var(--line);border-radius:var(--r-lg);background:var(--paper)}
+main>.empty{border:var(--shell);border-radius:var(--r-lg);background:var(--paper)}
 .page-section .empty::before{content:none!important}
 .page-section .empty>.empty-icon{display:grid!important}
 .page-section .empty{grid-template-columns:auto minmax(0,1fr);justify-items:start;gap:2px 14px;padding:14px;border-radius:var(--r-md);background:var(--inset);text-align:left}
@@ -126,7 +126,7 @@ main>.empty{border:var(--line);border-radius:var(--r-lg);background:var(--paper)
 .bone-head i:nth-child(1){width:min(15rem,70%);height:30px}
 .bone-head i:nth-child(2){grid-row:span 2;height:44px;border-radius:var(--r-md)}
 .bone-head i:nth-child(3){width:min(24rem,90%);height:14px}
-.bone-list{border:var(--line);border-radius:var(--r-lg);background:var(--paper);overflow:hidden}
+.bone-list{border:var(--shell);border-radius:var(--r-lg);background:var(--paper);overflow:hidden}
 .bone-list>div{display:grid;grid-template-columns:40px minmax(0,1fr) 5.5rem;gap:16px;align-items:center;padding:18px 20px;border-top:var(--hair)}
 .bone-list>div:first-child{border-top:0}
 .bone-list>div>i{height:40px;border-radius:var(--r-md)}
@@ -156,7 +156,7 @@ dialog .bone-head{display:none}
 @media (pointer:coarse){.period-switch button,.ui-select-option,.picker-calendar button{min-height:44px}}
 
 /* Escolha única em linha: período, estado, vista. */
-.segments{display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%;padding:4px;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
+.segments{display:inline-flex;align-self:flex-start;justify-self:start;flex-wrap:wrap;gap:4px;max-width:100%;padding:4px;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--rest)}
 .segment.btn{min-height:38px;padding:6px 16px;border:0;border-radius:var(--r-md);background:none;color:var(--second);font-size:var(--t-md);font-weight:600;box-shadow:none}
 .segment.btn:hover{background:var(--hover)}
 .segment.btn.active{background:var(--deck);color:var(--yellow)}

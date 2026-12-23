@@ -1,5 +1,5 @@
 import {pageHeading,badge, button, createButton, empty, field, html, icon, moreActions, searchBox, select, submit} from '../ui.js';
-import {duePeriod, dueText, initials, label, localDate, money, validDate, orderClient, orderGoods} from '../model.js';
+import {duePeriod, dueText, initials, label, localDate, money, shift, validDate, orderClient, orderGoods} from '../model.js';
 import {choices, errorBox, pager, recordList} from './shared.js';
 import {fulfilment} from './fulfilment.js';
 import {deliveryWindowLabel} from './order-delivery-window.js';
@@ -121,7 +121,9 @@ function deadlineCell(order,today) {
   const slot=order.delivery_completed || order.is_closed ? '' : deliveryWindowLabel(order);
   const stamp=scheduled ? `<time datetime="${order.due_date}" aria-hidden="true">
     <strong>${order.due_date.slice(8)}</strong>${label(order.due_date,{month:'short'}).replace('.','')}
-  </time>` : `<span class="deadline-symbol">${icon(order.delivery_completed?'CircleCheck':'CalendarDays',20)}</span>`;
+  </time>` : `<span class="deadline-symbol">${icon('CalendarDays',20)}</span>`;
+  if (order.delivery_completed) return `<span class="order-due" title="${html(full)}">${icon('CircleCheck',18)}<span class="sr-only">${html(full)}</span>
+    <span aria-hidden="true">${pickup?'Levantada':'Entregue'}${order.delivered_at?' '+label(order.delivered_at.slice(0,10),{day:'numeric',month:'short'}).replace('.',''):''}</span></span>`;
   return `<span class="order-due" title="${html(full)}">
     ${stamp}
     <span class="deadline-copy">
@@ -133,18 +135,43 @@ function deadlineCell(order,today) {
   </span>`;
 }
 
+// Cada grupo responde a uma pergunta: o que já falhou, o que é hoje, o que vem a seguir.
+function groupOf(order,today) {
+  const period=duePeriod(order,today);
+  if (period==='delivered' || period==='closed') return 'done';
+  if (period!=='open') return period;
+  if (!order.due_date) return 'none';
+  return order.due_date<=shift(today,7) ? 'week' : 'later';
+}
+const groupTitles={late:'Em atraso',today:'Hoje',week:'Próximos 7 dias',later:'Mais tarde',none:'Sem prazo',done:'Fechadas'};
+function grouped(app,items,{offset=0,total=items.length,financial}) {
+  const groups=[];
+  for (const order of items) {
+    const key=groupOf(order,app.clock.date);
+    if (groups.at(-1)?.key!==key) groups.push({key,items:[]});
+    groups.at(-1).items.push(order);
+  }
+  return groups.map(({key,items:list},index)=>{
+    // O número só aparece quando o grupo está inteiro nesta página.
+    const whole=(index>0 || !offset) && (index<groups.length-1 || offset+items.length>=total);
+    return `<section class="order-group" data-group="${key}"><h2>${groupTitles[key]}${whole?`<b>${list.length}</b>`:''}</h2>
+      ${recordList(list,order=>row(app,order,financial),'encomendas')}</section>`;
+  }).join('');
+}
+
 function row(app, order, financial) {
   const priority=app.priority(order.priority_id), status=app.status(order.status_id);
   const due=duePeriod(order, app.clock.date);
   const decision=!order.is_closed && decisionSummary(order);
   const risk=order.blocked ? 'Bloqueada' : order.operational?.level==='high' && due!=='late' ? 'Risco elevado' : '';
   const score=decision?.priority;
+  const several=new Set(app.orderList.items.map(entry=>entry.location_name).filter(Boolean)).size>1;
   const price=financial ? order.payment?.outstanding_cents : order.total;
-  return `<div class="order-entry"><button type="button" class="order-line ${due}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="order-row-${html(order.id)}">
+  return `<div class="order-entry"><button type="button" class="order-line ${due}${order.is_closed || due==='delivered'?' is-done':''}" data-act="go" data-value="encomendas/${html(order.id)}" data-testid="order-row-${html(order.id)}">
     ${deadlineCell(order,app.clock.date)}
-    <span class="order-id"><b>${html(order.number)}</b>${priority ? badge(priority.name,priority.tone) : ''}</span>
+    <span class="order-id"><b>${html(order.number)}</b>${priority && !order.is_closed && due!=='delivered' ? badge(priority.name,priority.tone) : ''}</span>
     <strong class="order-name">${html(orderClient(order))}</strong>
-    <span class="order-client">${html(orderGoods(order))}${order.location_name ? `<span class="order-location"> · ${html(order.location_name)}</span>` : ''}</span>
+    <span class="order-client">${html(orderGoods(order))}${several && order.location_name ? `<span class="order-location"> · ${html(order.location_name)}</span>` : ''}</span>
     <span class="order-tracking">
       <span class="order-state">${risk ? badge(risk,'red') : ''}${status && status.name !== risk ? badge(status.name,status.tone) : ''}</span>
       <span class="order-owner"><b aria-hidden="true">${order.assignee_name ? html(initials(order.assignee_name)) : icon('UserRound',15)}</b><span class="sr-only">Responsável </span>${html(order.assignee_name || 'Por atribuir')}</span>
@@ -166,7 +193,7 @@ export function orderList(app, selection) {
   const today=app.clock?.date;
   const meta=validDate(today) ? `<time datetime="${today}">${icon('CalendarDays',16)}${label(today,{weekday:'long',day:'numeric',month:'long'})}</time>` : '';
   const heading=pageHeading('Encomendas','',tools(app),{variant:'queue-heading',noContext:true,meta,rail:situations(selection,counts,scoped)});
-  const list=items.length ? recordList(items,order=>row(app,order,financial),'encomendas') :
+  const list=items.length ? (selection.sort||'due')==='due' && !financial ? grouped(app,items,{offset:selection.offset,total}) : recordList(items,order=>row(app,order,financial),'encomendas') :
     filtered ? empty('SearchX','Sem correspondências','Experimente retirar um filtro ou ver todas as encomendas.',
       button('order-reset','Ver todas as encomendas','RotateCcw','secondary','empty')) :
       empty('Package','Ainda não há encomendas','As encomendas ficam organizadas aqui por prazo.',

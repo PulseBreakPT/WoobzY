@@ -130,13 +130,6 @@ function activity(data) {
       ${icon('History',28)}<strong>A história começa aqui</strong><p>As alterações da equipa ficam registadas neste espaço.</p>
     </div>`}</div></section>`;
 }
-const alertIcons={approval:'ShieldCheck',failed:'TriangleAlert',forgotten:'Store',delivery:'MapPin',purchase_late:'Truck',claims:'TriangleAlert',low_stock:'Box',overdue:'Tag',quiet:'Contact',messages:'Mail'};
-function alertStrip(app) {
-  const alerts=app.alerts||[], tasks=app.myTasks||[], today=app.dashboard.today;
-  if (!alerts.length && !tasks.length) return '';
-  return `<section class="alert-strip" aria-label="Precisa de atenção" data-testid="operations-alerts">${alerts.map(a=>`<button type="button" class="alert-tile" data-tone="${html(a.tone)}" data-act="go" data-value="${html(a.target)}" data-testid="alert-${html(a.kind)}">${icon(alertIcons[a.kind]||'Flag',18)}<b>${a.count}</b><span>${html(a.title)}${a.detail?`<small>${html(a.detail)}</small>`:''}</span></button>`).join('')}
-    ${tasks.length?`<details class="alert-tasks"><summary>${icon('ListChecks',18)}<b>${tasks.length}</b><span>${tasks.length===1?'Tarefa minha':'Tarefas minhas'}</span>${icon('ChevronDown',16)}</summary><div class="record-list">${tasks.map(t=>`<div class="record-row"><button type="button" class="record-main" data-act="go" data-value="encomendas/${html(t.order_id)}"><strong>${html(t.title)}</strong><small class="${t.due&&t.due<today?'due-late':''}">${html([t.number,t.due?'até '+t.due.split('-').reverse().join('/'):''].filter(Boolean).join(' · '))}</small></button>${button('task-toggle','Feita','Check','secondary','done',t.id)}</div>`).join('')}</div></details>`:''}</section>`;
-}
 export default {
   async load(app, current) {
     const allowed = app.can('order:read');
@@ -157,7 +150,6 @@ export default {
     const dateMeta=`<time datetime="${data.today}" data-testid="dashboard-date">${icon('CalendarDays',16)}${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time>`;
     return `${pageHeading('Painel','',actions,{variant:'operations-heading',accent:'Hoje',noContext:true,meta:dateMeta,rail:metrics(data)})}
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
-      ${alertStrip(app)}
       <div class="operations-today" data-testid="operations-today">
         ${queue}
         ${upcoming(app,data)}

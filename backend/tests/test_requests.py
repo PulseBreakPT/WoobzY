@@ -21,3 +21,24 @@ def test_a_customer_price_never_raises_what_is_paid():
     deal = deal_for({"price_group": "g"}, groups)
     assert price_for({"id": "a", "price": 10}, 1, "2026-12-23", deal)["price"] == 9
     assert price_for({"id": "b", "price": 10}, 1, "2026-12-23", deal)["price"] <= 10
+
+
+def test_open_orders_are_counted_only_within_what_the_person_sees(monkeypatch):
+    import asyncio
+    import routes_catalog
+    seen = {}
+
+    class Orders:
+        async def find(self, query, projection=None, limit=0):
+            seen["query"] = query
+            return [{"customer_id": "a", "due_date": "2026-12-01"}, {"customer_id": "a", "due_date": None},
+                    {"customer_id": "a", "due_date": "2026-12-01", "delivery_completed": True}]
+
+    class Person:
+        def order_scope(self): return {"assignee_id": "eu"}
+        def repo(self, name): return Orders()
+    monkeypatch.setattr(routes_catalog, "today", lambda p: "2026-12-23")
+    customers = [{"id": "a"}, {"id": "b"}]
+    asyncio.run(routes_catalog.add_open_orders(Person(), customers))
+    assert [(c["open_orders"], c["late_orders"]) for c in customers] == [(3, 1), (0, 0)]
+    assert {"assignee_id": "eu"} in seen["query"]["$and"]

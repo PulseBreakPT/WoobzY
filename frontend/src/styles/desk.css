@@ -1,15 +1,16 @@
 /* Balcão, pós-venda, reposição, contas e análise. As peças comuns vêm primeiro; cada ecrã só acrescenta o que é seu. */
 
 /* Cartão de trabalho: quem é, o que se passa, o que fazer. */
-.card-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(22rem,100%),1fr));gap:var(--gap);align-items:start}
+.card-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(22rem,100%),1fr));gap:var(--gap)}
 .card-list.is-wide{grid-template-columns:repeat(auto-fill,minmax(min(30rem,100%),1fr))}
-.flow-card{display:grid;gap:16px;min-width:0;padding:20px var(--pad);border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
+.flow-card{container:card/inline-size;display:flex;flex-direction:column;gap:16px;min-width:0;padding:20px var(--pad);border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--rest)}
 .flow-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .flow-card>header>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 .flow-card>header strong{font-size:var(--t-lg);line-height:1.3}
 .flow-card>header small{color:var(--muted)}
 .flow-card>header>:is(.badge,.card-total){flex:none}
-.flow-card>footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:16px;border-top:var(--hair)}
+.flow-card>footer .tools-trigger{flex:none!important;width:var(--tap);padding:0;gap:0;font-size:0}
+.flow-card>footer{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:16px;border-top:var(--hair)}
 .flow-card .flow-facts>div{flex-basis:7rem;padding:10px 12px}
 .card-total{font:600 1.75rem/1 var(--display);font-variant-numeric:tabular-nums}
 .big-number{display:grid;justify-items:end;gap:3px;font:600 1.375rem/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -23,7 +24,7 @@
 .message-text{padding:16px 18px;border-radius:var(--r-md);background:var(--inset);line-height:1.6}
 
 /* Tabelas de consulta: colunas alinhadas no computador, uma ficha por linha no telemóvel. */
-.table-frame{overflow-x:auto;border:var(--line);border-radius:var(--r-lg);background:var(--paper)}
+.table-frame{overflow-x:auto;border:var(--shell);border-radius:var(--r-lg);background:var(--paper)}
 main>.table-frame{box-shadow:var(--lift)}
 .page-section .table-frame{border:0;border-radius:0;background:none}
 .data-table{width:100%;border-collapse:collapse;font-size:var(--t-md);font-variant-numeric:tabular-nums}
@@ -58,7 +59,7 @@ main>.table-frame{box-shadow:var(--lift)}
 :is(.sale-reader,.ask-box)>span>.icon{position:absolute;left:18px;top:50%;translate:0 -50%;color:var(--red-ink);pointer-events:none}
 :is(.sale-reader,.ask-box) input{min-height:62px;padding-left:54px;border-radius:var(--r-lg);font-size:1.125rem;font-weight:550}
 :is(.sale-reader,.ask-box)>.btn{min-height:62px;padding-inline:22px;border-radius:var(--r-lg)}
-.sale-results{position:absolute;z-index:5;top:68px;left:0;right:0;overflow:hidden;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--deep)}
+.sale-results{position:absolute;z-index:5;top:68px;left:0;right:0;overflow:hidden;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--deep)}
 .sale-results p{padding:16px 18px;color:var(--muted)}
 .sale-results:empty{display:none}
 .sale-results button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:56px;padding:10px 18px;border-bottom:var(--hair);text-align:left}
@@ -67,7 +68,7 @@ main>.table-frame{box-shadow:var(--lift)}
 .sale-results span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .sale-results small{color:var(--muted);font-variant-numeric:tabular-nums}
 .sale-results b{font:600 1.25rem/1 var(--display)}
-.sale-lines{overflow:hidden;margin:0;padding:0;list-style:none;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
+.sale-lines{overflow:hidden;margin:0;padding:0;list-style:none;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--rest)}
 .sale-line{display:grid;grid-template-columns:minmax(0,1fr) auto 6.5rem 44px;align-items:center;gap:8px 18px;padding:14px 10px 14px 20px;border-top:var(--hair)}
 .sale-line:first-child{border-top:0}
 .sale-line.is-last{animation:sale-in .7s var(--ease)}
@@ -81,7 +82,7 @@ main>.table-frame{box-shadow:var(--lift)}
 .sale-related{display:grid;gap:10px}
 .sale-related:empty{display:none}
 .sale-related h3{font-size:var(--t-md);color:var(--muted);font-weight:600}
-.sale-till{position:sticky;top:calc(var(--top) + 20px);display:grid;gap:18px;padding:var(--pad);border:var(--line);border-radius:var(--r-xl);background:var(--paper);box-shadow:var(--float)}
+.sale-till{position:sticky;top:calc(var(--top) + 20px);display:grid;gap:18px;padding:var(--pad);border:var(--shell);border-radius:var(--r-xl);background:var(--paper);box-shadow:var(--float)}
 .sale-total{display:grid;gap:4px;margin:calc(-1*var(--pad)) calc(-1*var(--pad)) 0;padding:22px var(--pad);border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--deck);color:var(--on-carbon-muted)}
 .sale-total strong{color:var(--yellow);font:600 clamp(3rem,5vw,3.75rem)/1 var(--display);font-variant-numeric:tabular-nums}
 .sale-till .form-grid{grid-template-columns:minmax(0,1fr) 7.5rem}
@@ -96,7 +97,7 @@ main>.table-frame{box-shadow:var(--lift)}
 .sale-change{min-height:48px;display:grid;align-content:center;font-size:var(--t-sm);color:var(--muted)}
 .sale-change strong{display:block;font:600 1.75rem/1 var(--display);color:var(--ink)}
 .sale-pay.btn{width:100%;min-height:60px;font-size:var(--t-lg)}
-.sale-done{display:grid;justify-items:center;gap:10px;width:min(34rem,100%);margin-inline:auto;padding:44px var(--pad);border:var(--line);border-radius:var(--r-xl);background:var(--paper);box-shadow:var(--float);text-align:center}
+.sale-done{display:grid;justify-items:center;gap:10px;width:min(34rem,100%);margin-inline:auto;padding:44px var(--pad);border:var(--shell);border-radius:var(--r-xl);background:var(--paper);box-shadow:var(--float);text-align:center}
 .sale-tick{display:grid;place-items:center;width:72px;height:72px;margin-bottom:6px;border-radius:50%;background:var(--positive-bg);color:var(--success);animation:sale-tick .45s var(--ease)}
 @keyframes sale-tick{from{scale:.4;opacity:0}}
 .sale-done-total{font:600 3.5rem/1 var(--display);font-variant-numeric:tabular-nums}
@@ -147,7 +148,7 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
 .client-area{display:grid;gap:var(--gap);min-width:0}
 .client-message{display:flex;align-items:center;gap:10px;padding:14px 18px;border-radius:var(--r-md);background:var(--positive-bg);color:var(--success);font-weight:600}
 .client-orders{display:grid;gap:14px}
-.client-order{display:grid;gap:14px;padding:20px var(--pad);border:var(--line);border-radius:var(--r-lg);background:var(--paper)}
+.client-order{display:grid;gap:14px;padding:20px var(--pad);border:var(--shell);border-radius:var(--r-lg);background:var(--paper)}
 .client-order>header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 16px}
 .client-order>header>div{display:grid;gap:2px}
 .client-order>header small{color:var(--muted)}
@@ -368,7 +369,7 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
 .agenda-what{display:grid;gap:3px}
 .agenda-what>span{color:var(--muted)}
 .group-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:12px}
-.group-tile{display:grid;gap:4px;padding:16px;border:var(--line);border-radius:var(--r-lg);background:var(--paper);text-align:left}
+.group-tile{display:grid;gap:4px;padding:16px;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);text-align:left}
 .group-tile>span{display:flex;align-items:center;gap:8px;font-weight:600}
 .group-tile>span::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--tile,var(--field))}
 .group-tile[data-ink=green]{--tile:var(--success)}
@@ -422,3 +423,7 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
 @media (max-width:560px){.value-table.stackable td:first-of-type{grid-column:1/-1}}
 @media (max-width:400px){main:has([data-scene=seguimento]) .page-title h1{font-size:1.4rem}}
 @media (max-width:350px){main:has([data-scene=seguimento]) .page-title h1{font-size:1.15rem}}
+@container card (max-width:25rem){
+  .flow-card>footer:has(.tools-trigger)>.btn:not(.tools-trigger,.icon-btn){flex:1 1 auto}
+  .flow-card>footer:has(.tools-trigger)>.btn.secondary:not(.tools-trigger,.icon-btn){order:2;flex-basis:100%}
+}

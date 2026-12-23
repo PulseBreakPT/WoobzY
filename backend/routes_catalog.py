@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from authz import Principal, forbid, not_found, require
 from core import fold, new_id, now_iso
+from fulfil import today
 from contact_search import catalog_query
 from contact_attempts import ATTEMPT_FILTER, contact_attempt
 from catalog_codes import assign_ean, ensure_eans, validate_ean13
@@ -232,6 +233,18 @@ async def clash(p, kind, doc, own_id, before=None):
             raise HTTPException(409, f"Já existe «{row['name']}» com o mesmo {same[0]}. Confirme se quer guardar mesmo assim.")
 
 
+async def add_open_orders(p, customers):
+    """Quantas encomendas cada cliente tem por fechar, contando só as que esta pessoa pode ver."""
+    now, by_id = today(p), {c["id"]: c for c in customers}
+    for customer in customers:
+        customer["open_orders"] = customer["late_orders"] = 0
+    query = {"$and": [p.order_scope(), {"customer_id": {"$in": list(by_id)}, "is_closed": False}]}
+    for order in await p.repo("orders").find(query, projection={"customer_id": 1, "due_date": 1, "delivery_completed": 1}, limit=20000):
+        customer = by_id[order["customer_id"]]
+        customer["open_orders"] += 1
+        customer["late_orders"] += bool(order.get("due_date") and order["due_date"] < now and not order.get("delivery_completed"))
+
+
 def register(kind: str):
     spec = SPECS[kind]
 
@@ -247,7 +260,10 @@ def register(kind: str):
         query = {"$and": [part for part in (query, {flag: True} if archived else {flag: {"$ne": True}}, {"category": category} if category else None) if part]}
         repo = p.repo(kind)
         rows = await repo.find(query, sort=[("name", 1)], skip=offset, limit=limit)
-        return {"items": [shown(p, kind, r) for r in rows], "total": await repo.count(query)}
+        items = [shown(p, kind, r) for r in rows]
+        if kind == "customers" and p.can("order:read"):
+            await add_open_orders(p, items)
+        return {"items": items, "total": await repo.count(query)}
 
     @router.post(f"/{kind}", status_code=201, name=f"create_{kind}")
     async def create_item(body: dict = Body(...), p: Principal = Depends(require(spec["create"]))):

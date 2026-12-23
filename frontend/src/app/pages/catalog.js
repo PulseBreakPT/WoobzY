@@ -130,6 +130,11 @@ export function contactDirectory(row,page,query='') {
     <p class="field-help">O telefone e o email abrem a aplicação do dispositivo. Não é feita nenhuma chamada nem enviado um email automaticamente.</p></div>`;
 }
 
+// Quantas encomendas estão em curso lê-se na lista, sem abrir cada cliente.
+const openOrders = row => row.open_orders
+  ? `<b class="open-count" data-ink="${row.late_orders ? 'red' : 'neutral'}">${row.open_orders}</b><span>em aberto${row.late_orders ? `<small>${row.late_orders} em atraso</small>` : ''}</span>`
+  : '<span class="open-none">Sem abertas</span>';
+
 function rowActions(app,page,row) {
   const links = [];
   if (page==='produtos' && app.session.tenant.shared_inventory===true) links.push(button('stock-product','Stock','Package','catalog-orders','',row.id));
@@ -137,7 +142,7 @@ function rowActions(app,page,row) {
     const title = html('Ver encomendas de '+row.name);
     links.push(`<button type="button" class="catalog-orders" data-act="catalog-orders" data-value="${page}"
       data-id="${html(row.id)}" data-testid="catalog-orders-${html(row.id)}" title="${title}" aria-label="${title}">
-      ${icon('Package',18)}<span>Encomendas</span>${icon('ArrowUpRight',15)}</button>`);
+      ${Number.isInteger(row.open_orders) ? openOrders(row) : `${icon('Package',18)}<span>Encomendas</span>${icon('ArrowUpRight',15)}`}</button>`);
   }
   if (page==='clientes' && app.can('order:read') && app.can('catalog:read')) {
     const label='Histórico de contactos de '+row.name;

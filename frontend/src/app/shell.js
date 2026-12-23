@@ -14,6 +14,8 @@ const strict={balcao:true,contas:true};
 export const canPage=(app,key)=>strict[key.split('/')[0]]&&app.session&&!app.can(pagePermissions[key.split('/')[0]])?false:!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
 // Entre as páginas permitidas abre-se primeiro a de uso mais geral.
 export const firstPage=app=>['inicio','encomendas','clientes',...Object.keys(nav)].find(key=>canPage(app,key))||'definicoes';
+// No menu cabe o nome curto; o completo fica no título da página e nas leituras assistidas.
+const short = {compras:'Encomendar'};
 const active = on => on ? ' active' : '';
 
 function sideMenu(app) {
@@ -26,7 +28,7 @@ function sideMenu(app) {
     const path = isQuote ? 'encomendas/orcamentos' : key;
     const selected = quotes ? isQuote : page===key || key==='compras' && page==='fornecedores';
     const count = key==='encomendas' && app.openCount ? `<b>${app.openCount>99?'99+':app.openCount}</b>` : '';
-    return `<a class="nav-link${active(selected)}" href="#${path}" data-act="go" data-value="${path}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${selected?'aria-current="page"':''}>${icon(ic,21)}<span>${title}</span>${count}</a>`;
+    return `<a class="nav-link${active(selected)}" href="#${path}" data-act="go" data-value="${path}" data-testid="nav-${key}" title="${title}" aria-label="${title}" ${selected?'aria-current="page"':''}>${icon(ic,20)}<span>${short[key]||title}</span>${count}</a>`;
   };
   const dark = theme==='dark';
   const group=(title,keys)=>{const links=keys.map(link).join('');return links?`<div class="group"><div class="section-label">${title}</div>${links}</div>`:'';};

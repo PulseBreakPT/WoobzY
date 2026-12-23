@@ -1,7 +1,7 @@
 /* Ficha da encomenda. Capa com o essencial, trabalho à esquerda, contexto à direita. */
 .order-dossier{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 .order-neighbours{display:flex;align-items:center;gap:2px;font-size:var(--t-sm);color:var(--muted);font-variant-numeric:tabular-nums}
-.dossier-cover{overflow:hidden;border:var(--line);border-radius:var(--r-xl);background:var(--paper);box-shadow:var(--lift)}
+.dossier-cover{overflow:hidden;border:var(--shell);border-radius:var(--r-xl);background:var(--paper);box-shadow:var(--rest)}
 .dossier-masthead{display:grid;grid-template:"id keys" auto "focus focus" auto/minmax(0,1fr) auto}
 .order-identity{grid-area:id;display:grid;align-content:start;gap:10px;min-width:0;padding:28px 32px 26px}
 .dossier-id-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
@@ -46,6 +46,14 @@
 .dossier-stage{float:right;clear:right;width:var(--rail);margin-bottom:var(--gap)}
 .dossier-stage.dossier-work{float:left;clear:left;width:calc(100% - var(--rail) - var(--gap))}
 .dossier-side{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);min-width:0}
+@container workspace (min-width:56.01rem){
+  .dossier-stage:not(.dossier-work){position:relative;padding-left:4px}
+  .dossier-stage:not(.dossier-work) :is(.page-section,.decision-context-panel){padding:0 0 22px;border:0;border-bottom:var(--line);border-radius:0;background:none;box-shadow:none}
+  .dossier-stage:not(.dossier-work):has(+.dossier-stage:not(.dossier-work)),.dossier-stage:not(.dossier-work) .dossier-side{--rule:var(--edge)}
+  .dossier-stage:not(.dossier-work) .dossier-side>:last-child{border:0}
+  .dossier-stage:not(.dossier-work) .dossier-section-count{background:var(--paper)}
+}
+.dossier-side>.wizard-notice{padding:0 0 22px;border-bottom:var(--line);border-radius:0;background:none;color:var(--ink)}
 .dossier-section-count{margin-right:auto;padding:2px 9px;border-radius:20px;background:var(--hover);font-size:var(--t-xs);font-weight:600;color:var(--muted)}
 .order-jumps button{display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:0 14px;border:var(--line);border-radius:var(--r-md);background:var(--paper);font-size:var(--t-md)}
 .order-jumps button:hover{background:var(--hover)}
@@ -59,7 +67,7 @@
 #items>.record-list>.muted{padding:24px var(--pad)}
 /* Artigos: uma tabela de leitura; cada linha abre os pormenores e as ações. */
 #items>.item-head{margin:0;padding-block:10px;border-top:var(--line);background:var(--inset);font-size:var(--t-sm);font-weight:600;color:var(--second)}
-.item-grid{display:grid;grid-template-columns:minmax(0,1fr) 46px 76px 88px 136px 17px;align-items:start;gap:4px 14px;padding:15px var(--pad)}
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr) 46px 72px 84px 158px 17px;align-items:start;gap:4px 14px;padding:15px var(--pad)}
 .item-grid>span:nth-child(-n+4):not(:first-child),.item-price{text-align:right}
 .record-row.item-row{display:block;padding:0}
 .item-row>summary{cursor:pointer;list-style:none}
@@ -118,14 +126,14 @@
 .order-flag p{color:var(--second)}
 .order-flag ul{padding:6px 0 0;list-style:none}
 .order-flag li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--mark) 18%,transparent)}
-.decision-context-panel{padding:16px var(--pad) 10px;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
+.decision-context-panel{padding:16px var(--pad) 10px;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--rest)}
 .decision-context ul{display:grid;gap:7px;padding-left:18px;font-size:var(--t-md)}
 .decision-context p{margin-top:12px;font-size:var(--t-md)}
 .decision-context .decision-dimensions{margin:14px 0 8px}
 .decision-context .decision-dimensions>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:var(--hair);font-size:var(--t-sm)}
 .decision-action{display:grid;gap:12px}
 .dossier-data .detail-grid{grid-template-columns:minmax(0,1fr);gap:0}
-.dossier-data .detail-grid>div{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:12px;padding:11px 0;border-top:var(--hair)}
+.dossier-data .detail-grid>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:11px 0;border-top:var(--hair)}
 .dossier-data .detail-grid>div:first-child{border:0;padding-top:0}
 .dossier-data .detail-grid dd{margin:0;text-align:right}
 .payment-balance{display:grid;gap:14px;padding:18px 20px;border-radius:var(--r-md);background:var(--inset)}
