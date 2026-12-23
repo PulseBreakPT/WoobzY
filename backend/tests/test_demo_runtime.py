@@ -106,7 +106,7 @@ def run(root):
         pending_total += pending["lines"]
         b.send(path, error=404)
     assert pending_total > 0
-    assert a.send("/products")["total"] == 11
+    assert a.send("/products")["total"] == 12
     assert len(a.send("/workspace")["members"]) == 3
     assert len(a.send("/quotes")["items"]) == 2
     sample_orders = a.send("/orders?limit=100")["items"]
@@ -222,7 +222,7 @@ def run(root):
     assert expired["validity_expired"] is True
     assert all(row["id"] != quote["id"] for row in a.send("/quotes?state=no_validity")["items"])
     assert a.send("/quotes?state=expired")["items"][0]["id"] == quote["id"]
-    assert a.send("/quotes?state=expiring")["total"] == 0
+    assert a.send("/quotes?state=expiring")["total"] == 1
     a.send(quote_path + "/convert", "POST", {"expected_updated_at":expired["updated_at"]}, error=409)
     from core import day
     tz = me["tenant"].get("timezone", "Europe/Lisbon")
@@ -231,7 +231,7 @@ def run(root):
                         "valid_until":day(tz, offset)})
         upcoming = a.send("/quotes?state=expiring")
         assert any(row["id"] == quote["id"] for row in upcoming["items"]) == (offset <= 7)
-        assert not b.send("/quotes?state=expiring")["items"]
+        assert all(row["id"] != quote["id"] for row in b.send("/quotes?state=expiring")["items"])
     quote = a.send(quote_path, "PUT", {**expired,"expected_updated_at":expired["updated_at"],"valid_until":"2099-12-31"})
     assert quote["validity_expired"] is False
     assert a.send("/quotes?state=expired")["total"] == 0
@@ -676,18 +676,18 @@ def run(root):
     same=a.send("/customers/batch","POST",{"request_id":"lote-de-teste-0004","items":[{"name":"A. Sousa","tax_id":"123456789"}]})
     assert same["duplicates"][0]["field"]=="NIF"
     service=a.send("/products?type=service")["items"]
-    assert [row["name"] for row in service]==["Montagem"]
-    code=service[0]["ean13"]
+    assert [row["name"] for row in service]==["Impressão personalizada em caixas","Montagem"]
+    code=service[1]["ean13"]
     assert len(code)==13 and code.startswith("29"), "services also have an EAN"
     assert a.send("/product-lookup?ean13="+code)["matches"][0]["name"]=="Montagem"
     assert all(row["ean13"] for row in a.send("/products?limit=500")["items"])
     assert all(row.get("type")!="service" for row in a.send("/products?type=product")["items"])
     found=a.send("/search?q=Montagem")
     assert len(found["services"])==1 and not found["products"]
-    edited=a.send("/products/"+service[0]["id"],"PUT",{"name":"Montagem","type":"product","unit":"hora","price":40})
+    edited=a.send("/products/"+service[1]["id"],"PUT",{"name":"Montagem","type":"product","unit":"hora","price":40})
     assert edited["type"]=="service", "the type is fixed on creation"
     # Um serviço numa encomenda não fica à espera de receção nem impede alterações.
-    line={"name":"Montagem","product_id":service[0]["id"],"qty":2,"unit_price":40}
+    line={"name":"Montagem","product_id":service[1]["id"],"qty":2,"unit_price":40}
     base={"title":"Obra","customer_id":a.send("/customers")["items"][0]["id"],"customer_contact":{"first_name":"Ana","phone":"911000222"},"status_id":order_status(a),"priority_id":a.send("/me")["tenant"]["priorities"][0]["id"]}
     oid=a.send("/orders","POST",{**base,"items":[line]})["id"]
     order=a.send("/orders/"+oid)["order"]

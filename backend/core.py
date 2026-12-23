@@ -88,6 +88,7 @@ def public_tenant(tenant: dict) -> dict:
         "shared_inventory": stock_enabled(), "business_rules": policy(tenant),
         "plan": tenant.get("plan") or {"plan":"unlimited","monthly_limit":0},
         "usage": tenant.get("usage") or {},
+        "price_groups": tenant.get("price_groups") or [], "message_templates": tenant.get("message_templates") or [],
         "brand": {"primary": brand.get("primary"), "accent": brand.get("accent"),
                   "has_logo": bool(brand.get("logo_path")), "logo_rev": brand.get("logo_rev", 0)},
     }

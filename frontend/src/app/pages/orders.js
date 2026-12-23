@@ -17,6 +17,7 @@ import {changeLineFilter} from './order-line-filter.js';
 import {fillProgress,previewProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
 import {commercialActions,commercialForms,previewPayment,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
+import {clientOrderActions,clientOrderChanges,clientOrderForms} from './order-client.js';
 import {flowActions,flowChanges,flowForms,flowInputs} from './order-flow.js';
 
 const state = app => app.orderFilters ??= {q: '', period: '', status: '', priority: '', assignee: '', due_from: '', due_to: '', sort: 'due', offset: 0};
@@ -45,6 +46,7 @@ export default {
     ...commercialActions,
     ...advancedActions,
     ...flowActions,
+    ...clientOrderActions,
     ...orderCommunicationActions,
     ...orderCancellationActions,
     ...orderCompletionActions,
@@ -119,6 +121,7 @@ export default {
   changes: {
     ...editorChanges,
     ...flowChanges,
+    ...clientOrderChanges,
     'order-sort': (_,input) => input.form.requestSubmit(),
     'preparation-check': countPrepared,
     'payment-preview': previewPayment,
@@ -128,6 +131,7 @@ export default {
   forms: {
     ...commercialForms,
     ...advancedForms,
+    ...clientOrderForms,
     ...flowForms,
     ...orderCancellationForms,
     ...orderCompletionForms,

@@ -32,6 +32,8 @@ def shipment_view(row, names=None):
     out = {k: row.get(k) for k in FIELDS}
     proof = row.get("proof")
     out["proof"] = {**{k: v for k, v in proof.items() if k != "photo"}, "has_photo": bool(proof.get("photo"))} if proof else None
+    check = row.get("check") or {}
+    out["check"] = {k: check[k] for k in ("at", "by", "manual") if k in check} if check.get("ok") and check["lines"] == sorted([[x["line_id"], x["qty"]] for x in row["lines"]]) else None
     out["assignee_name"] = (names or {}).get(row.get("assignee_id"), "")
     out["state_name"] = "Reagendada" if row["state"] == "scheduled" and row.get("attempts") else STATE_NAMES[row["state"]]
     return out
@@ -298,6 +300,14 @@ async def update_shipment(shipment_id: str, body: PatchShipment, p: Principal = 
     return {**shipment_view(row, await names_of(p)), "warnings": await warnings_for(p, row)}
 
 
+def require_check(p, row, order, state):
+    if state != "preparing" and policy(p.tenant)["check_ean"]:
+        from routes_approvals import check_missing
+        problem = check_missing(row, order)
+        if problem:
+            raise HTTPException(409, problem)
+
+
 class StateIn(BaseModel):
     state: Literal["scheduled", "preparing", "ready", "out", "cancelled"]
     reason: str = Field("", max_length=300)
@@ -325,6 +335,7 @@ async def change_state(shipment_id: str, body: StateIn, p: Principal = Depends(r
         if problem:
             raise HTTPException(409, problem)
         await check_lines(p, order, row["lines"], arrived=True, skip=row["id"])
+        require_check(p, row, order, body.state)
     if body.state == "ready":
         row = await make_ready(p, order, row)
     else:
@@ -364,6 +375,7 @@ async def finish(shipment_id: str, body: DoneIn, p: Principal = Depends(require(
     problem = order_gate(order, p.tenant)
     if problem:
         raise HTTPException(409, problem)
+    require_check(p, row, order, "done")
     if row["kind"] == "pickup" and body.code and body.code.strip() != row["code"]:
         raise HTTPException(422, "O código não corresponde a este levantamento.")
     if not body.name.strip():

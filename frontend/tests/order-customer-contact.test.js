@@ -29,7 +29,7 @@ test('directory payload retains the contact order and rejects incomplete rows',a
   const {catalogueContactPayload}=await import('../src/app/pages/catalog.js');
   const form={querySelectorAll:()=>[{dataset:{namedContact:'3'}}]};
   const data={company_type:'yes',company_name:'Oficina',extra_3_name:' Marta ',extra_3_phone:'931234987'};
-  assert.deepEqual(catalogueContactPayload(form,data,'customers').contacts,[{name:'Marta',email:'',phone:'931234987'}]);
+  assert.deepEqual(catalogueContactPayload(form,data,'customers').contacts,[{name:'Marta',email:'',phone:'931234987',role:'',limit_cents:null,orders:false,approves:false}]);
   assert.throws(()=>catalogueContactPayload(form,{...data,extra_3_phone:''},'customers'),/nome e um contacto/);
 });
 

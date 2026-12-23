@@ -51,7 +51,7 @@ async def post_json(url, body, **extra):
 # Contas correntes --------------------------------------------------------------------------------
 async def open_orders(p, **query):
     rows = await p.repo("orders").find({"cancellation": {"$exists": False}, **query}, limit=20000,
-                                       projection={k: 1 for k in ("id", "number", "customer_id", "customer_contact", "total", "paid_cents", "returned_cents", "delivered_at", "created_at", "updated_at", "is_closed")})
+                                       projection={k: 1 for k in ("id", "number", "customer_id", "customer_contact", "total", "paid_cents", "returned_cents", "delivered_at", "created_at", "updated_at", "is_closed", "plan")})
     return [o for o in rows if payment_summary(o)["outstanding_cents"] > 0]
 
 

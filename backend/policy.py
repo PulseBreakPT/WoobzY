@@ -18,6 +18,7 @@ DEFAULTS = {
     "credit_warning_pct": 80, "cost_alert_pct": 10,
     "zones": [], "messages": True, "auto_send": False,
     "loyalty": False, "points_per_euro": 1, "point_value_cents": 2, "points_minimum": 100,
+    "daily_orders": None, "check_ean": False, "referral_cents": 0, "referral_min_cents": 0,
     "warranty_months": 36, "case_days": 15, "low_score": 2,
 }
 
@@ -99,6 +100,8 @@ def order_gate(order, tenant) -> str:
     """O que impede a encomenda de sair. Vazio quando pode avançar."""
     if (order.get("approval") or {}).get("state") == "pending":
         return "Aguarda aprovação: " + " ".join(order["approval"]["reasons"])
+    if order.get("client_pending"):
+        return "Falta a resposta do cliente: " + ", ".join(order["client_pending"]) + "."
     if order.get("blocked"):
         return "Resolva o bloqueio antes de continuar."
     missing = deposit_missing(order, tenant)
@@ -122,6 +125,12 @@ def receivable(orders, terms_days, today) -> dict:
         if due <= 0:
             continue
         outstanding += due
+        if order.get("plan"):
+            from planning import plan_parts
+            late = [x for x in plan_parts(order) if x["left_cents"] and x["due"] < today]
+            overdue += sum(x["left_cents"] for x in late)
+            oldest = min([x["due"] for x in late] + ([oldest] if oldest else []), default=None)
+            continue
         delivered = str(order.get("delivered_at") or "")[:10]
         if delivered:
             limit_day = (date.fromisoformat(delivered) + timedelta(days=terms_days or 0)).isoformat()

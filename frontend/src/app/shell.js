@@ -6,9 +6,10 @@ export const nav = {
   inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], entregas:['Entregas','MapPin'], compras:['Encomendar para clientes','Truck'], clientes:['Clientes','Contact'],
   fornecedores:['Fornecedores','Building2'], produtos:['Produtos','Tag'], stock:['Stock','Box'], servicos:['Serviços','Wrench'], equipa:['Equipa','Users'],
   balcao:['Balcão','Store'], posvenda:['Pós-venda','LifeBuoy'], contas:['Contas','Wallet'], analise:['Análise','ChartNoAxesColumn'],
+  pedidos:['Pedidos','Inbox'], seguimento:['Seguimento','Megaphone'],
   definicoes:['Definições','Settings']
 };
-const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read',balcao:'order:create',posvenda:'order:read',contas:'payment:manage',analise:'order:read'};
+const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read',balcao:'order:create',posvenda:'order:read',contas:'payment:manage',analise:'order:read',pedidos:'order:read',seguimento:'order:read'};
 const strict={balcao:true,contas:true};
 export const canPage=(app,key)=>strict[key.split('/')[0]]&&app.session&&!app.can(pagePermissions[key.split('/')[0]])?false:!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
 // Entre as páginas permitidas abre-se primeiro a de uso mais geral.
@@ -30,8 +31,8 @@ function sideMenu(app) {
   const dark = theme==='dark';
   const group=(title,keys)=>{const links=keys.map(link).join('');return links?`<div class="group"><div class="section-label">${title}</div>${links}</div>`:'';};
   return `<nav class="links" aria-label="Navegação principal">
-      ${group('Trabalho diário',['inicio','balcao','encomendas','orcamentos','entregas'])}
-      ${group('Clientes',['clientes','contas','posvenda'])}
+      ${group('Trabalho diário',['inicio','pedidos','balcao','encomendas','orcamentos','entregas'])}
+      ${group('Clientes',['clientes','seguimento','contas','posvenda'])}
       ${group('Catálogo e stock',['produtos','servicos','stock','compras'])}
       ${group('Equipa e gestão',['analise','equipa'])}
       <div class="group utility">
@@ -123,6 +124,9 @@ export function quickBody(app) {
     </button>
     <button type="button" data-act="go" data-value="balcao" data-testid="sale-quick">
       ${icon('Store',24)}<strong>Venda ao balcão</strong>${icon('ArrowUpRight',17)}
+    </button>
+    <button type="button" data-act="request-new" data-testid="request-new-quick">
+      ${icon('Inbox',24)}<strong>Pedido de cliente</strong>${icon('ArrowUpRight',17)}
     </button>
   </div>` : '';
   const row = (key,title,ic) => `<button type="button" data-act="catalog-new" data-value="${key}" data-testid="catalog-new-${key}-quick">

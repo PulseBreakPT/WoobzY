@@ -50,6 +50,10 @@ LABELS = {"confirmed": "Encomenda confirmada", "delayed": "Nova data", "ready": 
           "payment": "Pagamento em atraso", "custom": "Aviso da empresa", "quote": "Proposta"}
 
 
+# Avisos que a empresa pode escrever à sua maneira. Os que levam código ou ligação ficam como estão.
+OWN_TEXT = ("confirmed", "delayed", "scheduled", "out", "failed", "delivered")
+
+
 async def queue_message(p, order, event, key="", **extra):
     """Um aviso por acontecimento. Repetir o pedido não cria outro."""
     if not policy(p.tenant)["messages"]:
@@ -69,7 +73,15 @@ async def queue_message(p, order, event, key="", **extra):
     await p.repo("messages").insert({
         "id": new_id(), "key": unique, "order_id": order["id"], "number": order["number"], "event": event, "channel": channel,
         "to": phone if channel == "sms" else email, "subject": f"{LABELS[event]} · {order['number']}",
-        "body": text_for(event, order, p.tenant["name"], extra), "state": "pending", "created_at": now_iso()})
+        "body": own_text(p.tenant, event, customer, order) or text_for(event, order, p.tenant["name"], extra), "state": "pending", "created_at": now_iso()})
+
+
+def own_text(tenant, event, customer, order):
+    own = next((t for t in tenant.get("message_templates") or [] if t.get("event") == event), None)
+    if not own:
+        return ""
+    from routes_relations import fill
+    return fill(own["text"], tenant, customer or {"name": ""}, order)
 
 
 def view(row):

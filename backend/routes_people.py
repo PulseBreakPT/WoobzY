@@ -17,7 +17,7 @@ from routes_orders import add_event, notify
 from uow import atomic, session_args, stock_enabled
 
 router = APIRouter(prefix="/api")
-MONEY = {"total": 1, "paid_cents": 1, "returned_cents": 1, "delivered_at": 1, "created_at": 1, "id": 1, "number": 1, "customer_id": 1}
+MONEY = {"total": 1, "paid_cents": 1, "returned_cents": 1, "delivered_at": 1, "created_at": 1, "id": 1, "number": 1, "customer_id": 1, "plan": 1}
 
 
 # Clientes ----------------------------------------------------------------------------------------------
@@ -99,7 +99,7 @@ async def merge_customer(customer_id: str, body: MergeCustomer, p: Principal = D
         raise HTTPException(422, "Escolha dois clientes diferentes.")
     if keep.get("merged_into") or other.get("merged_into"):
         raise HTTPException(409, "Um destes registos já foi junto a outro.")
-    changes = {key: other[key] for key in ("email", "phone", "tax_id", "address", "payment_terms_days", "credit_limit_cents", "discount_pct", "deposit_pct", "preferences")
+    changes = {key: other[key] for key in ("email", "phone", "tax_id", "address", "payment_terms_days", "credit_limit_cents", "discount_pct", "deposit_pct", "preferences", "price_group", "referred_by")
                if other.get(key) not in (None, "", {}) and keep.get(key) in (None, "", {})}
     known = {a["address"] for a in keep.get("addresses") or []}
     extra = [{**a, "primary": False} for a in other.get("addresses") or [] if a["address"] not in known]
@@ -110,6 +110,11 @@ async def merge_customer(customer_id: str, body: MergeCustomer, p: Principal = D
         changes["addresses"] = [*base, *extra][:20]
     if keep.get("is_company"):
         changes["contacts"] = [*(keep.get("contacts") or []), *(other.get("contacts") or [])][:20]
+    for key, field in (("prices", "product_id"), ("dates", "label")):
+        own = keep.get(key) or []
+        changes[key] = [*own, *[x for x in other.get(key) or [] if x[field] not in {y[field] for y in own}]]
+    if changes.get("referred_by", keep.get("referred_by")) in (keep["id"], other["id"]):
+        changes["referred_by"] = None
     changes["credit_cents"] = keep.get("credit_cents", 0) + other.get("credit_cents", 0)
     changes["credit_movements"] = [*(other.get("credit_movements") or []), *(keep.get("credit_movements") or [])][-200:]
     if other.get("notes"):
@@ -120,6 +125,9 @@ async def merge_customer(customer_id: str, body: MergeCustomer, p: Principal = D
     now = now_iso()
     for name in ("orders", "quotes"):
         await p.repo(name).update_many({"customer_id": other["id"]}, {"$set": {"customer_id": keep["id"], "updated_at": now}})
+    for name in ("requests", "waitlist", "follow_ups", "vouchers", "approvals"):
+        await p.repo(name).update_many({"customer_id": other["id"]}, {"$set": {"customer_id": keep["id"]}})
+    await p.repo("customers").update_many({"referred_by": other["id"]}, {"$set": {"referred_by": keep["id"]}})
     await repo.update_one({"id": keep["id"]}, {"$set": {**changes, "updated_at": now}})
     await repo.update_one({"id": other["id"]}, {"$set": {"archived": True, "merged_into": keep["id"], "credit_cents": 0, "updated_at": now}})
     await p.repo("security_events").insert({"id": new_id(), "kind": "customer", "text": f"Clientes juntos: {other['name']} → {keep['name']}", "user_name": p.name, "at": now})
@@ -181,9 +189,13 @@ class RulesIn(BaseModel):
     points_minimum: Optional[int] = Field(None, ge=1, le=1_000_000)
     warranty_months: Optional[int] = Field(None, ge=0, le=600)
     case_days: Optional[int] = Field(None, ge=1, le=365)
+    daily_orders: Optional[int] = Field(None, ge=1, le=10_000)
+    check_ean: Optional[bool] = None
+    referral_cents: Optional[int] = Field(None, ge=0, le=100_000)
+    referral_min_cents: Optional[int] = Field(None, ge=0, le=10_000_000)
 
 
-NULLABLE = {"deposit_over_cents", "min_margin_pct"}
+NULLABLE = {"daily_orders", "deposit_over_cents", "min_margin_pct"}
 
 
 @router.put("/workspace/business-rules")
@@ -388,6 +400,10 @@ async def alerts(p: Principal = Depends(require("order:read"))):
         add("quiet", "Clientes habituais parados", len(quiet), "posvenda/arrefecer", "neutral", ", ".join(quiet[:3]))
     add("cases", "Reclamações fora do prazo", await p.repo("cases").count({"state": {"$ne": "closed"}, "due": {"$lt": now}}), "posvenda", "red")
     add("reviews", "Avaliações baixas por tratar", await orders.count({"$and": [p.order_scope(), {"review.handled": False}]}), "posvenda/avaliacoes", "red")
+    add("requests", "Pedidos por responder", await p.repo("requests").count({"state": "new", "reply_by": {"$lte": now}}), "pedidos", "red")
+    from routes_requests import waiting_rows
+    add("waitlist", "Artigos que já chegaram para quem espera", sum(r["ready"] and r["state"] == "waiting" for r in await waiting_rows(p)), "pedidos/espera", "green")
+    add("client", "À espera da resposta do cliente", await orders.count({"$and": [p.order_scope(), {"is_closed": False, "client_pending.0": {"$exists": True}}]}), "seguimento", "amber")
     waiting = await p.repo("messages").count({"state": {"$in": ["pending", "failed"]}})
     add("messages", "Avisos a clientes por enviar", waiting, "entregas/avisos", "blue")
     return {"items": out}

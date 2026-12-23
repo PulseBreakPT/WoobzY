@@ -91,7 +91,7 @@ export function capture(app, form) {
   if (w.rows) w.draft.items = w.rows.filter(isFilled)
     .map(row => ({line_id:row.line_id || null,delivered_qty:row.delivered_qty || 0,received_qty:row.received_qty || 0,product_id:row.product_id || null,name:row.name.trim(),
       sku:row.sku || '',ean13:row.ean13 || '',supplier_id:row.supplier_id || null,supplier_due:row.supplier_due || null,qty:row.qty,unit_price:row.unit_price === '' ? 0 : row.unit_price,
-      discount_pct:row.discount_pct || 0,...(row.shipping ? {shipping:true} : {}),...(row.vat_rate === null || row.vat_rate === undefined || row.vat_rate === '' ? {} : {vat_rate:Number(row.vat_rate)}),...(row.performer_id ? {performer_id:row.performer_id} : {})}));
+      discount_pct:row.discount_pct || 0,...(row.shipping ? {shipping:true} : {}),...(row.vat_rate === null || row.vat_rate === undefined || row.vat_rate === '' ? {} : {vat_rate:Number(row.vat_rate)}),...(row.performer_id ? {performer_id:row.performer_id} : {}),...(row.details?.length ? {details:row.details} : {})}));
   if (form.elements.discount_pct) w.draft.discount_pct = parsePercent(values.discount_pct);
   if (form.elements.use_stock) w.draft.use_stock = values.use_stock === 'on';
   if ('delivery_mode' in values) w.draft.delivery_required = values.delivery_mode === 'delivery';

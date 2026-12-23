@@ -29,6 +29,9 @@ from routes_planning import router as planning_router
 from routes_finance import router as finance_router
 from routes_analysis import router as analysis_router
 from automation import router as automation_router
+from routes_requests import router as requests_router
+from routes_approvals import router as approvals_router
+from routes_relations import router as relations_router
 from uow import detect_transactions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -46,7 +49,8 @@ app.include_router(advanced_router)
 app.include_router(integration_router)
 app.include_router(plans_router)
 for extra in (inventory_router, flow_router, shipments_router, purchasing_router, stock_router, people_router, messages_router,
-              sales_router, care_router, planning_router, finance_router, analysis_router, automation_router):
+              sales_router, care_router, planning_router, finance_router, analysis_router, automation_router,
+              requests_router, approvals_router, relations_router):
     app.include_router(extra)
 
 app.add_middleware(
@@ -92,7 +96,8 @@ async def create_indexes():
     await db.tenants.create_index("id", unique=True)
     await db.invites.create_index([("email", 1), ("status", 1)])
     for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates",
-                 "shipments", "purchases", "order_tasks", "messages", "handovers", "cases", "payment_requests", "automations", "client_links"):
+                 "shipments", "purchases", "order_tasks", "messages", "handovers", "cases", "payment_requests", "automations", "client_links",
+                 "requests", "waitlist", "photos", "approvals", "campaigns", "follow_ups", "vouchers"):
         await db[name].create_index([("tenant_id", 1), ("id", 1)], unique=True)
     await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("due_sort", 1)])
     await db.orders.create_index([("tenant_id", 1), ("assignee_id", 1)])
@@ -106,6 +111,13 @@ async def create_indexes():
     await db.order_tasks.create_index([("tenant_id", 1), ("order_id", 1)])
     await db.messages.create_index([("tenant_id", 1), ("key", 1)], unique=True)
     await db.messages.create_index([("state", 1), ("channel", 1), ("created_at", 1)])
+    await db.approvals.create_index([("tenant_id", 1), ("order_id", 1), ("state", 1)])
+    await db.photos.create_index([("tenant_id", 1), ("order_id", 1)])
+    await db.requests.create_index([("tenant_id", 1), ("state", 1), ("reply_by", 1)])
+    await db.waitlist.create_index([("tenant_id", 1), ("state", 1), ("created_at", 1)])
+    await db.follow_ups.create_index([("tenant_id", 1), ("state", 1), ("due", 1)])
+    await db.follow_ups.create_index([("tenant_id", 1), ("customer_id", 1)])
+    await db.vouchers.create_index([("tenant_id", 1), ("code", 1)], unique=True)
     await db.order_links.create_index("token_hash", unique=True)
     await db.client_links.create_index("token_hash", unique=True)
     await db.payment_requests.create_index("code", unique=True)

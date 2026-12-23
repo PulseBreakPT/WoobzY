@@ -59,7 +59,11 @@ client-area/{kind}/{item_id} client-area/{kind}/{item_id}/pdf/{ref_id} reviews o
 customers-cooling customers/{customer_id}/cooling-contact cases cases/{case_id} orders/{order_id}/warranty
 shipments/route shipments/{shipment_id}/on-my-way
 accounts accounts.csv accounts/{customer_id}/remind accounts/{customer_id}/receive payment-requests payment-requests/{request_id} orders/{order_id}/payment-requests
-billing billing.csv orders/{order_id}/invoice analysis/compare ask
+requests requests/read requests/{request_id} requests/{request_id}/action waitlist waitlist/{wait_id} orders/{order_id}/photos orders/{order_id}/photos/{photo_id}
+approvals approvals/{approval_id}/answer orders/{order_id}/approvals shipments/{shipment_id}/check
+customers/{customer_id}/timeline price-groups customer-groups follow-ups follow-ups/{follow_id} agenda agenda/done message-templates customers/{customer_id}/messages
+campaigns campaigns/{campaign_id} campaigns/{campaign_id}/sent orders/{order_id}/plan orders/{order_id}/voucher vouchers vouchers/{voucher_id}/cancel analysis/customers
+customers/{customer_id}/anonymise billing billing.csv orders/{order_id}/invoice analysis/compare ask
 """.split())
 
 
@@ -96,6 +100,9 @@ def business_routes():
     from routes_finance import router as finance
     from routes_analysis import router as analysis
     from automation import router as automation
+    from routes_requests import router as requests
+    from routes_approvals import router as approvals
+    from routes_relations import router as relations
 
     # Private in-process dispatcher. The authenticated owner exists only inside
     # the current snapshot. Never override dependencies on the production app.
@@ -109,7 +116,7 @@ def business_routes():
 
     inner.dependency_overrides[current_user] = owner
     local = APIRouter()
-    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory, flow, shipments, purchasing, stock, people, messages, sales, care, planning, finance, analysis, automation):
+    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory, flow, shipments, purchasing, stock, people, messages, sales, care, planning, finance, analysis, automation, requests, approvals, relations):
         local.routes.extend(r for r in router.routes if r.path.removeprefix("/api/") in ALLOWED)
     inner.include_router(local)
     return inner

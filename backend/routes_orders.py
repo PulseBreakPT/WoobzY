@@ -1,5 +1,6 @@
 """Encomendas: lista com filtros, ficha, histórico, notas e documentos."""
 
+import re
 from typing import Literal, Any, Optional
 from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import quote
@@ -45,6 +46,17 @@ def locked_quantity(item: dict) -> float:
     return item.get("delivered_qty" if item.get("service") else "received_qty", 0) or 0
 
 
+class DetailIn(BaseModel):
+    """A resposta a uma pergunta do artigo por medida. Guarda a pergunta como foi feita."""
+    label: str = Field(min_length=1, max_length=60)
+    value: str = Field("", max_length=300)
+
+
+class OriginIn(BaseModel):
+    kind: Literal["request", "waitlist"]
+    id: str = Field(min_length=1, max_length=64)
+
+
 class ItemIn(BaseModel):
     line_id: Optional[str] = Field(None, max_length=64)
     supplier_due: Optional[str] = None
@@ -59,6 +71,7 @@ class ItemIn(BaseModel):
     vat_rate: Optional[int] = Field(None, ge=0, le=30)
     shipping: bool = False
     performer_id: Optional[str] = Field(None, max_length=64)
+    details: Optional[list[DetailIn]] = Field(None, max_length=12)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -129,6 +142,7 @@ class OrderIn(BaseModel):
     commercial_commitment: Optional[bool] = None
     discount_pct: Optional[float] = Field(None, ge=0, le=100, allow_inf_nan=False)
     use_stock: bool = False
+    origin: Optional[OriginIn] = None
 
     @field_validator("title", mode="before")
     @classmethod
@@ -257,6 +271,8 @@ async def add_event(p: Principal, order_id: str, kind: str, text: str, *, change
     if kind in ("updated", "payment", "return", "reopened", "shipment", "progress"):
         from routes_sales import settle_points
         await settle_points(p, order_id)
+        from routes_relations import reward_referral
+        await reward_referral(p, order_id)
 
 
 async def notify(p: Principal, recipients: set, pref: str, text: str, order: dict):
@@ -362,6 +378,8 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
         product = catalog.get(item.get("product_id"))
         if item.get("product_id") and not product:
             not_found("Produto")
+        if item.get("details") is not None:
+            item["details"] = [{"label": d["label"].strip(), "value": d["value"].strip()} for d in item["details"] if d["value"].strip()]
         # Um serviço não chega de um fornecedor: não há receção a confirmar.
         item["service"] = bool(item.get("shipping") or product and product.get("type") == "service")
         if product:
@@ -408,7 +426,7 @@ async def order_fields(p: Principal, body: OrderIn, old: Optional[dict]) -> tupl
                 item["shipping"] = item["service"] = True
             if "discount_pct" not in body.items[index].model_fields_set and prior.get("discount_pct"):
                 item["discount_pct"] = prior["discount_pct"]
-            for key in ("vat_rate", "performer_id", "cost"):
+            for key in ("vat_rate", "performer_id", "cost", "details"):
                 if item.get(key) is None:
                     item[key] = prior.get(key)
         if item.get("supplier_due") and not valid_date(item["supplier_due"]):
@@ -526,7 +544,7 @@ async def approval_state(p, old, customer, items, discount, total):
     if customer and customer.get("credit_limit_cents") is not None and not approver(p):
         rows = await p.repo("orders").find({"customer_id": customer["id"], "cancellation": {"$exists": False},
                                             "id": {"$ne": (old or {}).get("id")}}, limit=5000,
-                                           projection={"total": 1, "paid_cents": 1, "returned_cents": 1, "delivered_at": 1})
+                                           projection={"total": 1, "paid_cents": 1, "returned_cents": 1, "delivered_at": 1, "plan": 1})
         owed = receivable(rows, customer.get("payment_terms_days"), day(p.tenant.get("timezone", "Europe/Lisbon")))["outstanding_cents"]
         if owed + cents(total) - (old or {}).get("paid_cents", 0) > customer["credit_limit_cents"]:
             reasons.append(f"Ultrapassa o limite de crédito de {euro(customer['credit_limit_cents'])}.")
@@ -673,7 +691,15 @@ async def list_orders(q: str = Query("", max_length=120), status: str = "", prio
 @router.post("/orders", status_code=201)
 @atomic
 async def create_order(body: OrderIn, p: Principal = Depends(require("order:create"))):
-    return await _create_order(body, p, complete=True)
+    if body.request_id and await p.repo("orders").find_one({"request_id": body.request_id, "created_by": p.user_id}, projection={"id": 1}):
+        return await _create_order(body, p, complete=True)  # pedido repetido: devolve a encomenda já criada
+    order = await _create_order(body, p, complete=True)
+    from routes_requests import settle_origin
+    await settle_origin(p, body.origin, "order", order)
+    from routes_approvals import sync_authorization
+    await sync_authorization(p, order["id"])
+    fresh = await p.repo("orders").find_one({"id": order["id"]}, projection={"updated_at": 1, "client_pending": 1})
+    return {**order, **fresh}
 
 
 async def require_essentials(p: Principal, fields: dict):
@@ -687,6 +713,19 @@ async def require_essentials(p: Principal, fields: dict):
     for index, item in enumerate(fields.get("items", []), 1):
         if not item.get("ean13") and not item.get("shipping"):
             raise HTTPException(422, f"Artigo {index}: falta o EAN.")
+    await require_answers(p, fields.get("items", []))
+
+
+async def require_answers(p, items):
+    """Um artigo por medida só avança com as medidas e escolhas que a empresa marcou como obrigatórias."""
+    catalog = await products_of(p, items)
+    for item in items:
+        given = {d["label"]: d["value"] for d in item.get("details") or [] if d.get("value")}
+        for question in (catalog.get(item.get("product_id")) or {}).get("questions") or []:
+            if question.get("required") and question["label"] not in given:
+                raise HTTPException(422, f"{item['name']}: falta indicar «{question['label']}».")
+            if question["type"] == "number" and question["label"] in given and not re.fullmatch(r"\d+([.,]\d+)?", given[question["label"]].strip()):
+                raise HTTPException(422, f"{item['name']}: «{question['label']}» tem de ser um número.")
 
 
 async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None, complete: bool = False):
@@ -759,6 +798,8 @@ def completion_problem(order: dict) -> str:
         return "Resolva o bloqueio antes de concluir a encomenda."
     if (order.get("approval") or {}).get("state") == "pending":
         return "A encomenda aguarda aprovação."
+    if order.get("client_pending"):
+        return "Falta a resposta do cliente: " + ", ".join(order["client_pending"]) + "."
     if not order.get("delivery_completed") or any(
         item.get("received_qty") != item.get("qty") or item.get("delivered_qty") != item.get("qty")
         for item in order.get("items", [])
@@ -816,6 +857,12 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
         )
         if quotation:
             origin = {"id": quotation["id"], "number": quotation["number"]}
+    from planning import plan_parts
+    from routes_approvals import approval_view
+    decorated["plan_parts"] = plan_parts(order)
+    approvals = [approval_view(r) for r in await p.repo("approvals").find({"order_id": order_id}, sort=[("created_at", -1)], limit=50)]
+    others = await p.repo("orders").find({"$and": [p.order_scope(), {"customer_id": order["customer_id"], "is_closed": False, "id": {"$ne": order_id}}]},
+                                         projection={"id": 1, "number": 1, "total": 1, "due_date": 1}, sort=[("created_at", -1)], limit=5) if order.get("customer_id") and not order.get("is_closed") else []
     shipments = await p.repo("shipments").find({"order_id": order_id}, sort=[("created_at", 1)], limit=100)
     from routes_shipments import shipment_view
     names = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
@@ -826,6 +873,7 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     return {"order": decorated, "customer": customer and {key: customer.get(key) or "" for key in ("phone", "email")}, "shipments": [shipment_view(s, names) for s in shipments], "relations": relations,
             "tasks": [{**{k: t.get(k) for k in ("id", "title", "due", "done", "required", "assignee_id", "done_at")},
                        "assignee_name": names.get(t.get("assignee_id"), "")} for t in tasks],
+            "approvals": approvals, "photos": await p.repo("photos").count({"order_id": order_id}), "others": [{**{k: o.get(k) for k in ("id", "number", "due_date")}, "total": o.get("total") or 0} for o in others],
             "can_approve": approver(p), "quote_origin": origin, "closure_statuses": closure, "return_movements":returns,
             "payment_movements": movements if p.can("payment:manage") else [],
             "events": [{k: e.get(k) for k in ("id", "kind", "text", "user_name", "at", "origin", "changes", "reason")} for e in history],
@@ -886,7 +934,11 @@ async def update_order(order_id: str, body: OrderIn, p: Principal = Depends(requ
     if body.expected_updated_at and body.expected_updated_at != old.get("updated_at"):
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a página antes de guardar.")
     fields, names = await order_fields(p, body, old)
-    return await _apply(p, old, fields, names, body.followup.strip())
+    saved = await _apply(p, old, fields, names, body.followup.strip())
+    from routes_approvals import sync_authorization
+    await sync_authorization(p, order_id)
+    fresh = await p.repo("orders").find_one({"id": order_id}, projection={"updated_at": 1, "client_pending": 1})
+    return {**saved, **fresh}
 
 
 @router.post("/orders/{order_id}/status")
@@ -991,6 +1043,8 @@ async def cancel_order(order_id: str, body: CancelOrderIn, p: Principal = Depend
                 "updated_at": now, "cancellation": cancellation, **changes}, **({"$push": push} if push else {})})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
+    from routes_approvals import withdraw_all
+    await withdraw_all(p, order_id, "Encomenda cancelada")
     # Only the isolated demo uses shared holds; a stock error rejects its full snapshot.
     await release_cancelled_stock(p, order_id, stock)
     return {"ok": True}

@@ -10,7 +10,8 @@ from core import new_id, now_iso, valid_date
 from fulfil import (add_credit, close_shipments, drop_quantity, find_line, fresh_or_409, give_back, lines_of,
                     move_stock, parts, products_of, r3, refund_due, save_order, settle_items, to_milli, today, trim_shipments)
 from messages import queue_message
-from policy import approver, euro, limit, line_amount, snapshot, source_for, supplier_eta, shipping_fee, zone_for
+from policy import approver, euro, limit, line_amount, policy, snapshot, source_for, supplier_eta, shipping_fee, zone_for
+from promise import promise, real_leads
 from routes_orders import ItemIn, OrderIn, _create_order, add_event, editable_order, load_order, notify, order_holds
 from uow import atomic, stock_enabled
 
@@ -261,7 +262,7 @@ class SplitIn(Expected):
 
 
 def plain_item(item, qty):
-    return ItemIn(**{k: item.get(k) for k in ("product_id", "supplier_id", "name", "supplier_due", "vat_rate", "performer_id")},
+    return ItemIn(**{k: item.get(k) for k in ("product_id", "supplier_id", "name", "supplier_due", "vat_rate", "performer_id", "details")},
                   sku=item.get("sku") or "", ean13=item.get("ean13") or "", unit_price=item["unit_price"],
                   discount_pct=item.get("discount_pct") or 0, qty=qty)
 
@@ -401,7 +402,7 @@ async def plan(body: PlanIn, p: Principal = Depends(require("order:create"))):
     now, items = today(p), [i.model_dump() for i in body.items]
     catalog = await products_of(p, items)
     suppliers = {s["id"]: s for s in await p.repo("suppliers").find({}, limit=2000)}
-    left, rows, dates, unknown = {}, [], [now], False
+    left, rows, unknown = {}, [], False
     for index, item in enumerate(items):
         product = catalog.get(item.get("product_id"))
         if product and product.get("type") == "service":
@@ -422,19 +423,27 @@ async def plan(body: PlanIn, p: Principal = Depends(require("order:create"))):
             options = sorted(o for o in options if o[0])
             if options and (not eta or options[0][0] < eta):
                 other = {"name": options[0][1], "eta": options[0][0]}
-            if eta:
-                dates.append(eta)
-            else:
-                unknown = True
+            unknown = unknown or not eta
         rows.append({"index": index, "name": item["name"], "in_stock": have, "to_buy": buy, "eta": eta,
-                     "supplier": (supplier or {}).get("name", ""), "alternative": other})
+                     "supplier": (supplier or {}).get("name", ""), "supplier_id": (supplier or {}).get("id"), "alternative": other})
     goods = sum(cents(line_amount(i)) for i in items)
     zone = zone_for(p.tenant, body.delivery_address) if body.delivery_required else None
     customer = None
     if body.customer_id:
         from routes_people import customer_finance
         customer = await customer_finance(p, body.customer_id)
-    return {"lines": rows, "suggested_due": None if unknown or not rows else max(dates), "unknown_lead": unknown,
+    buying = [r["supplier_id"] for r in rows if r["to_buy"] and r["supplier_id"]]
+    past = await p.repo("orders").find({"items.supplier_id": {"$in": buying}}, sort=[("created_at", -1)], limit=200,
+                                       projection={"created_at": 1, "items": 1}) if buying else []
+    capacity, booked = policy(p.tenant)["daily_orders"], {}
+    if capacity:
+        for order in await p.repo("orders").find({"is_closed": False, "delivery_completed": {"$ne": True}, "due_date": {"$gte": now}}, projection={"due_date": 1}, limit=5000):
+            booked[order["due_date"]] = booked.get(order["due_date"], 0) + 1
+    making = max([int((catalog.get(i.get("product_id")) or {}).get("make_days") or 0) for i in items] or [0])
+    chosen = promise([r for r in rows], now, leads=real_leads(past, now), make_days=making, booked=booked, capacity=capacity)
+    if not rows and making:
+        chosen = promise([{"to_buy": 0}], now, make_days=making, booked=booked, capacity=capacity)
+    return {"lines": rows, "suggested_due": chosen["date"], "due_reasons": chosen["reasons"], "unknown_lead": unknown,
             "can_use_stock": any(r["in_stock"] for r in rows), "zone": zone and {"name": zone["name"], "fee_cents": shipping_fee(zone, goods)},
             "customer": customer}
 

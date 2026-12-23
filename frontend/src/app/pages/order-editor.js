@@ -2,7 +2,7 @@ import {openScanner} from '../scanner.js';
 import {deliveryWindowError} from './order-delivery-window.js';
 import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
-import {addProduct, focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
+import {addProduct, focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, repriceRows, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
 import {api, ApiError, query} from '../api.js';
 import {html, loading} from '../ui.js';
 import {shift} from '../model.js';
@@ -169,6 +169,7 @@ function customerChanged(app) {
   // Só substitui uma morada que também tenha vindo do cliente.
   if (!d.delivery_address || d.delivery_address === w.filledAddress) { d.delivery_address = address; w.filledAddress = address; }
   w.assistance.duplicates = []; w.duplicateConfirmed = false;
+  repriceRows(app);
   redraw('order-delivery',deliveryFields(app));
   redraw('order-contact',contactFields(app));
 }
@@ -202,15 +203,16 @@ export async function openOrderEditor(app, old = {}, quote = false, start = 0) {
   app.pop(old.id ? 'Editar encomenda' : quote ? 'Novo orçamento' : 'Nova encomenda',loading(),'order-editor');
   try {
     const [customers,suppliers,products] = await Promise.all([app.lookup('customers'),app.lookup('suppliers'),app.lookup('products')]);
-    const draft = initialDraft(app,old);
+    const {newCustomer,...filled} = old, draft = initialDraft(app,filled);
     // O título da encomenda não se mostra: acompanha os artigos, salvo se vier de um registo antigo.
     if (!quote && draft.title === titleSuggestion(draft)) draft.title = '';
     for (const item of draft.items) if (!item.ean13 && !(item.received_qty > 0 || item.delivered_qty > 0)) item.ean13 = products.find(p => p.id === item.product_id)?.ean13 || '';
+    for (const item of draft.items) { const asks = products.find(p => p.id === item.product_id)?.questions; if (asks?.length) item.questions = asks; }
     if (!old.id && draft.customer_id && !draft.customer_contact) draft.customer_contact = catalogContactCopy(customers.find(c => c.id === draft.customer_id));
     const legacyTotal = Boolean(old.id && !draft.items.length && Number(draft.total) > 0);
     // Sem artigos, só um pedido antigo pode manter o valor que já tinha.
     if (app.session.tenant.fields.items && !legacyTotal) draft.total = 0;
-    const w = app.orderWizard = {quote,step:0,reached:0,before:old.id ? Number(old.total) || 0 : null,requestId:crypto.randomUUID(),draft,customers,suppliers,products:[...products],changed:false,newCustomerOpen:false,saving:false,duplicateConfirmed:false,
+    const w = app.orderWizard = {quote,step:0,reached:0,before:old.id ? Number(old.total) || 0 : null,requestId:crypto.randomUUID(),draft,customers,suppliers,products:[...products],changed:false,newCustomerOpen:Boolean(newCustomer && !draft.customer_id),newCustomer,saving:false,duplicateConfirmed:false,
       legacyTotal,manualTotal:legacyTotal || Boolean(old.id && !draft.items.length),
       assistance:{can_assign:app.can('order:assign') || app.session.tenant.member_access === 'edit_all',members:[],duplicates:[]}};
     await assistance(app);
@@ -355,7 +357,7 @@ export async function saveOrder(app, element, _values, submitter) {
       }
     }
     const d=w.draft, amount=totals(d);
-    const body={request_id:w.requestId,customer_contact:d.customer_contact || null,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:effectiveTitle(d),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
+    const body={request_id:w.requestId,...(d.id ? {} : {origin:d.origin || null}),customer_contact:d.customer_contact || null,location_id:d.location_id || null,expected_updated_at:d.updated_at || null,title:effectiveTitle(d),customer_id:d.customer_id || null,supplier_id:d.items.length ? null : d.supplier_id || null,reference:d.reference || '',
       items:d.items.map(({delivered_qty, received_qty, ...item})=>({...item,qty:Number(item.qty),unit_price:Number(item.unit_price),discount_pct:Number(String(item.discount_pct || 0).replace(',','.'))})),total:amount.value,
       status_id:d.status_id,priority_id:d.priority_id,assignee_id:d.assignee_id || null,due_date:d.due_date || null,delivery_required:!!d.delivery_required,delivery_completed:completionFromDraft(d),delivery_address:d.delivery_address || '',notes:d.notes || '',custom:d.custom,discount_pct:Number(d.discount_pct) || 0,...(w.quote?{}:{use_stock:!!(w.plan?.can_use_stock && d.use_stock)}),...(w.quote?{valid_until:d.valid_until || null}:{commercial_commitment:!!d.commercial_commitment,delivery_from:d.delivery_from || null,delivery_to:d.delivery_to || null})};
     const saved=await api((w.quote?'/quotes':'/orders')+(d.id?'/'+d.id:''),{method:d.id?'PUT':'POST',body});

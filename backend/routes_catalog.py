@@ -79,7 +79,19 @@ def _named_contacts(value) -> list[dict]:
             raise HTTPException(422, "Indique o nome e pelo menos um meio de contacto em cada linha.")
         if email and not re.fullmatch(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+", email):
             raise HTTPException(422, "Indique um email válido para o contacto adicional.")
-        out.append({"name": name, "email": email, "phone": phone})
+        entry = {"name": name, "email": email, "phone": phone}
+        # Só nas empresas clientes: quem pode pedir, até quanto e quem autoriza.
+        if role := _contact_text(row, "role", 60, "Função do contacto"):
+            entry["role"] = role
+        if row.get("approves") is True:
+            entry["approves"] = True
+        if row.get("orders") is False:
+            entry["orders"] = False
+        if row.get("limit_cents") not in (None, ""):
+            if type(row["limit_cents"]) is not int or not 0 <= row["limit_cents"] <= 1_000_000_000_000:
+                raise HTTPException(422, "Indique um limite válido para o contacto.")
+            entry["limit_cents"] = row["limit_cents"]
+        out.append(entry)
     return out
 
 
@@ -113,7 +125,7 @@ async def _clean(p: Principal, kind: str, body: dict, own_id=None) -> dict:
         contacts = _named_contacts(body["contacts"])
         if kind == "customers" and contacts and doc.get("is_company") is not True:
             raise HTTPException(422, "Os contactos adicionais estão disponíveis para clientes empresa.")
-        doc["contacts"] = contacts
+        doc["contacts"] = contacts if kind == "customers" else [{k: c[k] for k in ("name", "email", "phone")} for c in contacts]
     if not doc["name"]:
         raise HTTPException(422, "Indique o nome.")
     if kind == "products":
@@ -135,12 +147,19 @@ async def _clean(p: Principal, kind: str, body: dict, own_id=None) -> dict:
         await product_fields(p, body, doc, own_id)
     elif kind == "customers":
         customer_fields(body, doc)
+        if doc.get("prices"):
+            from routes_relations import check_prices
+            doc["prices"] = await check_prices(p, doc["prices"])
+        if doc.get("price_group") and not any(g["id"] == doc["price_group"] for g in p.tenant.get("price_groups") or []):
+            not_found("Grupo de preços")
+        if doc.get("referred_by") and (doc["referred_by"] == own_id or not await p.repo("customers").find_one({"id": doc["referred_by"]}, projection={"id": 1})):
+            raise HTTPException(422, "Escolha outro cliente em «Recomendado por».")
     else:
         supplier_fields(body, doc)
     doc["search"] = fold(*(doc[k] for k in spec["text"] if k != "notes"),
                          *(doc.get(key) for key in ("first_name", "last_name", "company_name")),
                          doc.get("category"), doc.get("variant"),
-                         *(value for row in doc.get("contacts", []) for value in row.values()))
+                         *(value for row in doc.get("contacts", []) for value in row.values() if isinstance(value, str)))
     return doc
 
 

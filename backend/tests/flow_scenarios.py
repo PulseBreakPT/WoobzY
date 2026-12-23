@@ -66,6 +66,13 @@ def run(send):
     after_sale(w)
     getting_paid(w)
     knowing(w)
+    before_order(w)
+    client_answers(w)
+    who_asks(w)
+    knowing_clients(w)
+    keeping_in_touch(w)
+    paying_in_parts(w)
+    forgetting(w)
     return w
 
 
@@ -421,3 +428,236 @@ def knowing(w):
     order = w.order([w.line(w.sold_product, 1)])
     assert any(t["title"] == "Ver " + order["number"] for t in w.get(order["id"])["tasks"])
     w.send("/automations/" + made["id"], "DELETE")
+
+
+PIXEL = "data:image/png;base64,iVBORw0KGgo="
+
+
+def before_order(w):
+    tape = w.product("Fita prateada larga", price=4)
+    read = w.send("/requests/read", "POST", {"text": "Bom dia\nqueria 12 fitas prateadas largas e 3 zingarelhos azuis\naté 24/12/2030", "customer_id": w.customer})
+    assert [(x["qty"], x["options"][0]["id"]) for x in read["lines"]] == [(12, tape["id"])] and read["lines"][0]["sure"]
+    assert len(read["unread"]) == 1 and read["due_date"] == "2030-12-24"
+    body = {"channel": "whatsapp", "text": "12 fitas prateadas", "customer_id": w.customer, "reply_by": later(-1), "request_id": key()}
+    ask = w.send("/requests", "POST", body)
+    assert w.send("/requests", "POST", body)["id"] == ask["id"] and ask["number"].startswith("PED-") and ask["late"]
+    w.send("/requests", "POST", {"text": "sem nome"}, error=422)
+    w.send(f"/requests/{ask['id']}/action", "POST", {"action": "drop", "expected_updated_at": ask["updated_at"]}, error=422)
+    ask = w.send(f"/requests/{ask['id']}/action", "POST", {"action": "answered", "note": "Vai confirmar", "reply_by": later(2), "expected_updated_at": ask["updated_at"]})
+    assert ask["state"] == "waiting" and not ask["late"]
+    origin = {"kind": "request", "id": ask["id"]}
+    order = w.order([w.line(tape, 12)], origin=origin)
+    done = next(r for r in w.send("/requests?state=closed")["items"] if r["id"] == ask["id"])
+    assert done["order_id"] == order["id"] and done["result"] == order["number"]
+    w.send("/orders", "POST", {"title": "x", "items": [w.line(tape, 1)], "status_id": w.open_status, "priority_id": w.priority, "customer_id": w.customer, "request_id": key(), "origin": origin}, error=409)
+
+    # Lista de espera: por ordem de chegada, sem prometer duas vezes as mesmas unidades.
+    rare = w.product("Artigo esgotado", price=7)
+    second = w.send("/customers", "POST", {"name": "Segundo da fila", "phone": "911000333"})["id"]
+    for who, qty in ((w.customer, 3), (second, 3)):
+        w.send("/waitlist", "POST", {"product_id": rare["id"], "qty": qty, "customer_id": who})
+    w.send("/waitlist", "POST", {"product_id": rare["id"], "qty": 1, "customer_id": w.customer}, error=409)
+    queue = lambda: [r for r in w.send("/waitlist")["items"] if r["product_id"] == rare["id"]]  # noqa: E731
+    assert [r["ready"] for r in queue()] == [False, False]
+    w.send(f"/stock/{rare['id']}/entry", "POST", {"location_id": w.place, "qty": 4, "request_id": key()})
+    assert {r["customer_id"]: r["ready"] for r in queue()} == {w.customer: True, second: False}
+    first = next(r for r in queue() if r["ready"])
+    w.send("/waitlist/" + first["id"], "POST", {"action": "notified"})
+    assert {r["customer_id"]: r["ready"] for r in queue()} == {w.customer: True, second: False}
+    w.order([w.line(rare, 3)], origin={"kind": "waitlist", "id": first["id"]})
+    assert [r["customer_id"] for r in queue()] == [second]
+
+    # Pedido por medida: a pergunta obrigatória trava, a resposta fica na linha e sobrevive a uma edição.
+    questions = [{"label": "Largura (cm)", "type": "number", "required": True}, {"label": "Cor", "type": "choice", "options": ["Azul", "Verde"]}]
+    w.send("/products", "POST", {"name": "Sem opções", "price": 1, "questions": [{"label": "Cor", "type": "choice", "options": ["Azul"]}]}, error=422)
+    board = w.product("Placa gravada", price=30, questions=questions, make_days=3)
+    base = {"title": "Placa", "status_id": w.open_status, "priority_id": w.priority, "customer_id": w.customer, "request_id": key(), "location_id": w.place, "delivery_required": False}
+    w.send("/orders", "POST", {**base, "items": [w.line(board, 1)]}, error=422)
+    made = w.send("/orders", "POST", {**base, "items": [w.line(board, 1, details=[{"label": "Largura (cm)", "value": "40"}])]})
+    line = made["items"][0]
+    assert line["details"] == [{"label": "Largura (cm)", "value": "40"}]
+    edit = {**base, "expected_updated_at": made["updated_at"], "items": [{k: line[k] for k in ("line_id", "product_id", "name", "sku", "ean13", "unit_price")} | {"qty": 2}]}
+    assert w.send("/orders/" + made["id"], "PUT", edit)["items"][0]["details"] == line["details"]
+    photo = w.send(f"/orders/{made['id']}/photos", "POST", {"image": PIXEL, "line_id": line["line_id"], "caption": "Esboço"})
+    w.send(f"/orders/{made['id']}/photos", "POST", {"image": "data:text/html;base64,AAAA"}, error=422)
+    assert len(w.send(f"/orders/{made['id']}/photos")["items"]) == 1
+    w.send(f"/orders/{made['id']}/photos/{photo['id']}", "DELETE")
+    assert not w.send(f"/orders/{made['id']}/photos")["items"]
+
+    # Data prometida: stock, dias para fazer e dias já cheios.
+    w.send(f"/stock/{board['id']}/entry", "POST", {"location_id": w.place, "qty": 5, "request_id": key()})
+    ask_date = lambda: w.send("/order-assistance/plan", "POST", {"items": [w.line(board, 1)], "location_id": w.place})  # noqa: E731
+    plan = ask_date()
+    assert plan["suggested_due"] > later(2) and any("para fazer" in r for r in plan["due_reasons"])
+    w.send("/workspace/business-rules", "PUT", {"daily_orders": 1})
+    w.order([w.line(tape, 1)], due_date=plan["suggested_due"])
+    assert ask_date()["suggested_due"] > plan["suggested_due"]
+    w.send("/workspace/business-rules", "PUT", {"daily_orders": None})
+    w.tape, w.second = tape, second
+
+
+def client_answers(w):
+    order = w.order([w.line(w.tape, 5), w.line(w.sold_product, 1)])
+    oid, (one, two) = order["id"], [i["line_id"] for i in order["items"]]
+    w.act(oid, "approvals", {"kind": "change"}, error=422)
+    asked = w.act(oid, "approvals", {"kind": "change", "lines": [{"line_id": one, "qty": 8, "unit_price": 3}], "due_date": later(40)})
+    assert w.get(oid)["order"]["client_pending"] == ["alteração"] and "Total:" in asked["ask"]
+    w.act(oid, "approvals", {"kind": "change", "due_date": later(41)}, error=409)
+    w.receive(oid, 1, 1)
+    ship = w.act(oid, "shipments", {"kind": "pickup", "date": later(0), "request_id": key(), "lines": [{"line_id": two, "qty": 1}]})
+    w.send(f"/shipments/{ship['id']}/state", "POST", {"state": "ready", "expected_updated_at": ship["updated_at"]}, error=409)
+    assert w.send("/approvals")["items"][0]["customer"]
+    w.send(f"/approvals/{asked['id']}/answer", "POST", {"state": "accepted", "channel": "phone", "who": "Ana"})
+    w.send(f"/approvals/{asked['id']}/answer", "POST", {"state": "refused"}, error=409)
+    now = w.get(oid)["order"]
+    assert (now["items"][0]["qty"], now["items"][0]["unit_price"], now["due_date"], now["client_pending"]) == (8, 3, later(40), [])
+    w.act(oid, "approvals", {"kind": "substitute", "line_id": two, "product_id": w.tape["id"]}, error=409)  # já chegou
+    swap = w.product("Fita dourada", price=5)
+    asked = w.act(oid, "approvals", {"kind": "substitute", "line_id": one, "product_id": swap["id"], "unit_price": 4.5})
+    w.send(f"/approvals/{asked['id']}/answer", "POST", {"state": "accepted"})
+    now = w.get(oid)["order"]["items"]
+    assert (now[0]["product_id"], now[0]["qty"], now[0]["unit_price"], now[1]["received_qty"]) == (swap["id"], 8, 4.5, 1)
+
+    # Uma prova recusada continua a travar até haver outra aceite.
+    proof = w.act(oid, "approvals", {"kind": "proof", "image": PIXEL})
+    w.send(f"/approvals/{proof['id']}/answer", "POST", {"state": "refused"}, error=422)
+    w.send(f"/approvals/{proof['id']}/answer", "POST", {"state": "refused", "note": "Letra maior"})
+    assert w.get(oid)["order"]["client_pending"] == ["nova prova"]
+    proof = w.act(oid, "approvals", {"kind": "proof", "image": PIXEL})
+    w.send(f"/approvals/{proof['id']}/answer", "POST", {"state": "accepted"})
+    assert not w.get(oid)["order"]["client_pending"]
+    assert len(w.send("/approvals?order_id=" + oid)["items"]) == 4
+
+    # Conferir pelo código de barras antes de sair.
+    w.send("/workspace/business-rules", "PUT", {"check_ean": True})
+    ship = next(s for s in w.get(oid)["shipments"] if s["id"] == ship["id"])
+    w.send(f"/shipments/{ship['id']}/state", "POST", {"state": "ready", "expected_updated_at": ship["updated_at"]}, error=409)
+    w.send(f"/shipments/{ship['id']}/check", "POST", {"scans": [{"line_id": two, "qty": 2}], "expected_updated_at": ship["updated_at"]}, error=409)
+    w.send(f"/shipments/{ship['id']}/check", "POST", {"scans": [{"line_id": one, "qty": 1}], "expected_updated_at": ship["updated_at"]}, error=409)
+    checked = w.send(f"/shipments/{ship['id']}/check", "POST", {"scans": [{"line_id": two, "qty": 1}], "expected_updated_at": ship["updated_at"]})
+    ready = w.send(f"/shipments/{ship['id']}/state", "POST", {"state": "ready", "expected_updated_at": checked["updated_at"]})
+    assert ready["state"] == "ready" and ready["check"]["by"]
+    w.send("/workspace/business-rules", "PUT", {"check_ean": False})
+
+
+def who_asks(w):
+    people = [{"name": "Rui Pede", "phone": "912000111", "limit_cents": 2000, "role": "Obra"}, {"name": "Marta Manda", "phone": "912000222", "approves": True}]
+    firm = w.send("/customers", "POST", {"name": "Obras Lda", "company_name": "Obras Lda", "is_company": True, "phone": "211000111", "contacts": people})
+    assert firm["contacts"][0]["limit_cents"] == 2000
+    contact = {"first_name": "Rui", "last_name": "Pede", "phone": "912 000 111", "is_company": True, "company_name": "Obras Lda"}
+    small = w.order([w.line(w.tape, 2)], customer_id=firm["id"], customer_contact=contact)
+    assert not w.get(small["id"])["order"].get("client_pending")
+    big = w.order([w.line(w.tape, 20)], customer_id=firm["id"], customer_contact=contact)
+    assert w.get(big["id"])["order"]["client_pending"] == ["autorização da empresa"]
+    ask = w.send("/approvals?order_id=" + big["id"])["items"][0]
+    assert "Marta Manda" in " ".join(ask["summary"])
+    w.send(f"/approvals/{ask['id']}/answer", "POST", {"state": "accepted"}, error=422)
+    w.send(f"/approvals/{ask['id']}/answer", "POST", {"state": "accepted", "who": "Marta Manda"})
+    assert not w.get(big["id"])["order"]["client_pending"]
+    now = w.get(big["id"])["order"]
+    body = {k: now[k] for k in ("title", "status_id", "priority_id", "customer_id", "customer_contact", "location_id", "delivery_required")}
+    item = {k: now["items"][0][k] for k in ("line_id", "product_id", "name", "sku", "ean13", "unit_price")}
+    w.send("/orders/" + big["id"], "PUT", {**body, "expected_updated_at": now["updated_at"], "items": [{**item, "qty": 30}]})
+    now = w.get(big["id"])["order"]
+    assert now["client_pending"] == ["autorização da empresa"]  # passou o valor já autorizado
+    w.send("/orders/" + big["id"], "PUT", {**body, "expected_updated_at": now["updated_at"], "items": [{**item, "qty": 1}]})
+    assert not w.get(big["id"])["order"]["client_pending"]
+
+
+def knowing_clients(w):
+    groups = w.send("/price-groups", "PUT", {"groups": [{"name": "Revenda", "discount_pct": 10, "prices": [{"product_id": w.tape["id"], "price": 3}]}]})["groups"]
+    dates = [{"label": "Aniversário", "date": "1990-" + later(3)[5:], "yearly": True, "notice_days": 7}]
+    shop = {"name": "Loja preços", "phone": "913000111", "price_group": groups[0]["id"], "prices": [{"product_id": w.sold_product["id"], "price": 1}], "dates": dates}
+    w.send("/customers", "POST", {**shop, "prices": [{"product_id": "nada", "price": 1}]}, error=404)
+    w.shop = w.send("/customers", "POST", shop)
+    sell = {"lines": [{"product_id": w.tape["id"], "qty": 2}, {"product_id": w.sold_product["id"], "qty": 1}], "customer_id": w.shop["id"], "method": "cash", "sell_without_stock": True}
+    w.send("/sales", "POST", {**sell, "expected_total_cents": 800, "request_id": key()}, error=409)
+    w.send("/sales", "POST", {**sell, "expected_total_cents": 700, "request_id": key()})
+    rows = w.send("/customer-groups")
+    assert next(r for r in rows["items"] if r["id"] == w.shop["id"])["group"] in ("new", "best") and sum(g["count"] for g in rows["groups"]) == len(rows["items"])
+    past = w.send(f"/customers/{w.shop['id']}/timeline")["items"]
+    assert past[-1]["kind"] == "created" and any(x["kind"] == "sale" for x in past)
+    full = w.send(f"/customers/{w.customer}/timeline")["items"]
+    assert {"order", "request", "wait", "approval"} <= {x["kind"] for x in full} and full == sorted(full, key=lambda x: x["at"], reverse=True)
+    value = next(r for r in w.send("/analysis/customers?days=365")["items"] if r["id"] == w.shop["id"])
+    assert value["sales_cents"] == round(700 / 1.23)
+
+
+def keeping_in_touch(w):
+    texts = [{"name": "Olá", "text": "Olá {nome}, daqui {empresa}."}, {"name": "Pronta", "text": "{nome}: a {numero} fica em {total}."}, {"name": "Confirmação", "text": "Tudo certo com a {numero}, {nome}!", "event": "confirmed"}]
+    w.send("/message-templates", "PUT", {"items": [{"name": "Mau", "text": "{morada}"}]}, error=422)
+    w.send("/message-templates", "PUT", {"items": texts})
+    order = w.order([w.line(w.tape, 1)])
+    ready = w.send(f"/customers/{w.customer}/messages?order_id={order['id']}")["items"]
+    assert order["number"] in ready[1]["text"] and "{" not in ready[1]["text"]
+    assert len(w.send(f"/customers/{w.customer}/messages")["items"]) == 1
+    w.act(order["id"], "confirm", {"channel": "phone"})
+    assert any(m["body"].startswith("Tudo certo com a " + order["number"]) for m in w.send("/messages?order_id=" + order["id"])["items"])
+
+    body = {"name": "Natal", "text": "Boas festas {nome}!", "groups": []}
+    before = w.send("/campaigns", "POST", {**body, "preview": True})
+    w.send(f"/customers/{w.shop['id']}/consent", "POST", {"status": "granted", "purpose": "Campanhas e novidades", "source": "Balcão"})
+    seen = w.send("/campaigns", "POST", {**body, "preview": True})
+    assert seen["chosen"] == before["chosen"] + 1
+    campaign = w.send("/campaigns", "POST", body)
+    w.send("/campaigns", "POST", {**body, "text": "Deve {divida}"}, error=422)
+    w.send(f"/customers/{w.shop['id']}/consent", "POST", {"status": "withdrawn", "purpose": "Campanhas e novidades", "source": "Telefone"})
+    w.send(f"/campaigns/{campaign['id']}/sent", "POST", {"customer_id": w.shop["id"], "state": "sent"}, error=409)
+    w.send(f"/customers/{w.shop['id']}/consent", "POST", {"status": "granted", "purpose": "Campanhas e novidades", "source": "Balcão"})
+    w.send(f"/campaigns/{campaign['id']}/sent", "POST", {"customer_id": w.shop["id"], "state": "sent"})
+    w.send(f"/campaigns/{campaign['id']}/sent", "POST", {"customer_id": w.shop["id"], "state": "sent"}, error=409)
+    assert w.send("/campaigns")["items"][0]["sent"] == 1
+
+    day = w.send("/agenda")["items"]
+    party = next(x for x in day if x["kind"] == "date" and x["customer_id"] == w.shop["id"])
+    w.send("/agenda/done", "POST", {"key": party["key"], "customer_id": w.shop["id"], "title": party["title"], "minutes": 5, "next_on": later(0)})
+    day = w.send("/agenda")["items"]
+    assert party["key"] not in {x["key"] for x in day}
+    again = next(x for x in day if x["kind"] == "follow" and x["customer_id"] == w.shop["id"])
+    w.send("/agenda/done", "POST", {"key": again["key"], "note": "Feito"})
+    w.send("/agenda/done", "POST", {"key": again["key"]}, error=409)
+    quote = w.send("/quotes", "POST", {"title": "Proposta", "items": [w.line(w.tape, 1)], "status_id": w.open_status, "priority_id": w.priority, "customer_id": w.shop["id"], "valid_until": later(2)})
+    item = next(x for x in w.send("/agenda")["items"] if x["key"] == "quote:" + quote["id"])
+    assert quote["number"] in item["text"]
+    w.send("/agenda/done", "POST", {"key": item["key"], "customer_id": w.shop["id"], "quote_id": quote["id"], "title": item["title"]})
+    assert item["key"] not in {x["key"] for x in w.send("/agenda")["items"]}
+
+
+def paying_in_parts(w):
+    order = w.order([w.line(w.tape, 25)])  # 100 €
+    put = lambda parts, error=None: w.send(f"/orders/{order['id']}/plan", "PUT", {"parts": parts, "expected_updated_at": w.get(order["id"])["order"]["updated_at"]}, error=error)  # noqa: E731
+    put([{"due": later(-2), "amount_cents": 4000}], error=422)
+    put([{"due": later(-2), "amount_cents": 4000}, {"due": later(30), "amount_cents": 6000}])
+    row = next(r for r in w.send("/accounts")["items"] if r["id"] == w.customer)
+    due = next(x for x in row["orders"] if x["id"] == order["id"])
+    assert (due["due_on"], due["days_late"]) == (later(-2), 2)
+    task = next(x for x in w.send("/agenda")["items"] if x["kind"] == "plan" and x["order_id"] == order["id"])
+    assert "40,00" in task["title"]
+    gift = w.send("/vouchers", "POST", {"amount_cents": 5000, "for_name": "Ana", "method": "cash", "request_id": key()})
+    w.act(order["id"], "voucher", {"code": "AAAA-BBBB"}, error=422)
+    assert w.act(order["id"], "voucher", {"code": gift["code"].lower().replace("-", " ")})["amount_cents"] == 5000
+    w.act(order["id"], "voucher", {"code": gift["code"]}, error=409)
+    assert not [x for x in w.send("/agenda")["items"] if x["kind"] == "plan" and x["order_id"] == order["id"]]
+    assert w.get(order["id"])["order"]["payment"]["outstanding_cents"] == 5000
+
+    w.send("/workspace/business-rules", "PUT", {"referral_cents": 1000, "referral_min_cents": 500})
+    friend = w.send("/customers", "POST", {"name": "Veio recomendado", "phone": "914000111", "referred_by": w.shop["id"]})["id"]
+    small = w.send("/vouchers", "POST", {"amount_cents": 300, "request_id": key()})
+    sale = {"lines": [{"product_id": w.tape["id"], "qty": 2}], "customer_id": friend, "method": "card", "sell_without_stock": True, "expected_total_cents": 800, "voucher": small["code"]}
+    sold = w.send("/sales", "POST", {**sale, "request_id": key()})
+    assert sold["is_closed"] and sold["payment"]["outstanding_cents"] == 0
+    w.send("/sales", "POST", {**{k: v for k, v in sale.items() if k != "voucher"}, "request_id": key()})
+    prizes = [v for v in w.send("/vouchers")["items"] if v["kind"] == "referral"]
+    assert [(v["customer_id"], v["balance_cents"], v["state"]) for v in prizes] == [(w.shop["id"], 1000, "active")]
+    w.send(f"/vouchers/{prizes[0]['id']}/cancel", "POST")
+    w.send(f"/vouchers/{prizes[0]['id']}/cancel", "POST", error=409)
+    w.friend = friend
+
+
+def forgetting(w):
+    w.send(f"/customers/{w.customer}/anonymise", "POST", {"confirm": "Cliente do percurso"}, error=409)
+    w.send(f"/customers/{w.friend}/anonymise", "POST", {"confirm": "Outro"}, error=422)
+    w.send(f"/customers/{w.friend}/anonymise", "POST", {"confirm": "veio recomendado"})
+    row = next(r for r in w.send("/customers?archived=true&q=anonimizado")["items"] if r["id"] == w.friend)
+    assert not row.get("phone") and "recomendado" not in str(row)
+    assert "Veio recomendado" not in str(w.send("/vouchers"))

@@ -61,7 +61,7 @@ def points_earned(order, per_euro) -> int:
     """Só pontua o que foi entregue, está fechado e foi mesmo pago."""
     if not order.get("is_closed") or order.get("cancellation") or not order.get("delivery_completed"):
         return 0
-    credit = sum(m["amount_cents"] * (1 if m["kind"] == "payment" else -1) for m in order.get("payment_movements") or [] if m.get("method") == "credit")
+    credit = sum(m["amount_cents"] * (1 if m["kind"] == "payment" else -1) for m in order.get("payment_movements") or [] if m.get("method") in ("credit", "voucher"))
     return max(0, int((order.get("paid_cents", 0) - credit) * per_euro // 100))
 
 
@@ -73,11 +73,35 @@ def due_day(order, terms):
     return plus(delivered, terms or 0) if delivered else None
 
 
+def plan_parts(order) -> list:
+    """Cada prestação com o que ainda falta. O que se paga abate primeiro a mais antiga."""
+    plan = order.get("plan") or {}
+    paid = max(0, order.get("paid_cents", 0) - plan.get("base_cents", 0))
+    out = []
+    for part in plan.get("parts") or []:
+        used = min(paid, part["amount_cents"])
+        paid -= used
+        out.append({**part, "left_cents": part["amount_cents"] - used})
+    owed = payment_summary(order)["outstanding_cents"]
+    for part in reversed(out):  # uma devolução baixa a última prestação, não a próxima
+        over = max(0, sum(x["left_cents"] for x in out) - max(0, owed))
+        part["left_cents"] -= min(over, part["left_cents"])
+    return out
+
+
 def aging(orders, terms, today) -> dict:
     out, rows = {key: 0 for key, _ in BUCKETS}, []
     for order in orders:
         owed = payment_summary(order)["outstanding_cents"]
         if owed <= 0:
+            continue
+        parts = [x for x in plan_parts(order) if x["left_cents"]]
+        if parts:
+            for part in parts:
+                late = between(part["due"], today)
+                out["current" if late <= 0 else "d30" if late <= 30 else "d60" if late <= 60 else "d90" if late <= 90 else "older"] += part["left_cents"]
+            out["current"] += owed - sum(x["left_cents"] for x in parts)
+            rows.append({"id": order["id"], "number": order["number"], "outstanding_cents": owed, "due_on": parts[0]["due"], "days_late": max(0, between(parts[0]["due"], today)), "parts": len(parts)})
             continue
         due = due_day(order, terms)
         late = between(due, today) if due else 0

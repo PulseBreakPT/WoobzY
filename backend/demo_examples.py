@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from authz import current_principal
 from commercial import cents
-from core import day, db, fold, new_id
+from core import day, db, fold, new_id, now_iso
 from routes_commercial import create_quote
 from routes_orders import OrderIn
 
@@ -87,10 +87,11 @@ async def populate_examples(tid):
     actor = await current_principal(await db.users.find_one({"user_id": owner["user_id"]}))
     seen = {n["id"] async for n in db.notifications.find({}, {"id": 1})}
     await care_examples(rows, location, products, actor)
+    await relation_examples(owner)
     for old in rows:
         await db.orders.update_one({"id": old["id"]}, {"$set": {"updated_at": old["updated_at"]}})
     await db.notifications.delete_many({"id": {"$nin": list(seen)}})
-    await db.order_events.update_many({"kind": {"$in": ["case", "payment_request"]}}, {"$set": {"at": (now - timedelta(minutes=30)).isoformat()}})
+    await db.order_events.update_many({"kind": {"$in": ["case", "payment_request", "approval"]}}, {"$set": {"at": (now - timedelta(minutes=30)).isoformat()}})
 
 
 async def past_orders(tid, location, products, customers, owner, now):
@@ -224,3 +225,63 @@ async def operations_examples(owner, location, now):
         await db.orders.update_one({"id": old["id"]}, {"$set": {"updated_at": old["updated_at"]}})
     await db.notifications.delete_many({"id": {"$nin": list(seen)}})
     await db.order_events.update_many({"kind": {"$in": ["shipment", "purchase", "task"]}}, {"$set": {"at": (now - timedelta(minutes=30)).isoformat()}})
+
+
+async def relation_examples(owner):
+    """Pedidos por tratar, lista de espera, respostas do cliente, preços combinados, contactos e vales."""
+    from routes_approvals import ApprovalIn, ask_client
+    from routes_relations import MARKETING, CampaignIn, FollowIn, PriceGroups, Template, Templates, VoucherIn, create_campaign, create_follow, create_voucher, set_price_groups, set_templates
+    from routes_requests import RequestIn, WaitIn, create_request, join_waitlist
+    actor = await current_principal(await db.users.find_one({"user_id": owner["user_id"]}))
+    who = {c["name"].split(" ")[0]: c async for c in db.customers.find({})}
+    goods = {x["sku"] or x["name"]: x async for x in db.products.find({})}
+    by_name = lambda text: next(x for x in goods.values() if text in x["name"])  # noqa: E731
+    later = lambda n: day("Europe/Lisbon", n)  # noqa: E731
+    tape, box, toner, gloves = by_name("Fita adesiva"), by_name("Caixa de cart"), by_name("Toner"), by_name("Luvas")
+
+    helper = (await db.users.find_one({"name": "Inês Costa"}) or owner)["user_id"]
+    for channel, name, text, reply, person in (
+            ("whatsapp", "Café", "Bom dia! Preciso de 6 rolos de fita adesiva castanha, 40 caixas de cartão e 2 toners pretos até sexta-feira. Obrigada, Marta", 0, owner["user_id"]),
+            ("email", "Oficina", "Boa tarde,\nPodem enviar orçamento para:\n- 25 pares de luvas de trabalho\n- 10 caixas de parafusos 4 x 40\n- 3 escadotes de alumínio", 1, helper),
+            ("phone", "Farmácia", "Ligou a perguntar se temos etiquetas térmicas em rolo grande. Ficámos de confirmar o preço.", -1, owner["user_id"])):
+        await create_request(RequestIn(channel=channel, customer_id=who[name]["id"], text=text, reply_by=later(reply), assignee_id=person), actor)
+    await join_waitlist(WaitIn(product_id=toner["id"], qty=2, customer_id=who["Clínica"]["id"], note="Prefere a marca compatível"), actor)
+    await join_waitlist(WaitIn(product_id=box["id"], qty=600, customer_id=who["Atelier"]["id"]), actor)
+
+    # Um serviço por medida, com as perguntas que a empresa faz sempre.
+    from routes_catalog import _clean
+    from catalog_codes import internal_ean
+    fields = await _clean(actor, "products", {"ean13": internal_ean("demo:PERSONAL"), "type": "service", "name": "Impressão personalizada em caixas", "price": 35, "vat_rate": 23, "category": "Personalização", "make_days": 3, "questions": [
+        {"label": "Texto a imprimir", "type": "text", "required": True}, {"label": "Cor", "type": "choice", "options": ["Preto", "Verde", "Azul"], "required": True},
+        {"label": "Largura (cm)", "type": "number"}, {"label": "Altura (cm)", "type": "number"}]})
+    stamp = now_iso()
+    await actor.repo("products").insert({"id": new_id(), **fields, "created_by": owner["user_id"], "created_at": stamp, "updated_at": stamp})
+
+    order = await db.orders.find_one({"seq": 10})
+    await ask_client(order["id"], ApprovalIn(kind="change", lines=[{"line_id": order["items"][0]["line_id"], "unit_price": .79}], due_date=later(16),
+                                             note="Fazemos este preço se a entrega for depois.", expected_updated_at=order["updated_at"]), actor)
+    await db.approvals.update_many({}, {"$set": {"created_at": (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()}})
+
+    groups = (await set_price_groups(PriceGroups(groups=[{"name": "Revenda", "discount_pct": 8}, {"name": "Restauração", "prices": [{"product_id": tape["id"], "price": 1.05}]}]), actor))["groups"]
+    year = later(0)[:4]
+    consent = {"status": "granted", "purpose": MARKETING, "source": "Ao balcão", "at": (datetime.now(timezone.utc) - timedelta(days=60)).isoformat(), "by": owner["name"]}
+    for key, changes in {"Café": {"price_group": groups[1]["id"], "dates": [{"label": "Aniversário da casa", "date": later(4), "yearly": True, "notice_days": 7}]},
+                         "Restaurante": {"price_group": groups[1]["id"]}, "Oficina": {"price_group": groups[0]["id"]},
+                         "Construções": {"is_company": True, "company_name": who["Construções"]["name"], "prices": [{"product_id": gloves["id"], "price": 2.05}], "contacts": [
+                             {"name": "Rui Tavares", "phone": "912 000 201", "email": "", "role": "Encarregado de obra", "limit_cents": 25000},
+                             {"name": "Helena Pires", "phone": "912 000 202", "email": "helena@pedrafirme.example", "role": "Direção", "approves": True}],
+                             "dates": [{"label": "Renovação do contrato anual", "date": f"{int(year) + 1}-01-31", "yearly": True, "notice_days": 30}]}}.items():
+        await db.customers.update_one({"id": who[key]["id"]}, {"$set": changes})
+    for key in ("Café", "Restaurante", "Oficina", "Padaria", "Clínica"):
+        await db.customers.update_one({"id": who[key]["id"]}, {"$set": {"consent_history": [consent]}})
+
+    await set_templates(Templates(items=[Template(name="Agradecer a compra", text="Olá {nome}, obrigado pela sua encomenda {numero}. Se precisar de alguma coisa, é só dizer. {empresa}"),
+                                         Template(name="Falta um dado", text="Olá {nome}, para avançarmos com a encomenda {numero} falta-nos confirmar um dado consigo. Pode ligar-nos? {empresa}"),
+                                         Template(name="Boas-vindas", text="Bem-vindo, {cliente}! Guarde este contacto para as próximas encomendas. {empresa}")]), actor)
+    actor = await current_principal(await db.users.find_one({"user_id": owner["user_id"]}))
+    await create_follow(FollowIn(customer_id=who["Padaria"]["id"], text="Perguntar se as caixas maiores serviram", due=later(0)), actor)
+    await create_follow(FollowIn(customer_id=who["Escola"]["id"], text="Combinar as compras do novo período", due=later(6)), actor)
+    await create_campaign(CampaignIn(name="Boas festas", text="Olá {nome}, boas festas! Em janeiro voltamos com novidades. {empresa}", groups=[]), actor)
+    await create_voucher(VoucherIn(amount_cents=5000, for_name="Ana Martins", method="card", expires_on=later(300), request_id="example-voucher-00001"), actor)
+    quote = await db.quotes.find_one({"state": "draft"})
+    await db.quotes.update_one({"id": quote["id"]}, {"$set": {"valid_until": later(3)}})

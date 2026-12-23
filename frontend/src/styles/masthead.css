@@ -42,6 +42,8 @@ main:has([data-scene=equipa]){--scene:url(./scenes/equipa.svg)}
 main:has([data-scene=definicoes]){--scene:url(./scenes/definicoes.svg)}
 main:has([data-scene=balcao]){--scene:url(./scenes/produtos.svg)}
 main:has([data-scene=pos-venda]){--scene:url(./scenes/clientes.svg)}
+main:has([data-scene=pedidos]){--scene:url(./scenes/encomendas.svg)}
+main:has([data-scene=seguimento]){--scene:url(./scenes/clientes.svg)}
 main:has([data-scene=contas]){--scene:url(./scenes/orcamentos.svg)}
 main:has([data-scene=analise]){--scene:url(./scenes/painel.svg)}
 

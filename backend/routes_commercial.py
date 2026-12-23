@@ -205,6 +205,7 @@ async def list_quotes(offset: int = Query(0, ge=0), q: str = Query("", max_lengt
 
 
 @router.post("/quotes", status_code=201)
+@atomic
 async def create_quote(body: QuoteIn, p: Principal = Depends(require("order:create"))):
     fields, names = await order_fields(p, proposal_body(body, p), None)
     fields["valid_until"] = quote_validity(body)
@@ -228,6 +229,8 @@ async def create_quote(body: QuoteIn, p: Principal = Depends(require("order:crea
         if not previous:
             raise HTTPException(409, "Orçamento já registado.")
         record = previous
+    from routes_requests import settle_origin
+    await settle_origin(p, body.origin, "quote", record)
     return (await decorate_quotes(p, [record]))[0]
 
 
@@ -282,6 +285,8 @@ async def convert_quote(quote_id: str, body: QuoteAction, p: Principal = Depends
         if not result.matched_count:
             raise HTTPException(409, "O orçamento mudou. Atualize antes de converter.")
     order = await _create_order(conversion, p, quote_id=quote_id, complete=True)
+    from routes_approvals import sync_authorization
+    await sync_authorization(p, order["id"])
     await p.repo("quotes").update_one({"id": quote_id, "state": "converting"}, {"$set": {"state": "converted", "order_id": order["id"], "updated_at": now_iso()}})
     return order
 

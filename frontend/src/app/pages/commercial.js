@@ -89,7 +89,7 @@ export function previewPayment(app,el) {
   if (preview.textContent!==caption) preview.textContent=caption;
 }
 
-export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
+export function paymentSection(app, {showSummary=true,compactLedger=false,after=''}={}) {
   const {order,payment_movements:movements=[]}=app.orderDetail, p=order.payment;
   if (!p) return '';
   const writable=app.can('payment:manage') && order.can_edit && !order.cancellation;
@@ -117,7 +117,7 @@ export function paymentSection(app, {showSummary=true,compactLedger=false}={}) {
       ${showBreakdown ? `<div><dt>Total de pagamentos</dt><dd>${money(ledger.payment/100)}</dd></div><div><dt>Total de reembolsos</dt><dd>${money(ledger.refund/100)}</dd></div>` : ''}
       ${singlePayment ? '' : `<div data-ink="${p.paid_cents>0 ? 'green' : 'neutral'}"><dt>${ledger?.refund ? 'Recebido líquido' : 'Recebido'}</dt><dd>${money(p.paid_cents/100)}</dd></div>`}
       ${showSummary ? `<div data-ink="${p.outstanding_cents>0 ? 'amber' : p.outstanding_cents===0 ? 'green' : 'blue'}"><dt>${p.outstanding_cents<0?'Crédito':'Por receber'}</dt><dd>${money(Math.abs(p.outstanding_cents)/100)}</dd></div>` : ''}
-    </dl>${progress}</div>` : ''}
+    </dl>${progress}</div>` : ''}${after}
     <p class="field-help">Registo interno de movimentos já efetuados. Não cobra nem devolve dinheiro automaticamente.</p>
     ${showMovements ? recordList(movements.slice().reverse(),m=>`<div class="record-row"><span><strong>${m.kind==='payment'?(m.purpose==='deposit'?'Sinal':'Pagamento'):'Reembolso'} · ${html(methods[m.method])}</strong><small>${html(m.reference||'Sem referência')} · ${html(m.by)} · ${dateTime(m.at)}</small></span><strong>${m.kind==='refund'?'-':''}${money(m.amount_cents/100)}</strong></div>`,'movimentos'):''}
   </section>`;

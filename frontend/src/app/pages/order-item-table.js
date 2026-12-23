@@ -4,7 +4,7 @@ import {eanPhotoControl, internalEan, validEan13} from './order-ean-reader.js';
 import {fold, money} from '../model.js';
 import {button, field, glyph, html, positionPopup, select} from '../ui.js';
 import {isFilled, lineSubtotal} from './order-wizard-model.js';
-import {priceFor} from '../pricing.js';
+import {dealFor, priceFor} from '../pricing.js';
 
 export const MAX_LINES = 100;
 const CATALOG_PAGE = 500;
@@ -36,13 +36,16 @@ export function numberText(value, price = false) {
 }
 
 export function newRow(item = {}) {
-  return {product_id:null,name:'',sku:'',ean13:'',supplier_id:'',supplier_due:'',qty:'1',unit_price:'',...item,key:nextKey++};
+  return {product_id:null,name:'',sku:'',ean13:'',supplier_id:'',supplier_due:'',qty:'1',unit_price:'',details:[],questions:null,...item,key:nextKey++};
 }
 export function wizardRows(items = []) {
   const rows = items.map(newRow);
   if (rows.length < MAX_LINES) rows.push(newRow());
   return rows;
 }
+const answer = (row, label) => String((row.details || []).find(d => d.label === label)?.value ?? '');
+export const dealOf = app => { const w = app.orderWizard; return dealFor(w?.customers?.find(c => c.id === w.draft?.customer_id),app.session?.tenant?.price_groups); };
+const priced = (app, product, qty) => priceFor(product,qty,app.clock?.date,dealOf(app));
 export function rowIssue(row) {
   if (row.ean13 && !validEan13(row.ean13)) return {field:'ean13',text:/^\d{13}$/.test(row.ean13) ? 'O EAN não confere. Verifique os algarismos.' : 'O EAN tem 13 algarismos.'};
   if (!row.name?.trim()) return {field:'name',text:'Falta a designação.'};
@@ -53,13 +56,17 @@ export function rowIssue(row) {
   if (qty < committed(row)) return {field:'qty',text:`Já foram ${row.service ? 'realizadas' : 'recebidas'} ${numberText(committed(row))}. A quantidade não pode ser inferior.`};
   if (!(price >= 0 && price <= 1_000_000_000)) return {field:'unit_price',text:'Indique um PVP válido.'};
   if (row.discount_pct && !(Number(String(row.discount_pct).replace(',','.')) >= 0 && Number(String(row.discount_pct).replace(',','.')) <= 100)) return {field:'discount_pct',text:'O desconto vai de 0 a 100%.'};
+  const missing = (row.questions || []).find(q => q.required && !answer(row,q.label).trim());
+  if (missing) return {field:'ask',ask:missing.label,text:`Falta indicar: ${missing.label}.`};
+  const wrong = (row.questions || []).find(q => q.type === 'number' && answer(row,q.label).trim() && !/^\d+([.,]\d+)?$/.test(answer(row,q.label).trim()));
+  if (wrong) return {field:'ask',ask:wrong.label,text:`${wrong.label}: escreva só o número.`};
   if (!row.line_id && decimals(row.unit_price) > 2) return {field:'unit_price',text:'O PVP tem no máximo duas casas decimais.'};
   return null;
 }
-export function rowHint(row, products = [], today = '') {
+export function rowHint(row, products = [], today = '', deal = null) {
   if (!row.name?.trim()) return null;
   const product = row.product_id && products.find(p => p.id === row.product_id);
-  const right = product && priceFor(product,Number(row.qty) || 0,today);
+  const right = product && priceFor(product,Number(row.qty) || 0,today,deal);
   if (right?.price > 0 && right.price !== Number(row.unit_price || 0)) return {text:`${right.label || 'No catálogo'}: ${money(right.price)}`,restore:true};
   if (right?.label) return {text:`${right.label} · antes ${money(right.base)}`};
   return row.touched && Number(row.unit_price || 0) === 0 ? {text:'Sem PVP'} : row.stock ? {text:row.stock} : null;
@@ -82,6 +89,8 @@ export function productByCode(products, code) {
 }
 // O mesmo artigo lido duas vezes soma na linha que já existe.
 export function matchingRow(rows, row, product) {
+  // Dois artigos por medida raramente são iguais: cada um fica na sua linha.
+  if (product.questions?.length) return null;
   return rows.find(other => other !== row && isFilled(other) &&
     (product.id && other.product_id === product.id || product.ean13 && other.ean13 === product.ean13) &&
     (!product.supplier_id || !other.supplier_id || other.supplier_id === product.supplier_id)) || null;
@@ -119,6 +128,15 @@ const cell = (row, key, label, value, attrs) =>
 // Só fica presa a linha que já se moveu: recebida ou, num serviço, realizada.
 const committed = item => Number((item.service ? item.delivered_qty : item.received_qty) || 0);
 const isLocked = item => committed(item) > 0;
+// Artigo feito por medida: o que é preciso saber para o fazer, logo por baixo da linha.
+function askRow(row) {
+  if (!row.questions?.length) return '';
+  const name = i => `item_${row.key}_ask_${i}`;
+  return `<tr class="row-more row-ask"><td colspan="6"><div>${row.questions.map((q,i) => {
+    const title = html(q.label) + (q.required ? '' : ' <small>(opcional)</small>'), attrs = `data-ask="${html(q.label)}"`;
+    return q.type === 'choice' ? select(name(i),title,[['','Escolher'],...q.options.map(o => [o,o])],answer(row,q.label),attrs) : field(name(i),title,answer(row,q.label),`${attrs} maxlength="200" autocomplete="off" ${q.type === 'number' ? 'inputmode="decimal"' : ''}`);
+  }).join('')}</div></td></tr>`;
+}
 export function itemRow(app, item, index) {
   const locked = isLocked(item);
   const fixed = locked ? `readonly title="Linha já ${item.service ? 'realizada' : 'recebida'}: só pode mudar a quantidade e o PVP"` : '';
@@ -129,7 +147,7 @@ export function itemRow(app, item, index) {
     <td class="cell-price" data-label="PVP">${cell(index,'unit_price','PVP em euros',numberText(item.unit_price,true),'inputmode="decimal" maxlength="16" placeholder="0,00"')}</td>
     <td class="cell-total" data-label="Total"><strong data-line-total="${index}" data-testid="wizard-line-total-${index}">${isFilled(item) ? lineSubtotal(item) : ''}</strong></td>
     <td class="cell-actions">${glyph('order-item-more','Desconto, IVA e fornecedor','ChevronDown','','',index)}${locked ? '' : glyph('order-item-remove','Remover artigo','Trash2','','',index)}</td>
-  </tr></tbody>`;
+  </tr>${askRow(item)}</tbody>`;
 }
 const isService = (app, row) => row.service || app.orderWizard.products?.find(p => p.id === row.product_id)?.type === 'service';
 function moreRow(app, row) {
@@ -172,7 +190,8 @@ function say(text) { const status = document.getElementById('order-table-status'
 export function markIssue(app, row, issue) {
   row.touched = true;
   paint(app,row);
-  focusCell(row,issue.field);
+  if (issue.ask) { const input = bodyOf(row)?.querySelector(`[data-ask="${CSS.escape(issue.ask)}"]`); (input?.closest('label')?.querySelector('button') || input)?.focus(); }
+  else focusCell(row,issue.field);
 }
 const notes = new WeakMap();
 function paint(app, row) {
@@ -180,12 +199,13 @@ function paint(app, row) {
   if (!body) return;
   const issue = row.touched && isFilled(row) ? rowIssue(row) : null;
   const products = app?.orderWizard.products;
-  const hint = issue ? null : row.note ? {text:row.note} : products && isFilled(row) ? rowHint(row,products,app.clock?.date) : null;
+  const hint = issue ? null : row.note ? {text:row.note} : products && isFilled(row) ? rowHint(row,products,app.clock?.date,dealOf(app)) : null;
   body.classList.toggle('has-issue',Boolean(issue));
   body.classList.toggle('is-blank',!isFilled(row));
   body.querySelectorAll('[data-cell]').forEach(input => {
     if (issue?.field === input.dataset.cell) input.setAttribute('aria-invalid','true'); else input.removeAttribute('aria-invalid');
   });
+  body.querySelectorAll('[data-ask]').forEach(input => { if (issue?.ask === input.dataset.ask) input.setAttribute('aria-invalid','true'); else input.removeAttribute('aria-invalid'); });
   const note = body.querySelector('[data-row-note]');
   const content = issue ? html(issue.text) + (issue.missing ? ` ${button('order-item-code','Gerar EAN interno','','text-btn',row.key)}` : '') : hint ? html(hint.text) + (hint.restore ? ` ${button('order-item-price','Repor','','text-btn',row.key)}` : '') : '';
   // Refazer a nota a meio de um clique faria perder o botão que lá está.
@@ -194,6 +214,8 @@ function paint(app, row) {
 }
 export const repaintRow = (app, row) => paint(app,row);
 function show(row) {
+  const body = bodyOf(row), old = body?.querySelector('.row-ask');
+  old?.remove(); if (row.questions?.length) body?.firstElementChild.insertAdjacentHTML('afterend',askRow(row));
   for (const key of ['ean13','name','sku']) { const input = inputOf(row,key); if (input) input.value = row[key] || ''; }
   for (const key of ['qty','unit_price']) { const input = inputOf(row,key); if (input) input.value = numberText(row[key],key === 'unit_price'); }
   const supplier = inputOf(row,'supplier_id');
@@ -226,7 +248,7 @@ export function toggleMore(app, row, el) {
 export function restorePrice(app, row, changed) {
   const product = app.orderWizard.products.find(p => p.id === row.product_id);
   if (!product) return;
-  row.unit_price = String(priceFor(product,Number(row.qty) || 0,app.clock?.date).price); row.auto = true;
+  row.unit_price = String(priced(app,product,Number(row.qty) || 0).price); row.auto = true;
   show(row); paint(app,row); changed(); focusCell(row,'unit_price');
 }
 
@@ -234,11 +256,15 @@ export function restorePrice(app, row, changed) {
 function followPrice(app, row) {
   const product = row.auto && app.orderWizard.products.find(p => p.id === row.product_id);
   if (!product) return;
-  const next = String(priceFor(product,Number(row.qty) || 0,app.clock?.date).price);
+  const next = String(priced(app,product,Number(row.qty) || 0).price);
   if (next === row.unit_price) return;
   row.unit_price = next;
   const input = inputOf(row,'unit_price');
   if (input) input.value = numberText(next,true);
+}
+// Outro cliente, outro preço combinado: mudam só as linhas em que ninguém escreveu o preço à mão.
+export function repriceRows(app) {
+  for (const row of app.orderWizard.rows || []) { followPrice(app,row); if (bodyOf(row)) paint(app,row); }
 }
 export function addProduct(app, product, changed) {
   const row = ensureBlank(app);
@@ -247,11 +273,11 @@ export function addProduct(app, product, changed) {
   changed(); ensureBlank(app);
   return target;
 }
-function fill(row, product, today) {
+function fill(app, row, product) {
   Object.assign(row,{product_id:product.id,name:product.name,sku:product.sku || '',ean13:product.ean13 || (!row.product_id && validEan13(row.ean13) ? row.ean13 : ''),
-    supplier_id:product.supplier_id || row.supplier_id || '',service:product.type === 'service',unit_price:'',note:'',auto:true});
+    supplier_id:product.supplier_id || row.supplier_id || '',service:product.type === 'service',unit_price:'',note:'',auto:true,questions:product.questions?.length ? product.questions : null,details:row.product_id === product.id ? row.details : []});
   if (!(plain(row.qty) > 0)) row.qty = '1';
-  row.unit_price = String(product.price === null || product.price === undefined ? '' : priceFor(product,plain(row.qty),today).price);
+  row.unit_price = String(product.price === null || product.price === undefined ? '' : priced(app,product,plain(row.qty)).price);
 }
 // Devolve a linha onde o artigo ficou: a atual, ou a que já o tinha.
 function choose(app, row, product) {
@@ -270,7 +296,7 @@ function choose(app, row, product) {
     say(`${target.name}: quantidade ${numberText(target.qty)}.`);
     return target;
   }
-  fill(row,product,app.clock?.date);
+  fill(app,row,product);
   show(row); paint(app,row); ensureBlank(app);
   say(`${product.name}, ${money(product.price)}.`);
   return row;
@@ -283,10 +309,10 @@ function marked(value, words) {
   const at = low.indexOf(word);
   return `${html(text.slice(0,at))}<mark>${html(text.slice(at,at + word.length))}</mark>${html(text.slice(at + word.length))}`;
 }
-function productOptions(products, typed, id, today) {
+function productOptions(app, products, typed, id) {
   const words = (/^[\d\s]+$/.test(typed) ? typed.replace(/\s/g,'') : typed.toLowerCase().trim()).split(/\s+/);
   return products.map((p,index) => `<div class="ui-select-option" role="option" id="${id}-${index}" data-product="${index}" data-testid="${id}-${index}" aria-selected="false">
-    <span><strong>${marked(p.name,words)}</strong><small>${[p.ean13,p.sku].filter(Boolean).map(value => marked(value,words)).join(' · ')}</small></span><b>${money(priceFor(p,1,today).price)}</b></div>`).join('');
+    <span><strong>${marked(p.name,words)}</strong><small>${[p.ean13,p.sku].filter(Boolean).map(value => marked(value,words)).join(' · ')}</small></span><b>${money(priced(app,p,1).price)}</b></div>`).join('');
 }
 let menu = null;
 function closeMenu() {
@@ -309,7 +335,7 @@ function openMenu(app, input, products) {
   const panel = document.getElementById('product-options');
   if (!products.length || document.activeElement !== input) return closeMenu();
   if (menu && menu.input !== input) closeMenu();
-  panel.innerHTML = productOptions(products,input.value,'product-option',app.clock?.date);
+  panel.innerHTML = productOptions(app,products,input.value,'product-option');
   menu = {panel,input,products,active:-1};
   if (!panel.matches(':popover-open')) panel.showPopover();
   positionPopup(input,panel,'products');
@@ -353,7 +379,7 @@ function paintFinder(app) {
   const show = (products, waiting) => {
     if (finder !== state) return;
     state.products = products; state.active = -1;
-    list.innerHTML = products.length ? productOptions(products,text,'finder-option',app.clock?.date) : `<p class="finder-empty" role="status">${waiting ? 'A procurar…' : text.trim() ? 'Nenhum artigo com este EAN ou designação.' : 'O catálogo ainda não tem artigos.'}</p>`;
+    list.innerHTML = products.length ? productOptions(app,products,text,'finder-option') : `<p class="finder-empty" role="status">${waiting ? 'A procurar…' : text.trim() ? 'Nenhum artigo com este EAN ou designação.' : 'O catálogo ainda não tem artigos.'}</p>`;
     if (products.length && text.trim()) markFinder(0);
     positionPopup(state.trigger,panel,'finder');
   };
@@ -412,8 +438,10 @@ export function mountTable(app, changed) {
     return true;
   }
 
+  const answered = (row, input) => { row.details = [...(row.details || []).filter(d => d.label !== input.dataset.ask),...(input.value.trim() ? [{label:input.dataset.ask,value:input.value.trim()}] : [])]; paint(app,row); changed(); };
   root.addEventListener('input',event => {
     const input = event.target, row = rowOf(w,input), key = input.dataset?.cell;
+    if (row && input.dataset?.ask) return answered(row,input);
     if (!row || !key) return;
     row.note = '';
     if (key === 'qty' || key === 'unit_price') row[key] = parseDecimal(input.value,{price:key === 'unit_price'});
@@ -421,6 +449,7 @@ export function mountTable(app, changed) {
     else row[key] = key === 'ean13' ? input.value.replace(/\s/g,'') : input.value;
     if (key === 'ean13') {
       row.product_id = null;
+      if (row.questions) { row.questions = null; row.details = []; bodyOf(row).querySelector('.row-ask')?.remove(); }
       if (validEan13(row.ean13)) { closeMenu(); resolveCode(row); } else suggest(app,input);
     }
     if (key === 'unit_price') row.auto = false;
@@ -432,6 +461,7 @@ export function mountTable(app, changed) {
   });
   root.addEventListener('change',event => {
     const input = event.target, row = rowOf(w,input), key = input.dataset?.cell;
+    if (row && input.dataset?.ask) return answered(row,input);
     if (!row || !key) return;
     if (['supplier_id','supplier_due','vat_rate','performer_id'].includes(key)) { row[key] = input.value; changed(); }
     if (key === 'ean13' && input.value !== row.ean13) { row.ean13 = input.value.replace(/\s/g,''); row.product_id = null; if (validEan13(row.ean13)) resolveCode(row); changed(); }
@@ -502,7 +532,7 @@ export function mountTable(app, changed) {
       const row = isFilled(start) || added ? ensureBlank(app) : start;
       if (!row) break;
       const product = productByCode(w.products,line.ean13) || (named => named.length === 1 && !line.ean13 ? named[0] : null)(w.products.filter(p => fold(p.name) === fold(line.name || '')));
-      if (product) fill(row,product,app.clock?.date);
+      if (product) fill(app,row,product);
       Object.assign(row,Object.fromEntries(Object.entries(line).filter(([,value]) => value !== '')));
       if (line.unit_price) row.auto = false;
       row.touched = true; followPrice(app,row);

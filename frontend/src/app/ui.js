@@ -22,7 +22,7 @@ export const field = (name,title,value='',attrs='') =>
 export const cardTitle = (text,right='') => `<div class="card-title"><h2>${text}</h2>${right}</div>`;
 const headingContext = {
   Encomendas: ['Package','Trabalho diário'], Orçamentos: ['FileText','Trabalho diário'], Entregas: ['MapPin','Trabalho diário'], Balcão: ['Store','Trabalho diário'],
-  Contas: ['Wallet','Clientes'], 'Pós-venda': ['LifeBuoy','Clientes'], 'Encomendar para clientes': ['Truck','Catálogo e stock'], Stock: ['Box','Catálogo e stock'], Análise: ['ChartNoAxesColumn','Equipa e gestão'],
+  Pedidos: ['Inbox','Trabalho diário'], Seguimento: ['Megaphone','Clientes'], Contas: ['Wallet','Clientes'], 'Pós-venda': ['LifeBuoy','Clientes'], 'Encomendar para clientes': ['Truck','Catálogo e stock'], Stock: ['Box','Catálogo e stock'], Análise: ['ChartNoAxesColumn','Equipa e gestão'],
   Clientes: ['Contact','Clientes'], Fornecedores: ['Building2','Catálogo e stock'], Produtos: ['Tag','Catálogo e stock'],
   Equipa: ['Users','Equipa e gestão'], Definições: ['Settings','Equipa e gestão']
 };

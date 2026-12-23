@@ -44,7 +44,7 @@ dialog.tools-dialog{width:min(400px,calc(100% - 32px))}
 .make-docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .make-docs button{display:grid;grid-template-columns:1fr auto;gap:34px 8px;padding:18px;border:var(--line);border-radius:var(--r-lg);font:700 1rem/1.3 var(--big);letter-spacing:-.01em}
 .make-docs strong{order:3;grid-column:1/-1;font-weight:inherit}
-.make-docs button:last-child:nth-child(3){grid-column:1/-1;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}.make-docs button:last-child:nth-child(3) strong{order:0;grid-column:auto}
+.make-docs button:last-child:nth-child(odd){grid-column:1/-1;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}.make-docs button:last-child:nth-child(odd) strong{order:0;grid-column:auto}
 .make-docs button:hover{border-color:var(--field);background:var(--hover)}
 .make-docs .icon:last-child{color:var(--faint)}
 .make-docs .make-order{border-color:var(--red);background:var(--red);color:#fff}

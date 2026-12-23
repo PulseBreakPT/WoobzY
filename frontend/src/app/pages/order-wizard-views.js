@@ -13,7 +13,7 @@ const customerOf = w => w.customers.find(c => c.id === w.draft.customer_id);
 export function customerField(app) {
   const w = app.orderWizard, d = w.draft;
   if (w.newCustomerOpen) return `<section class="order-new-customer" data-testid="wizard-inline-customer" aria-label="Novo cliente">
-    ${field('new_customer_name','Nome do novo cliente','','maxlength="120" required')}${field('new_customer_phone','Telemóvel','','type="tel" maxlength="32"')}${field('new_customer_email','Email','','type="email" maxlength="120"')}
+    ${field('new_customer_name','Nome do novo cliente',w.newCustomer?.name || '','maxlength="120" required')}${field('new_customer_phone','Telemóvel',w.newCustomer?.phone || '','type="tel" maxlength="32"')}${field('new_customer_email','Email',w.newCustomer?.email || '','type="email" maxlength="120"')}
     <p class="field-help">Indique o telemóvel, o email ou ambos.</p>
     <div class="actions">${button('order-customer-toggle','Cancelar','','text-btn')}${button('order-customer-create','Guardar cliente','Check','secondary')}</div></section>`;
   return `${select('customer_id','Cliente',blankChoice(w.customers,d.id ? 'Sem cliente' : 'Escolher cliente'),d.customer_id,'data-change="order-customer"')}
@@ -111,7 +111,7 @@ export function reviewView(app) {
   const when = d.due_date ? `${d.due_date.split('-').reverse().join('/')}${!w.quote && deliveryWindowLabel(d) ? ', ' + deliveryWindowLabel(d) : ''}` : 'Sem prazo definido';
   return `<div class="review-pair">${block(0,'Cliente',`<p><strong>${html(customer?.name || 'Sem cliente')}</strong></p>${name && name !== customer?.name ? `<p>${html(name)}</p>` : ''}<p>${html(reach)}</p>`)}
     ${block(2,'Entrega',`<p><strong>${d.delivery_required ? 'Entrega ao cliente' : 'Levantamento'}</strong></p>${d.delivery_required ? `<p>${html(d.delivery_address)}</p>` : ''}<p>${html(when)}</p>`)}</div>
-    ${block(1,'Artigos',`<ul class="review-lines">${d.items.map(item => `<li><span><strong>${html(item.name)}</strong><small>${html(item.ean13)}</small></span><span>${quantity(item.qty)} × ${money(item.unit_price)}</span><b>${lineSubtotal(item)}</b></li>`).join('')}</ul>
+    ${block(1,'Artigos',`<ul class="review-lines">${d.items.map(item => `<li><span><strong>${html(item.name)}</strong><small>${html([item.ean13,...(item.details || []).map(d => `${d.label}: ${d.value}`)].join(' · '))}</small></span><span>${quantity(item.qty)} × ${money(item.unit_price)}</span><b>${lineSubtotal(item)}</b></li>`).join('')}</ul>
       <p class="review-total"><span>Total${Number(d.discount_pct) > 0 ? ` com ${quantity(String(d.discount_pct).replace(',','.'))}% de desconto` : ''}</span><b>${amount.valid ? money(amount.value) : '—'}</b></p>`)}`;
 }
 export function footerActions(app) {

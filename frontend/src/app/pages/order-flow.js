@@ -3,6 +3,7 @@ import {api, query} from '../api.js';
 import {badge, button, field, glyph, html, icon, select} from '../ui.js';
 import {dateTime, quantity, orderClient, orderGoods} from '../model.js';
 import {checkbox, form, recordList, textarea, textField} from './shared.js';
+import {clientNotices} from './order-client.js';
 import {cents, day, euro, facts, moneyField, note, quantityLines, readQuantities, uid} from './kit.js';
 
 export const DESTINATIONS = [['stock','Ficam em stock'],['supplier','Voltam ao fornecedor'],['loss','São perda']];
@@ -21,7 +22,7 @@ async function finish(app, text, path = '') { app.flow = null; app.dismiss(); if
 const settlementFields = (paid, creditable) => paid > 0 ? `<fieldset><legend>Valor já pago: ${euro(paid)}</legend><div class="form-grid">${select('settlement','O que devolver',[['refund','Reembolsar'],...(creditable ? [['credit','Guardar em crédito do cliente']] : [])],'refund')}${select('method','Meio do reembolso',METHODS,'transfer')}</div><p class="field-help">O Cais regista o movimento. O dinheiro é devolvido por ti.</p></fieldset>` : '';
 
 export function flowNotices(app) {
-  const o = order(app), can = live(app), list = [];
+  const o = order(app), can = live(app), list = clientNotices(app);
   if (o.is_closed) return '';
   if (o.approval?.state === 'pending') list.push(note('red','A aguardar aprovação',[...(o.approval.reasons || []),o.approval.note ? `Resposta: ${o.approval.note}` : ''].filter(Boolean).join(' '),can && app.orderDetail.can_approve ? button('flow-approve','Decidir','Check','primary') : ''));
   if (o.deposit_missing_cents > 0) list.push(note('amber',`Falta o sinal de ${euro(o.deposit_missing_cents)}`,'A encomenda só avança para entrega depois de recebido.',can && app.can('payment:manage') ? button('payment-new','Registar pagamento','Plus','secondary','payment') : ''));

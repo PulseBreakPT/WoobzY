@@ -52,8 +52,8 @@ export function planView(app) {
     const habits = [c.preferences?.channel === 'none' ? 'Não quer receber avisos' : c.preferences?.channel && `Prefere contacto por ${PREFERENCES[c.preferences.channel] || c.preferences.channel}`,c.preferences?.hours && `horário: ${c.preferences.hours}`].filter(Boolean).join(' · ');
     if (habits) out.push(`<p class="field-help">${html(habits)}</p>`);
   }
-  if (plan?.suggested_due && d.items.length && (!d.due_date || d.due_date < plan.suggested_due) && plan.suggested_due > app.clock.date)
-    out.push(note(d.due_date ? 'amber' : 'blue',d.due_date ? `Os artigos só chegam a ${day(plan.suggested_due)}` : `Prazo sugerido: ${day(plan.suggested_due)}`,d.due_date ? 'O prazo escolhido é anterior à chegada prevista.' : 'Calculado com o stock e o prazo habitual dos fornecedores.',button('order-use-date',d.due_date ? 'Mudar prazo' : 'Usar','CalendarDays','secondary',plan.suggested_due)));
+  if (plan?.suggested_due && d.items.length && (!d.due_date || d.due_date < plan.suggested_due) && (plan.suggested_due > app.clock.date || !d.due_date))
+    out.push(note(d.due_date ? 'amber' : 'blue',d.due_date ? `Só conseguimos a ${day(plan.suggested_due)}` : `Prazo sugerido: ${day(plan.suggested_due)}`,plan.due_reasons?.length ? plan.due_reasons.join(' ') : 'Calculado com o stock e o prazo habitual dos fornecedores.',button('order-use-date',d.due_date ? 'Mudar prazo' : 'Usar','CalendarDays','secondary',plan.suggested_due)));
   if (plan?.can_use_stock) out.push(`<label class="check-line"><input type="checkbox" name="use_stock" ${d.use_stock ? 'checked' : ''} data-change="order-live" data-testid="input-use_stock">Reservar já o que há em stock</label>`);
   if (plan?.zone && !d.items.some(item => item.shipping)) out.push(note('blue',plan.zone.fee_cents ? `Portes da zona ${plan.zone.name}: ${euro(plan.zone.fee_cents)}` : `Zona ${plan.zone.name}: portes grátis`,'',plan.zone.fee_cents ? button('order-add-shipping','Juntar portes','Plus','secondary',plan.zone.fee_cents) : ''));
   return out.join('');

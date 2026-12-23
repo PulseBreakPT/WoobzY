@@ -25,6 +25,7 @@ O modo de demonstração requer HTTPS e apenas `CAIS_DEMO_KEY` no alojamento, um
 - **Stock:** só é ligado quando o MongoDB aceita transações (replica set, como no Atlas). Num servidor isolado, o resto da aplicação funciona e o módulo Stock explica porque está desligado.
 - **Email automático:** opcional. Definir `SMTP_HOST` e `SMTP_FROM` (e, se necessário, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`) e ligar em Definições → Regras. Sem isto, os avisos ficam preparados em Entregas → Avisos para envio manual. Os SMS são sempre abertos no telemóvel de quem envia.
 - **Pagamentos, faturação e mapa:** opcionais. As variáveis e as regras estão em [docs/VENDER-E-GERIR.md](docs/VENDER-E-GERIR.md).
+- **Pedidos, seguimento de clientes, campanhas e vales:** ver [docs/PEDIDOS-E-CLIENTES.md](docs/PEDIDOS-E-CLIENTES.md).
 
 O plano gratuito de alojamento pode suspender a API quando está inativa; tarefas recorrentes não são garantidas 24/7 nesse plano.
 

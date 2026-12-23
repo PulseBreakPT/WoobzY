@@ -62,6 +62,28 @@ def customer_fields(body, doc):
         doc["credit_limit_cents"] = number(body["credit_limit_cents"], "Limite de crédito", high=1e12, whole=True)
     if "discount_pct" in body:
         doc["discount_pct"] = number(body["discount_pct"], "Desconto", high=100)
+    if "price_group" in body:
+        doc["price_group"] = words(body["price_group"], 64, "Grupo de preços") or None
+    if "referred_by" in body:
+        doc["referred_by"] = words(body["referred_by"], 64, "Recomendado por") or None
+    if "prices" in body:
+        out = []
+        for row in rows(body["prices"], 200, "Preços deste cliente"):
+            price = number(row.get("price"), "Preço do cliente")
+            if price is None or not row.get("product_id"):
+                bad("Cada preço do cliente precisa do artigo e do valor.")
+            out.append({"product_id": words(row["product_id"], 64, "Artigo"), "price": price})
+        doc["prices"] = out
+    if "dates" in body:
+        out = []
+        for row in rows(body["dates"], 20, "Datas importantes"):
+            label = words(row.get("label"), 60, "Nome da data")
+            if not label or not valid_date(row.get("date")):
+                bad("Cada data importante precisa de nome e de dia.")
+            out.append({"label": label, "date": row["date"], "yearly": row.get("yearly") is True, "notice_days": number(row.get("notice_days"), "Avisar antes", high=90, whole=True) or 0})
+        if len({x["label"].casefold() for x in out}) != len(out):
+            bad("Há datas com o mesmo nome.")
+        doc["dates"] = out
     if "preferences" in body:
         raw = body["preferences"] or {}
         if not isinstance(raw, dict):
@@ -106,6 +128,22 @@ async def product_fields(p, body, doc, own_id=None):
                 bad("Cada promoção precisa do preço e de datas certas.")
             out.append({"name": words(row.get("name"), 60, "Nome da promoção"), "price": price, "from": start, "to": end})
         doc["promotions"] = sorted(out, key=lambda x: (x["from"] or "", x["to"] or "9999"))
+    if "questions" in body:
+        out = []
+        for row in rows(body["questions"], 12, "Perguntas"):
+            label, kind = words(row.get("label"), 60, "Pergunta"), row.get("type") or "text"
+            options = [words(x, 60, "Opção") for x in row.get("options") or []] if isinstance(row.get("options") or [], list) else None
+            if not label or kind not in ("text", "number", "choice") or options is None or len(options) > 30:
+                bad("Cada pergunta precisa do nome e do tipo de resposta.")
+            options = list(dict.fromkeys(x for x in options if x))
+            if kind == "choice" and len(options) < 2:
+                bad(f"«{label}»: indique pelo menos duas opções.")
+            out.append({"label": label, "type": kind, "options": options if kind == "choice" else [], "required": row.get("required") is True})
+        if len({x["label"].casefold() for x in out}) != len(out):
+            bad("Há perguntas repetidas.")
+        doc["questions"] = out
+    if "make_days" in body:
+        doc["make_days"] = number(body["make_days"], "Dias para fazer", high=365, whole=True)
     if "warranty_months" in body:
         doc["warranty_months"] = number(body["warranty_months"], "Garantia", high=600, whole=True)
     if "related" in body:

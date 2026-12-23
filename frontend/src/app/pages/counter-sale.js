@@ -2,7 +2,7 @@
 import {api, query} from '../api.js';
 import {badge, button, empty, glyph, html, icon, pageHeading, select} from '../ui.js';
 import {money, quantity} from '../model.js';
-import {priceFor} from '../pricing.js';
+import {dealFor, priceFor} from '../pricing.js';
 import {cameraAvailable, openScanner} from '../scanner.js';
 import {printSheet} from '../print.js';
 import {decimal, euro, cents, note, uid} from './kit.js';
@@ -10,18 +10,19 @@ import {numberText, productByCode, searchProducts} from './order-item-table.js';
 import {validEan13} from './order-ean-reader.js';
 
 const METHODS = [['cash','Numerário','Banknote'],['card','Cartão','CreditCard'],['mbway','MB Way','Smartphone'],['transfer','Transferência','Send']];
-const fresh = () => ({lines:[],customer:'',method:'cash',discount:0,received:'',request:uid(),related:[],force:false,done:null,problem:''});
+const fresh = () => ({lines:[],customer:'',method:'cash',discount:0,received:'',voucher:'',request:uid(),related:[],force:false,done:null,problem:''});
 const sale = app => app.sale ||= fresh();
 const places = app => { const {tenant,user,role} = app.session, all = tenant.locations || []; return role === 'member' && user.location_ids?.length ? all.filter(l => user.location_ids.includes(l.id)) : all; };
 const products = app => app.cache.products || [];
-const priced = (app, line) => priceFor(line.product,line.qty,app.clock.date);
+const saleDeal = app => dealFor((app.cache.customers || []).find(c => c.id === sale(app).customer),app.session.tenant.price_groups);
+const priced = (app, line) => priceFor(line.product,line.qty,app.clock.date,saleDeal(app));
 const gross = (app, line) => Math.round(priced(app,line).price * line.qty * 100);
-export function saleTotals(lines, discount, today) {
-  const sum = lines.reduce((total,line) => total + Math.round(priceFor(line.product,line.qty,today).price * line.qty * 100),0);
-  const saved = lines.reduce((total,line) => { const p = priceFor(line.product,line.qty,today); return total + Math.round((p.base - p.price) * line.qty * 100); },0);
+export function saleTotals(lines, discount, today, deal = null) {
+  const sum = lines.reduce((total,line) => total + Math.round(priceFor(line.product,line.qty,today,deal).price * line.qty * 100),0);
+  const saved = lines.reduce((total,line) => { const p = priceFor(line.product,line.qty,today,deal); return total + Math.round((p.base - p.price) * line.qty * 100); },0);
   return {sum,saved,total:Math.round(sum * (1 - (Number(discount) || 0) / 100))};
 }
-const totals = app => saleTotals(sale(app).lines,sale(app).discount,app.clock.date);
+const totals = app => saleTotals(sale(app).lines,sale(app).discount,app.clock.date,saleDeal(app));
 
 function add(app, product, qty = 1) {
   const s = sale(app), line = s.lines.find(x => x.product.id === product.id);
@@ -58,6 +59,7 @@ function lineRow(app, line) {
 }
 export function changeDue(received, total) { try { const value = cents(received); return value === null ? null : value - total; } catch { return null; } }
 function changeText(app) {
+  if (sale(app).voucher.trim()) return 'O troco aparece depois de descontar o vale.';
   const due = changeDue(sale(app).received,totals(app).total);
   return due === null ? '' : due >= 0 ? `Troco <strong>${euro(due)}</strong>` : `Faltam <strong>${euro(-due)}</strong>`;
 }
@@ -69,9 +71,9 @@ function receipt(app, order) {
     ${order.discount_pct ? `<tr><td>Desconto</td><td>${quantity(order.discount_pct)}%</td></tr>` : ''}<tr class="receipt-total"><td>Total</td><td>${money(order.total)}</td></tr></table>
     <p>Talão de conferência. Não serve de fatura.</p></div>`;
 }
-function doneView(app, {order,change,method}) {
+function doneView(app, {order,change,method,gift}) {
   return `<section class="sale-done" data-testid="sale-done"><span class="sale-tick">${icon('Check',34)}</span><h2>Venda concluída</h2>
-    <p class="sale-done-total">${money(order.total)}</p><p>${html(order.number)} · ${html(method)}</p>
+    <p class="sale-done-total">${money(order.total)}</p><p>${html(order.number)} · ${gift ? `Vale ${euro(gift)}${Math.round(order.total * 100) > gift ? ` · ${html(method)} ${euro(Math.round(order.total * 100) - gift)}` : ''}` : html(method)}</p>
     ${change > 0 ? `<p class="sale-change">Troco <strong>${euro(change)}</strong></p>` : ''}
     <div class="heading-actions">${button('sale-new','Nova venda','Plus','primary','','','autofocus')}${button('sale-receipt','Talão','Printer','secondary')}${button('go','Ver encomenda','ArrowUpRight','text-btn','encomendas/' + order.id)}</div></section>`;
 }
@@ -97,6 +99,7 @@ function view(app) {
       ${many.length > 1 ? select('place','Estabelecimento',many.map(l => [l.id,l.name]),s.place || many[0].id,'data-change="sale-set"') : ''}
       <fieldset class="pay-methods"><legend>Como paga</legend>${methods.map(([key,title,symbol]) => `<label class="pay-method"><input type="radio" name="method" value="${key}" ${key === s.method ? 'checked' : ''} data-change="sale-set">${icon(symbol)}<span>${html(title)}</span></label>`).join('')}</fieldset>
       ${s.method === 'cash' ? `<div class="cash-line"><label>Valor entregue (€)<input name="received" value="${html(s.received)}" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Certo" data-input="sale-received" data-testid="sale-received"></label><p id="sale-change" class="sale-change" role="status">${changeText(app)}</p></div>` : ''}
+      <details class="other-details" ${s.voucher ? 'open' : ''}><summary>Tem um vale? ${icon('ChevronDown',16)}</summary><label>Código do vale<input name="voucher" value="${html(s.voucher)}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345" data-change="sale-set" data-testid="sale-voucher"></label><p class="field-help">Desconta o saldo do vale. O resto é pago pelo meio escolhido acima.</p></details>
       ${s.problem ? note('amber',s.problem,'',s.force === null ? button('sale-force','Vender na mesma','Check','secondary') : '') : ''}
       <p class="form-error" role="alert"></p>
       <button class="btn primary sale-pay" type="submit" ${s.lines.length ? '' : 'disabled'} data-testid="sale-submit">${icon('Check')}${s.method === 'account' ? 'Entregar e pôr em conta' : 'Receber e entregar'}</button>
@@ -137,7 +140,7 @@ export default {
   inputs: {
     'sale-find'(app,el) {
       const s = sale(app), text = el.value.trim(), box = document.getElementById('sale-results');
-      const paint = rows => { s.found = rows; box.innerHTML = rows.map(p => `<button type="button" role="option" data-act="sale-add" data-value="${html(p.id)}" data-testid="sale-found-${html(p.id)}"><span><strong>${html(p.name)}</strong><small>${html([p.ean13,p.sku].filter(Boolean).join(' · '))}</small></span><b>${money(priceFor(p,1,app.clock.date).price)}</b></button>`).join('') || (text.length > 1 && !/^\d+$/.test(text) ? '<p role="status">Nenhum artigo com este nome.</p>' : ''); };
+      const paint = rows => { s.found = rows; box.innerHTML = rows.map(p => `<button type="button" role="option" data-act="sale-add" data-value="${html(p.id)}" data-testid="sale-found-${html(p.id)}"><span><strong>${html(p.name)}</strong><small>${html([p.ean13,p.sku].filter(Boolean).join(' · '))}</small></span><b>${money(priceFor(p,1,app.clock.date,saleDeal(app)).price)}</b></button>`).join('') || (text.length > 1 && !/^\d+$/.test(text) ? '<p role="status">Nenhum artigo com este nome.</p>' : ''); };
       paint(text.length > 1 ? searchProducts(products(app),text,6) : []);
       clearTimeout(s.search);
       if (text.length > 2 && products(app).length >= 500) s.search = setTimeout(async () => { try { const {items} = await api('/products' + query({q:text,limit:6})); if (el.isConnected && el.value.trim() === text) paint(items); } catch { /* fica o que já está à vista */ } },220);
@@ -176,12 +179,13 @@ export default {
     async 'sale-finish'(app,el,data) {
       const s = sale(app), t = totals(app), change = s.method === 'cash' ? changeDue(s.received,t.total) : null;
       if (!s.lines.length) throw new Error('Leia pelo menos um artigo.');
-      if (change !== null && change < 0) throw new Error(`O valor entregue não chega. Faltam ${euro(-change)}.`);
-      const body = {lines:s.lines.map(x => ({product_id:x.product.id,qty:x.qty})),customer_id:s.customer || null,location_id:data.place || null,method:s.method,discount_pct:s.discount,expected_total_cents:t.total,sell_without_stock:s.force === true,request_id:s.request};
+      if (!s.voucher.trim() && change !== null && change < 0) throw new Error(`O valor entregue não chega. Faltam ${euro(-change)}.`);
+      const body = {lines:s.lines.map(x => ({product_id:x.product.id,qty:x.qty})),customer_id:s.customer || null,location_id:data.place || null,method:s.method,discount_pct:s.discount,expected_total_cents:t.total,sell_without_stock:s.force === true,request_id:s.request,...(s.voucher.trim() ? {voucher:s.voucher.trim()} : {})};
       try {
         const order = await api('/sales',{method:'POST',body});
         app.invalidate('customers');
-        s.done = {order,change,method:{cash:'Numerário',card:'Cartão',mbway:'MB Way',transfer:'Transferência',credit:'Crédito do cliente',account:'Em conta'}[s.method]};
+        const gift = order.voucher_cents || 0, back = s.method === 'cash' && gift ? changeDue(s.received,t.total - gift) : change;
+        s.done = {order,gift,change:back,method:{cash:'Numerário',card:'Cartão',mbway:'MB Way',transfer:'Transferência',credit:'Crédito do cliente',account:'Em conta'}[s.method]};
         app.render(); document.querySelector('[data-testid=sale-new]')?.focus();
         app.lookup('customers').catch(() => {});
       } catch (error) {

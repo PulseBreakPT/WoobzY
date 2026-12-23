@@ -11,12 +11,12 @@ from core import new_id, now_iso
 from fulfil import add_credit, available, lines_of, parts, products_of, r3, save_order, settle_items, shift_line, stamp_reception, today
 from planning import points_earned
 from policy import approver, limit, policy
-from pricing import price_for
+from pricing import deal_for, price_for
 from routes_orders import ItemIn, OrderIn, _apply_status, _create_order, add_event, completion_problem, completion_statuses, decorate, load_order
 from uow import atomic, stock_enabled
 
 router = APIRouter(prefix="/api")
-METHODS = {"cash": "numerário", "card": "cartão", "transfer": "transferência", "mbway": "MB Way", "multibanco": "Multibanco", "other": "outro meio", "credit": "crédito do cliente", "account": "conta do cliente"}
+METHODS = {"cash": "numerário", "card": "cartão", "transfer": "transferência", "mbway": "MB Way", "multibanco": "Multibanco", "other": "outro meio", "credit": "crédito do cliente", "voucher": "vale", "account": "conta do cliente"}
 
 
 class SaleLine(BaseModel):
@@ -33,6 +33,7 @@ class SaleIn(BaseModel):
     expected_total_cents: int = Field(ge=0, le=1_000_000_000_000)
     sell_without_stock: bool = False
     request_id: str = Field(min_length=16, max_length=64)
+    voucher: str = Field("", max_length=12)
 
 
 @router.post("/sales", status_code=201)
@@ -54,13 +55,13 @@ async def sell(body: SaleIn, p: Principal = Depends(require("order:create"))):
         raise HTTPException(422, "Escolha o cliente para usar esta forma de pagamento.")
     if body.method == "account" and not customer.get("payment_terms_days") and not approver(p):
         raise HTTPException(403, "Este cliente não tem prazo de pagamento combinado. Peça a um gestor.")
-    now, items = today(p), []
+    now, items, deal = today(p), [], deal_for(customer, p.tenant.get("price_groups"))
     for line in body.lines:
         product = catalog.get(line.product_id)
         if not product or product.get("discontinued"):
             raise HTTPException(422, "Um dos artigos já não está à venda. Atualize o catálogo.")
         items.append(ItemIn(product_id=product["id"], name=product["name"], sku=product.get("sku") or "", ean13=product.get("ean13") or "",
-                            qty=line.qty, unit_price=price_for(product, line.qty, now)["price"]))
+                            qty=line.qty, unit_price=price_for(product, line.qty, now, deal)["price"]))
     ceiling = limit(p, "discount_pct")
     if ceiling is not None and body.discount_pct > max(ceiling, float((customer or {}).get("discount_pct") or 0)):
         raise HTTPException(403, f"O seu limite de desconto é {ceiling:g}%. Peça a um gestor.")
@@ -94,10 +95,16 @@ async def sell(body: SaleIn, p: Principal = Depends(require("order:create"))):
             stamp_reception(p, line, 0)
         await shift_line(p, order, line, line["qty"], line["qty"], product=product, note="Venda ao balcão")
     changes, push = {**settle_items(order, lines), "counter_sale": True}, {}
+    if total and body.voucher.strip():
+        from routes_relations import take_voucher
+        gift, code = await take_voucher(p, body.voucher, total, order)
+        order = await save_order(p, order, {"paid_cents": gift, "voucher_cents": gift}, scope=False, push={"payment_movements": {
+            "id": new_id(), "kind": "payment", "purpose": "standard", "amount_cents": gift, "method": "voucher", "reference": "Vale " + code, "at": now_iso(), "by": p.name}})
+        total -= gift
     if total and body.method != "account":
         if body.method == "credit":
             await add_credit(p, body.customer_id, -total, f"Usado em {order['number']}", order["id"])
-        changes["paid_cents"] = total
+        changes["paid_cents"] = order.get("paid_cents", 0) + total
         push["payment_movements"] = {"id": new_id(), "kind": "payment", "purpose": "standard", "amount_cents": total, "method": body.method,
                                      "reference": "Venda ao balcão", "at": now_iso(), "by": p.name}
     order = await save_order(p, order, changes, push=push, scope=False)

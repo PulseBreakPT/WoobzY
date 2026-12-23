@@ -5,9 +5,10 @@ import {changeContactHistoryView,customerContactHistory} from './customer-contac
 import {dateTime, fold, initials, money} from '../model.js';
 import {entryActions, entryChanges, openEntries, saveEntries} from './catalog-table.js';
 import {customerSummary, extraFields, extraPayload, mergeForm, priceHistory} from './catalog-fields.js';
-import {buyTabs} from './kit.js';
+import {buyTabs, cents, moneyField} from './kit.js';
+import {customerTools} from './customer-tools.js';
 import {openOrderEditor} from './order-editor.js';
-import {blankChoice, form, pager, recordList, textarea, textField} from './shared.js';
+import {blankChoice, checkbox, form, pager, recordList, textarea, textField} from './shared.js';
 
 const specs = {
   clientes: {kind: 'customers', title: 'Clientes', singular: 'cliente', icon: 'Contact', create: 'customer:create'},
@@ -25,18 +26,18 @@ const state = (app, key) => (app.catalog ??= {})[key] ??= {q: '', offset: 0, ite
 const MAX_CONTACTS = 20;
 const contactFields = row => `<div class="form-grid">${field('email','Email',row.email,'type="email" maxlength="120" autocomplete="email"')}${field('phone','Telemóvel / telefone',row.phone,'type="tel" maxlength="32" autocomplete="tel"')}</div>`;
 
-export function namedContact(row,index,writable=true) {
+export function namedContact(row,index,writable=true,company=false) {
   return `<fieldset data-named-contact="${index}"><legend>Contacto adicional</legend><div class="form-grid">
     ${textField('extra_'+index+'_name','Nome do contacto',row.name,120,true)}
     ${field('extra_'+index+'_email','Email',row.email,'type="email" maxlength="120"')}
     ${field('extra_'+index+'_phone','Telemóvel / telefone',row.phone,'type="tel" maxlength="32"')}
-    </div>${writable ? button('catalog-contact-remove','Remover contacto','X','text-btn') : ''}</fieldset>`;
+    </div>${company ? `<div class="form-grid contact-powers">${textField('extra_'+index+'_role','Função',row.role,60)}${moneyField('extra_'+index+'_limit','Limite por encomenda (€)',row.limit_cents)}</div>${checkbox('extra_'+index+'_orders','Pode pedir em nome da empresa',row.orders !== false)}${checkbox('extra_'+index+'_approves','Autoriza as encomendas dos outros',row.approves)}` : ''}${writable ? button('catalog-contact-remove','Remover contacto','X','text-btn') : ''}</fieldset>`;
 }
 
-function namedContacts(row,writable,enabled) {
+function namedContacts(row,writable,enabled,company=false) {
   const entries = Array.isArray(row.contacts) ? row.contacts.slice(0,MAX_CONTACTS) : [];
   return `<fieldset data-company-contacts ${enabled?'':'hidden disabled'}><legend>Contactos adicionais</legend>
-    <div data-contact-list data-next="${entries.length}">${entries.map((person,index)=>namedContact(person,index,writable)).join('')}</div>
+    <div data-contact-list data-next="${entries.length}">${entries.map((person,index)=>namedContact(person,index,writable,company)).join('')}</div>
     ${writable?button('catalog-contact-add','Adicionar contacto','Plus','secondary','','',entries.length===MAX_CONTACTS?'disabled':''):''}</fieldset>`;
 }
 
@@ -49,7 +50,7 @@ function clientFields(row,writable) {
     <fieldset class="choice-row"><legend>Cliente empresa?</legend>${types.map(([key,title])=>`<label class="check-line"><input type="radio" name="company_type" value="${key}" ${kind===key?'checked':''} data-change="catalog-customer-kind">${title}</label>`).join('')}</fieldset>
     <div class="form-grid">${textField('first_name','Primeiro nome',row.first_name,120)}${textField('last_name','Último nome',row.last_name,120)}</div>
     <fieldset data-company-fields ${company?'':'hidden disabled'}><legend>Empresa</legend>${textField('company_name','Nome da empresa',row.company_name,120,true)}</fieldset>
-    <fieldset><legend>Contacto principal</legend>${contactFields(row)}</fieldset>${namedContacts(row,writable,company)}`;
+    <fieldset><legend>Contacto principal</legend>${contactFields(row)}</fieldset>${namedContacts(row,writable,company,true)}`;
 }
 
 export function catalogueContactPayload(form,data,kind) {
@@ -62,6 +63,7 @@ export function catalogueContactPayload(form,data,kind) {
     const prefix='extra_'+row.dataset.namedContact+'_';
     const record=Object.fromEntries(['name','email','phone'].map(key=>[key,String(data[prefix+key]||'').trim()]));
     if (!record.name || !(record.email || record.phone)) throw new Error('Indique o nome e um contacto (email ou telefone) em cada linha.');
+    if (kind==='customers') Object.assign(record,{role:String(data[prefix+'role']||'').trim(),limit_cents:cents(data[prefix+'limit'],'Limite por encomenda'),orders:data[prefix+'orders']==='on',approves:data[prefix+'approves']==='on'});
     return record;
   }) : [];
   return payload;
@@ -71,7 +73,7 @@ async function editor(app, page, id = '') {
   const spec = specs[page], row = state(app, page).items.find(r => r.id === id) || {};
   if (id && !row.id) throw new Error('Registo não encontrado nesta página.');
   const writable = id ? app.can('catalog:write') : app.can(spec.create);
-  const [suppliers,products,categories,summary] = await Promise.all([page==='produtos'?app.lookup('suppliers'):[],page==='produtos'?app.lookup('products'):[],
+  const [suppliers,products,categories,summary] = await Promise.all([page==='produtos'?app.lookup('suppliers'):[],['produtos','clientes'].includes(page)?app.lookup('products'):[],
     page==='produtos'||page==='servicos'?api('/product-categories').then(d=>d.items.map(c=>c.name),()=>[]):[],page==='clientes'&&id?api('/customers/'+encodeURIComponent(id)+'/summary').catch(()=>null):null]);
   let content = page==='clientes' ? clientFields(row,writable) : textField('name', page==='fornecedores'?'Nome da empresa':'Nome', row.name, 120, true);
   if (page === 'servicos') content += `<div class="form-grid">${field('ean13','EAN',row.ean13,'inputmode="numeric" pattern="[0-9]{13}" maxlength="13" placeholder="Automático"')}${textField('sku','Referência',row.sku,40)}${textField('unit','Unidade',row.unit,20)}${field('price','PVP (€)',row.price ?? 0,'type="number" min="0" step="0.01" max="1000000000"')}</div>`;
@@ -81,9 +83,9 @@ async function editor(app, page, id = '') {
     if (page==='fornecedores') content += `<fieldset><legend>Contacto geral</legend>${textField('contact_person','Nome da pessoa de contacto',row.contact_person,80)}${contactFields(row)}</fieldset>${namedContacts(row,writable,true)}`;
     content += `<div class="form-grid">${textField('tax_id','NIF',row.tax_id,20)}${page==='clientes'&&(row.addresses?.length||row.address) ? '' : textField('address','Morada',row.address,200)}</div>`;
   }
-  content += extraFields(app,page,row,{suppliers,products:products.filter(p=>p.type!=='service'),categories}) + textarea('notes', 'Notas', row.notes, 1000);
+  content += extraFields(app,page,row,{suppliers,customers:page==='clientes'?await app.lookup('customers'):[],products:products.filter(p=>p.type!=='service'),categories}) + textarea('notes', 'Notas', row.notes, 1000);
   app.catalogEditor = {page, id,row,version:row.updated_at ?? null};
-  if (summary) content = customerSummary(app,row,summary) + content;
+  if (summary) content = customerSummary(app,row,summary,customerTools(app,row)) + content;
   const extra=[];
   if (id && writable) extra.push(button('catalog-archive',row.archived||row.discontinued?'Reativar':page==='produtos'||page==='servicos'?'Descontinuar':'Arquivar','Box','secondary',page,id));
   if (page==='clientes' && id && app.can('catalog:delete')) extra.push(button('catalog-merge','Juntar repetido','Users','secondary','',id));
@@ -92,6 +94,7 @@ async function editor(app, page, id = '') {
   if (page==='clientes' && id && app.can('catalog:write')) content+=button('consent-open','Consentimentos','ShieldCheck','secondary',id);
   if (page==='clientes' && id && app.can('catalog:export')) content+=button('privacy-export','Exportar dados do cliente','Download','secondary',id);
   if (page==='clientes' && id && app.can('order:read')) content+=button('client-area','Área do cliente','Eye','secondary','customer',id);
+  if (page==='clientes' && id && app.can('settings:manage') && !row.anonymised_at) extra.push(button('customer-forget','Apagar dados pessoais','Trash2','secondary','',id));
   if (extra.length) content+=`<div class="heading-actions sheet-actions">${extra.join('')}</div>`;
   app.pop(`${id ? 'Ficha de' : 'Novo'} ${spec.singular}`, writable ? form('catalog-save', content) : `<fieldset disabled>${content}</fieldset>`,'record-dialog');
 }
@@ -248,7 +251,7 @@ export default {
         const form=el.closest('#catalog-save'), group=el.closest('[data-company-contacts]'), list=group?.querySelector('[data-contact-list]');
         if (!form || !list || group.disabled || list.children.length>=MAX_CONTACTS) return;
         const i=Number(list.dataset.next);
-        list.insertAdjacentHTML('beforeend',namedContact({},i)); list.dataset.next=String(i+1);
+        list.insertAdjacentHTML('beforeend',namedContact({},i,true,app.catalogEditor?.page==='clientes')); list.dataset.next=String(i+1);
         el.disabled=list.children.length>=MAX_CONTACTS;
         list.lastElementChild.querySelector('input').focus();
         form.dispatchEvent(new Event('input',{bubbles:true}));

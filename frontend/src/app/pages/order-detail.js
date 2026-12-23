@@ -18,6 +18,7 @@ import {hasPreparation, preparationLines} from './order-preparation.js';
 import {filterOrderLines,lineFilterBar} from './order-line-filter.js';
 import {flowNotices,flowTools,moneySection,movesSection,taskSection} from './order-flow.js';
 import {shipmentSection} from './shipments.js';
+import {approvalSection,clientTools,detailList,planSection} from './order-client.js';
 
 function quantityMeter(label, value, total) {
   const count = quantity(value || 0) + ' / ' + quantity(total);
@@ -42,13 +43,14 @@ function itemDetails(app, item, i, stats) {
     done>=qty ? [out,'green'] : received>=qty ? ['Disponível','green'] : received>done ? ['Disponível em parte','amber'] : ['Por receber','amber'];
   return `<details class="record-row item-row" data-testid="order-item-${i}"><summary class="item-grid">
     <span class="item-info"><strong>${html(item.name)}</strong>
-      <small>${html([item.ean13 || item.sku,item.supplier_name || (item.service ? 'Serviço' : '')].filter(Boolean).join(' · '))}${item.from_stock_qty>0 ? ` · ${quantity(item.from_stock_qty)} do stock` : ''}</small></span>
+      <small>${html([item.ean13 || item.sku,item.supplier_name || (item.service ? 'Serviço' : '')].filter(Boolean).join(' · '))}${item.from_stock_qty>0 ? ` · ${quantity(item.from_stock_qty)} do stock` : ''}${item.details?.length ? ` · ${html(item.details.map(d => d.value).join(', '))}` : ''}</small></span>
     <span class="item-qty"><b>${quantity(item.qty)}</b><i> × ${money(item.unit_price)}</i></span>
     <span class="item-unit">${money(item.unit_price)}${item.discount_pct>0 ? `<small>−${quantity(item.discount_pct)}%</small>` : ''}</span>
     <strong class="item-price">${lineSubtotal(item)}</strong>
     <span class="item-state">${badge(state,tone)}${!item.service && received<qty && received>0 ? `<small>${quantity(received)} de ${quantity(qty)} recebidas</small>` : done>0 && done<qty ? `<small>${quantity(done)} de ${quantity(qty)} ${out.toLowerCase()}s</small>` : ''}</span>
     ${icon('ChevronDown',17)}</summary>
     <div class="item-body">
+      ${detailList(item)}
       <div class="item-progress">
         <div class="item-counts">
           ${item.service ? '' : quantityMeter('Recebidas',item.received_qty,item.qty)}
@@ -193,8 +195,9 @@ export function orderDetail(app) {
     const contents=actions.filter(Boolean).join('');
     return contents ? `<section class="order-tool-group" aria-label="${label}"><h3>${label}</h3>${contents}</section>` : '';
   };
-  const flow = flowTools(app), extra = extraTools(app);
+  const flow = flowTools(app), extra = extraTools(app), client = clientTools(app);
   const tools = [
+    toolGroup('Combinar com o cliente',[...client.ask,...client.files,...client.talk]),
     toolGroup('Organizar encomenda',[
       ...flow.arrange,
       canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
@@ -206,7 +209,7 @@ export function orderDetail(app) {
       app.can('order:read') ? button('order-summary-open','Gerar resumo','FileText','secondary',order.id,'','aria-haspopup="dialog"') : '',
       !app.demo && order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : ''
     ]),
-    toolGroup('Pagamento e pós-venda',[...extra.money,...extra.after]),
+    toolGroup('Pagamento e pós-venda',[...client.money,...extra.money,...extra.after]),
     toolGroup('Encerrar ou remover',[
       ...flow.solve,
       focus?.code!=='close' && canCompleteOrder(app,order) ? button('order-complete-open','Concluir encomenda','Check','secondary',order.id,'','aria-haspopup="dialog"') : '',
@@ -239,10 +242,10 @@ export function orderDetail(app) {
   const stateBand = orderDecision({...order,decision:{...order.decision,dimensions}},'',true,{statesOnly:true,only:['operational',meters.includes('"received"') ? '' : 'logistics',meters.includes('"paid"') ? '' : 'finance'],meters,operationalControl:statusControl(app,order,status)});
   const advanced = order.is_closed?'':advancedDetail(app,{itemsVisible:!!articles,focus}), decision = orderDecision(order,'',true,{skipStates:true,watch:true,displayedFocus:focus,itemsVisible:!!articles,factsVisible:true});
   const notes = order.notes ? `<section class="page-section dossier-section dossier-note"><h2>Observações</h2><p class="preserve-lines" data-testid="order-notes">${html(order.notes)}</p></section>` : '';
-  const tasks = taskSection(app), moves = movesSection(app);
-  const context = advanced || decision || notes || tasks || moves ? `<div class="dossier-side" id="context" tabindex="-1">${notes}${tasks}${advanced}${decision}${moves}</div>` : '';
+  const tasks = taskSection(app), agreed = approvalSection(app), moves = movesSection(app);
+  const context = advanced || decision || notes || tasks || agreed || moves ? `<div class="dossier-side" id="context" tabindex="-1">${notes}${agreed}${tasks}${advanced}${decision}${moves}</div>` : '';
   const stages = {
-    items:articles, shipments:shipmentSection(app), payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
+    items:articles, shipments:shipmentSection(app), payments:paymentSection(app,{showSummary:false,compactLedger:true,after:planSection(order)}), context, attachments,
     history:`<section class="page-section dossier-section trail" tabindex="-1" id="history">
       <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span>${attemptButton || ''}</div>
       ${order.can_edit && app.can('order:note') ? `<details class="quiet-form"><summary data-testid="order-note-open">${icon('Plus',17)}Adicionar nota</summary>${form('order-note', textarea('text', 'Nova nota', '', 600).replace('rows="3"','rows="2" placeholder="O que aconteceu, com quem falou, o que ficou combinado…"') + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota')}</details>` : ''}

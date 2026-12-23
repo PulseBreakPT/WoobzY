@@ -25,6 +25,9 @@ import afterSales from './pages/after-sales.js';
 import {withLabels} from './pages/labels.js';
 import accounts from './pages/accounts.js';
 import analysis from './pages/analysis.js';
+import requests from './pages/requests.js';
+import relations from './pages/relations.js';
+import customerTools from './pages/customer-tools.js';
 import orderExtras from './pages/order-extras.js';
 import clientArea from './pages/client-area-dialog.js';
 import {forget, pending, savedSession, sync} from './offline.js';
@@ -45,8 +48,8 @@ export function mountApp(host, bridge) {
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
     produtos:withLabels(catalog.produtos), servicos:catalog.servicos, entregas:shipments, compras:purchases, stock, equipa:team, definicoes:settings,
-    balcao:counterSale, posvenda:afterSales, contas:accounts, analise:analysis};
-  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory, kit, orderExtras, clientArea])];
+    balcao:counterSale, posvenda:afterSales, contas:accounts, analise:analysis, pedidos:requests, seguimento:relations};
+  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory, kit, orderExtras, clientArea, customerTools])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
   let routeHash;
   let timer, focusBefore, dirty = false, confirmed = null, sequence = 0, alive = true, logoRev = -1;

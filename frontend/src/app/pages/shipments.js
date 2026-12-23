@@ -5,6 +5,7 @@ import {dateTime, label, quantity, shift, orderLabel} from '../model.js';
 import {checkbox, form, recordList, textarea, textField} from './shared.js';
 import {contactLinks} from '../contact.js';
 import {discard, pending, remember, recall, sendOrKeep, waitingFor} from '../offline.js';
+import {openCheck} from './order-client.js';
 import {cents, day, euro, facts, moneyField, note, quantityLines, readQuantities, tabs, uid} from './kit.js';
 
 const TONES = {scheduled:'blue',preparing:'amber',ready:'green',out:'amber',done:'green',failed:'red',cancelled:'neutral'};
@@ -32,13 +33,14 @@ function steps(app, s) {
   const main = s.kind === 'delivery'
     ? s.state === 'out' ? finish + way + button('ship-fail','Não foi possível','X','secondary','',s.id) : way
     : s.state === 'ready' ? finish : go('ready','Está pronto','Check','primary');
-  const more = [button('ship-edit','Data, pessoa e instruções','CalendarDays','secondary','',s.id),
+  const conferred = s.check || !['scheduled','preparing','ready'].includes(s.state) ? '' : button('ship-check','Conferir pelo código','ScanBarcode','secondary','',s.id), must = conferred && app.session.tenant.business_rules?.check_ean;
+  const more = [must ? '' : conferred,button('ship-edit','Data, pessoa e instruções','CalendarDays','secondary','',s.id),
     s.kind === 'delivery' && s.state !== 'out' ? go('out','Saiu, sem avisar o cliente','Truck') : '',
     s.state === 'scheduled' ? go('preparing','Começar a preparar','ListChecks') : '',
     s.kind === 'delivery' && s.state !== 'out' ? finish + button('ship-fail','Registar tentativa falhada','TriangleAlert','secondary','',s.id) : '',
     s.kind === 'pickup' ? button('ship-code','Ver código','Eye','secondary','',s.id) + (s.state === 'ready' ? button('ship-extend','Guardar mais dias','Clock3','secondary','',s.id) : '') : '',
     go('cancelled','Cancelar ' + noun(s).toLowerCase(),'X')].join('');
-  return [main,more];
+  return [must ? conferred.replace('btn secondary','btn primary') : main,more];
 }
 export function shipmentCard(app, s, {order = false, stop = 0, hours = false} = {}) {
   const [main,more] = steps(app,s), kept = waitingFor(app,s.id), last = s.attempts?.at(-1), late = LIVE.includes(s.state) && s.date && s.date < app.clock.date;
@@ -57,6 +59,7 @@ export function shipmentCard(app, s, {order = false, stop = 0, hours = false} = 
       ${s.kind === 'pickup' && LIVE.includes(s.state) ? `<span>${icon('Lock',15)}Código <b class="ship-code">${html(s.code)}</b>${s.hold_until ? ` · até ${html(day(s.hold_until))}` : ''}</span>` : ''}
       ${s.collect_cents && LIVE.includes(s.state) ? `<span class="due-late">${icon('Tag',15)}Cobrar ${euro(s.collect_cents)}</span>` : ''}
       ${s.authorized ? `<span>${icon('UserPlus',15)}Pode levantar: ${html(s.authorized)}</span>` : ''}
+      ${s.check ? `<span>${icon('CircleCheck',15)}Conferido por ${html(s.check.by)}${s.check.manual ? ' (parte contada à mão)' : ''}</span>` : ''}
       ${last && s.state !== 'done' ? `<span class="due-late">${icon('TriangleAlert',15)}${s.attempts.length}.ª tentativa: ${html(last.reason)}</span>` : ''}
       ${s.proof ? `<span>${icon('CircleCheck',15)}${html(s.proof.name)}${s.proof.relation ? ` (${html(s.proof.relation)})` : ''} · ${dateTime(s.proof.at)}</span>` : ''}
       ${s.cancel_reason ? `<span>${icon('X',15)}${html(s.cancel_reason)}</span>` : ''}
@@ -80,7 +83,7 @@ function bindSignature() {
   pad.addEventListener('pointerup',end); pad.addEventListener('pointercancel',end);
   pad.clear = () => { lines = []; input.value = ''; draw(); };
 }
-async function shrinkPhoto(file) {
+export async function shrinkPhoto(file, limit = 95_000) {
   if (!file?.size) return '';
   const image = await createImageBitmap(file).catch(() => { throw new Error('Não foi possível ler a fotografia. Use JPG ou PNG.'); });
   for (const [side,quality] of [[1000,.6],[800,.5],[600,.4],[420,.35]]) {
@@ -88,7 +91,7 @@ async function shrinkPhoto(file) {
     canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
     const url = canvas.toDataURL('image/jpeg',quality);
-    if (url.length < 95_000) return url;
+    if (url.length < limit) return url;
   }
   throw new Error('A fotografia é demasiado grande.');
 }
@@ -208,6 +211,7 @@ const actions = {
     const base = {date:order.due_date >= app.clock.date ? order.due_date : '',from:order.delivery_from,to:order.delivery_to,assignee_id:order.assignee_id,collect_cents:null};
     app.pop(kind === 'delivery' ? 'Marcar entrega' : 'Marcar levantamento',form('ship-save',quantityLines(rows) + (kind === 'delivery' ? textField('address','Morada',order.delivery_address,500,true) : '') + schedule(app,base,kind,order),kind === 'delivery' ? 'Marcar entrega' : 'Marcar levantamento'),'wide-dialog');
   },
+  'ship-check'(app,el) { const s = find(app,el.dataset.id); if (s) openCheck(app,s); },
   'ship-edit'(app,el) {
     const s = app.shipEdit = find(app,el.dataset.id);
     if (s) app.pop(`${noun(s)} ${s.number}`,form('ship-update',schedule(app,s,s.kind)),'wide-dialog');
