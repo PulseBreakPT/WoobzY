@@ -88,6 +88,34 @@ def supplier_fields(body, doc):
 
 
 async def product_fields(p, body, doc, own_id=None):
+    if "price_tiers" in body:
+        out = []
+        for row in rows(body["price_tiers"], 10, "Preços por quantidade"):
+            qty, price = number(row.get("min_qty"), "Quantidade", low=0.001, high=1_000_000, digits=3), number(row.get("price"), "Preço")
+            if qty is None or price is None:
+                bad("Cada preço por quantidade precisa da quantidade e do preço.")
+            out.append({"min_qty": qty, "price": price})
+        if len({x["min_qty"] for x in out}) != len(out):
+            bad("Há quantidades repetidas nos preços por quantidade.")
+        doc["price_tiers"] = sorted(out, key=lambda x: x["min_qty"])
+    if "promotions" in body:
+        out = []
+        for row in rows(body["promotions"], 20, "Promoções"):
+            price, start, end = number(row.get("price"), "Preço da promoção"), row.get("from") or None, row.get("to") or None
+            if price is None or any(x and not valid_date(x) for x in (start, end)) or (start and end and start > end):
+                bad("Cada promoção precisa do preço e de datas certas.")
+            out.append({"name": words(row.get("name"), 60, "Nome da promoção"), "price": price, "from": start, "to": end})
+        doc["promotions"] = sorted(out, key=lambda x: (x["from"] or "", x["to"] or "9999"))
+    if "warranty_months" in body:
+        doc["warranty_months"] = number(body["warranty_months"], "Garantia", high=600, whole=True)
+    if "related" in body:
+        ids = body["related"] or []
+        if not isinstance(ids, list) or len(ids) > 12 or not all(isinstance(x, str) for x in ids):
+            bad("Pode sugerir até 12 artigos.")
+        ids = [x for x in dict.fromkeys(ids) if x and x != own_id]
+        if len(await p.repo("products").find({"id": {"$in": ids}}, projection={"id": 1}, limit=20)) != len(ids):
+            not_found("Produto")
+        doc["related"] = ids
     if "cost" in body:
         doc["cost"] = number(body["cost"], "Custo", digits=4)
     if "vat_rate" in body:

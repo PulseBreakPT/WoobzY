@@ -35,17 +35,19 @@ def text_for(event, order, company, extra) -> str:
         "ready": f"A encomenda {number} está pronta a levantar. Código: {extra.get('code', '')}."
                  + (f" Guardamos até {pt_date(extra.get('hold_until'))}." if extra.get("hold_until") else ""),
         "scheduled": f"A entrega da encomenda {number} está marcada para {when}{slot}.",
-        "out": f"A encomenda {number} está a caminho{slot}.",
+        "out": f"A encomenda {number} está a caminho." + (f" Chegada prevista por volta das {extra['eta']}." if extra.get("eta") else f" Prevemos chegar{slot.removeprefix(',')}." if slot else ""),
         "failed": f"Não conseguimos entregar a encomenda {number}." + (f" Nova data: {when}{slot}." if extra.get("date") else " Entraremos em contacto."),
-        "delivered": f"A encomenda {number} foi entregue. Obrigado.",
+        "delivered": f"A encomenda {number} foi entregue. Obrigado." + (f" Diga-nos como correu: {extra['link']}" if extra.get("link") else ""),
         "reminder": f"A encomenda {number} continua à sua espera. Código: {extra.get('code', '')}. Guardamos até {pt_date(extra.get('hold_until'))}.",
-        "payment": f"Está por regularizar o valor de {euro(extra.get('amount', 0))} da encomenda {number}.",
+        "custom": extra.get("text", ""),
+        "quote": f"Tem uma proposta para ver e aceitar: {extra.get('link', '')}",
+        "payment": extra.get("text") or f"Está por regularizar o valor de {euro(extra.get('amount', 0))} da encomenda {number}.",
     }[event] + f"\n\n{company}"
 
 
 LABELS = {"confirmed": "Encomenda confirmada", "delayed": "Nova data", "ready": "Pronta a levantar", "scheduled": "Entrega marcada",
           "out": "A caminho", "failed": "Entrega não realizada", "delivered": "Entregue", "reminder": "Lembrete de levantamento",
-          "payment": "Pagamento em atraso"}
+          "payment": "Pagamento em atraso", "custom": "Aviso da empresa", "quote": "Proposta"}
 
 
 async def queue_message(p, order, event, key="", **extra):

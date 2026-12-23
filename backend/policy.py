@@ -17,6 +17,8 @@ DEFAULTS = {
     "hold_days": 15, "pickup_slot_capacity": 0, "pickup_requires_payment": False,
     "credit_warning_pct": 80, "cost_alert_pct": 10,
     "zones": [], "messages": True, "auto_send": False,
+    "loyalty": False, "points_per_euro": 1, "point_value_cents": 2, "points_minimum": 100,
+    "warranty_months": 36, "case_days": 15, "auto_replenish": False, "low_score": 2,
 }
 
 

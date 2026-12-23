@@ -26,6 +26,7 @@ from fulfil import (active_shipments, close_shipments, drop_allocations, give_ba
                     settle_items, shift_line, stamp_reception, trim_shipments)
 from policy import (absence, approver, confirmation_changes, deposit_missing, euro, limit, line_cents, margin_pct, order_gate,
                     order_amount, policy, receivable, source_for, stand_in, supplier_eta, vat_breakdown, works)
+from automation import run_automations
 from uow import atomic, session_args
 
 router = APIRouter(prefix="/api")
@@ -150,7 +151,7 @@ class CancelOrderIn(BaseModel):
     expected_updated_at: str = Field(min_length=1, max_length=64)
     destination: Optional[Literal["stock", "supplier", "loss"]] = None
     settlement: Optional[Literal["refund", "credit"]] = None
-    method: Literal["cash", "card", "transfer", "other"] = "transfer"
+    method: Literal["cash", "card", "transfer", "mbway", "multibanco", "other"] = "transfer"
 
 
 class ProgressIn(BaseModel):
@@ -193,7 +194,7 @@ async def decorate(p: Principal, orders: list) -> list:
     members = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id)}
     today, settings = day(p.tenant.get("timezone", "Europe/Lisbon")), rules(p.tenant)
     for order in orders:
-        for key in ("search", "tenant_id", "due_sort", "demo"):
+        for key in ("search", "tenant_id", "due_sort", "demo", "automation_marks"):
             order.pop(key, None)
         order["customer_name"] = customers.get(order.get("customer_id"), "") or contact_name(order.get("customer_contact"))
         order["supplier_name"] = suppliers.get(order.get("supplier_id"), "")
@@ -253,6 +254,9 @@ async def add_event(p: Principal, order_id: str, kind: str, text: str, *, change
     if reason:
         event["reason"] = reason
     await p.repo("order_events").insert(event)
+    if kind in ("updated", "payment", "return", "reopened", "shipment", "progress"):
+        from routes_sales import settle_points
+        await settle_points(p, order_id)
 
 
 async def notify(p: Principal, recipients: set, pref: str, text: str, order: dict):
@@ -730,6 +734,7 @@ async def _create_order(body: OrderIn, p: Principal, quote_id: str | None = None
         await notify_approvers(p, order)
     await add_event(p, order["id"], "created", "Encomenda criada" + (f" · {note}" if note else ""))
     await notify(p, {order["assignee_id"]}, "assigned", f"{p.name} atribuiu-lhe a encomenda {' · '.join(filter(None, (number, names['customer'])))}", order)
+    await run_automations(p, "created", order)
     return (await decorate(p, [order]))[0]
 
 
@@ -868,6 +873,7 @@ async def _apply(p: Principal, old: dict, fields: dict, names: dict, note: str =
         followers.discard(fields["assignee_id"])
     if old["status_id"] != fields["status_id"]:
         await notify(p, followers, "status", f"{label} passou para «{names['status']}»", old)
+        await run_automations(p, "status", {**old, **update}, status_id=fields["status_id"], key=update["stage_entered_at"])
     elif note:
         await notify(p, followers, "notes", f"{p.name} deixou uma nota em {label}", old)
     return (await decorate(p, [{**old, **update}]))[0]

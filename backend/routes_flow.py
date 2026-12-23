@@ -16,7 +16,7 @@ from uow import atomic, stock_enabled
 
 router = APIRouter(prefix="/api")
 Destination = Literal["stock", "supplier", "loss"]
-Method = Literal["cash", "card", "transfer", "other"]
+Method = Literal["cash", "card", "transfer", "mbway", "multibanco", "other"]
 
 
 class LineQty(BaseModel):

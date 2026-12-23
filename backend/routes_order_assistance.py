@@ -44,6 +44,9 @@ class ProductMatch(BaseModel):
     supplier_id: str | None = None
     price: float = 0
     vat_rate: int | None = None
+    type: str = "product"
+    price_tiers: list[dict] = Field(default_factory=list)
+    promotions: list[dict] = Field(default_factory=list)
 
 
 class ProductMatches(BaseModel):

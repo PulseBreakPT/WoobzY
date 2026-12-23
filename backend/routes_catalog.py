@@ -190,7 +190,7 @@ def _duplicates(kind: str, docs: list[dict], existing: list[dict]) -> list[dict]
 
 
 def _view(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k not in ("search", "tenant_id", "consent_history", "credit_movements", "price_history")}
+    return {k: v for k, v in doc.items() if k not in ("search", "tenant_id", "consent_history", "credit_movements", "points_movements", "price_history")}
 
 
 def shown(p, kind, doc):

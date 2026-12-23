@@ -93,7 +93,7 @@ def run(root):
     me = a.send("/me")
     assert b.send("/me")["tenant"]["id"] != me["tenant"]["id"]
     assert a.send("/dashboard")["counts"]["open"] == 11
-    assert a.send("/customers")["total"] == 8
+    assert a.send("/customers")["total"] == 9
     suppliers = a.send("/suppliers")
     assert suppliers["total"] == 5
     pending_total = 0
@@ -106,11 +106,11 @@ def run(root):
         pending_total += pending["lines"]
         b.send(path, error=404)
     assert pending_total > 0
-    assert a.send("/products")["total"] == 10
+    assert a.send("/products")["total"] == 11
     assert len(a.send("/workspace")["members"]) == 3
     assert len(a.send("/quotes")["items"]) == 2
-    sample_orders = a.send("/orders")["items"]
-    assert len(sample_orders) == 14
+    sample_orders = a.send("/orders?limit=100")["items"]
+    assert len(sample_orders) == 31
     from urllib.parse import urlencode
     existing = next(o for o in sample_orders if o["number"] == "ENC-0004")
     other = next(o for o in sample_orders if o["number"] == "ENC-0005")
@@ -330,18 +330,18 @@ def run(root):
     a.send(route + "/payments", "POST", {**movement,"purpose":"deposit",
         "expected_updated_at":paid_detail["order"]["updated_at"],"request_id":"test-deposit-second-001"}, error=422)
     a.send(route + "/notes", "POST", {"text": "Demonstração de persistência"})
-    assert b.send("/dashboard")["counts"]["total"] == 14
+    assert b.send("/dashboard")["counts"]["total"] == 31
     # Fresh ASGI app, no cached database, same browser cookie and sealed copy.
     fresh = browser()
     fresh.cookies.update(a.browser.cookies)
     a.browser = fresh
-    assert a.send("/dashboard")["counts"]["total"] == 15
+    assert a.send("/dashboard")["counts"]["total"] == 32
     detail = a.send(route)
     assert len(detail["payment_movements"]) == 1
     assert any("persistência" in event["text"] for event in detail["events"])
     copy = a.send("/workspace/backup")["collections"]
-    assert len(copy["orders"]) == 15
-    assert len(copy["inventory"]) == 10
+    assert len(copy["orders"]) == 32
+    assert len(copy["inventory"]) == 11
     person = {"name":"Marta Ribeiro", "email":"marta@example.com","phone":"931 234 987"}
     business = {"is_company": True, "company_name":"Oficina ABC", "first_name":"Rui","last_name":"Alves",
                 "email":"geral@example.com","phone":"912345678","contacts":[person]}

@@ -16,6 +16,7 @@ from fulfil import (ACTIVE, close_shipments, drop_quantity, find_line, fresh_or_
 from messages import queue_message
 from policy import absence, approver, euro, line_amount, order_gate, policy, shipping_fee, zone_for
 from routes_orders import _names, add_event, contact_name, editable_order, load_order, notify
+from automation import run_automations
 from uow import atomic
 
 router = APIRouter(prefix="/api")
@@ -24,7 +25,7 @@ STATE_NAMES = {"scheduled": "Agendada", "preparing": "Em preparação", "ready":
                "failed": "Falhada", "cancelled": "Cancelada"}
 FIELDS = ("id", "order_id", "number", "kind", "state", "date", "from", "to", "lines", "assignee_id", "vehicle", "zone", "stop",
           "address", "instructions", "attempts", "code", "hold_until", "collect_cents", "authorized", "order_number", "customer_name",
-          "phone", "created_at", "updated_at", "refused", "cancel_reason")
+          "phone", "created_at", "updated_at", "refused", "cancel_reason", "eta")
 
 
 def shipment_view(row, names=None):
@@ -251,6 +252,7 @@ async def make_ready(p, order, row):
     row = await save_shipment(p, row, changes)
     if row["kind"] == "pickup":
         await queue_message(p, order, "ready", row["id"], code=row["code"], hold_until=row["hold_until"])
+        await run_automations(p, "ready", order, key=row["id"])
     return row
 
 
@@ -344,7 +346,7 @@ class DoneIn(BaseModel):
     photo: str = Field("", max_length=130_000)
     refused: list[RefusedIn] = Field(default_factory=list, max_length=100)
     paid_cents: int = Field(0, ge=0, le=1_000_000_000)
-    method: Literal["cash", "card", "transfer", "other"] = "cash"
+    method: Literal["cash", "card", "transfer", "mbway", "multibanco", "other"] = "cash"
     code: str = Field("", max_length=12)
     confirm_unpaid: bool = False
     request_id: str = Field(min_length=16, max_length=64)
@@ -419,6 +421,7 @@ async def finish(shipment_id: str, body: DoneIn, p: Principal = Depends(require(
     await add_event(p, order["id"], "shipment", text, origin="shipment_done")
     if order["delivery_completed"]:
         await queue_message(p, order, "delivered", row["id"])
+        await run_automations(p, "delivered", order, key=row["id"])
         owed = outstanding(order)
         await notify(p, {order.get("assignee_id")}, "status", f"{order['number']} entregue. " +
                      (f"Falta receber {euro(owed)}." if owed else "Pode ser concluída."), order)

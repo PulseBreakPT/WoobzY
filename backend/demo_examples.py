@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from authz import current_principal
 from commercial import cents
-from core import day, db, new_id
+from core import day, db, fold, new_id
 from routes_commercial import create_quote
 from routes_orders import OrderIn
 
@@ -14,7 +14,7 @@ async def populate_examples(tid):
     team = {"name": "Operações", "id": new_id(), "tenant_id": tid, "created_at": now.isoformat()}
     await db.teams.insert_one(team.copy())
     await db.users.update_many({}, {"$set": {"team_id": team["id"]}})
-    location = {"id": new_id(), "name": "Armazém principal", "address": ""}
+    location = {"id": new_id(), "name": "Armazém principal", "address": "Rua da Indústria 12, 8005-139 Faro"}
     await db.tenants.update_one({"id": tid}, {"$set": {"locations": [location]}})
     names = {u["user_id"]: u["name"] async for u in db.users.find({})}
     products = {p["id"]: p async for p in db.products.find({})}
@@ -82,7 +82,92 @@ async def populate_examples(tid):
             items=[{"product_id": product["id"], "name": product["name"], "sku": product["sku"],
                     "supplier_id": product["supplier_id"], "qty": qty, "unit_price": product["price"]}],
         ), actor)
+    rows = await past_orders(tid, location, products, customers, owner, now)
     await operations_examples(owner, location, now)
+    actor = await current_principal(await db.users.find_one({"user_id": owner["user_id"]}))
+    seen = {n["id"] async for n in db.notifications.find({}, {"id": 1})}
+    await care_examples(rows, location, products, actor)
+    for old in rows:
+        await db.orders.update_one({"id": old["id"]}, {"$set": {"updated_at": old["updated_at"]}})
+    await db.notifications.delete_many({"id": {"$nin": list(seen)}})
+    await db.order_events.update_many({"kind": {"$in": ["case", "payment_request"]}}, {"$set": {"at": (now - timedelta(minutes=30)).isoformat()}})
+
+
+async def past_orders(tid, location, products, customers, owner, now):
+    """Vendas já fechadas dos últimos meses: dão base às previsões, às comparações e às contas correntes."""
+    from planning import plus
+    first = await db.orders.find_one({"seq": 1})
+    tenant = await db.tenants.find_one({"id": tid})
+    closed = next(s for s in tenant["statuses"] if s["closed"] and "ancel" not in s["name"])
+    products, customers = list(products.values()), list(customers.values())
+    regular = {**{k: v for k, v in customers[0].items() if k != "_id"}, "id": new_id(), "name": "Restaurante Maré Alta", "email": "geral@marealta.example", "phone": "281 000 109", "tax_id": "500000109",
+               "address": "Avenida da Ria 30, 8800-321 Tavira", "search": fold("Restaurante Maré Alta", "geral@marealta.example", "281 000 109", "500000109")}
+    await db.customers.insert_one(dict(regular))
+    customers.append(regular)
+    # (há quantos dias, cliente, [(artigo, quantidade)], ficou por pagar, nota do cliente)
+    plan = [(104, 8, [(0, 18)], 0, None), (96, 3, [(2, 6), (3, 4)], 0, 5), (90, 8, [(0, 20), (1, 2)], 0, None), (83, 1, [(1, 3)], 0, 4), (76, 8, [(0, 22)], 0, 5), (68, 5, [(3, 12), (0, 15)], 1, None),
+            (62, 8, [(0, 20)], 0, 4), (55, 3, [(2, 5), (1, 2)], 0, 5), (48, 8, [(0, 24), (1, 3)], 0, 5), (41, 4, [(3, 6)], 0, None), (38, 5, [(2, 6), (1, 2)], 1, 4), (33, 2, [(1, 4), (3, 5)], 0, 5),
+            (27, 3, [(2, 6), (3, 5)], 0, 4), (22, 1, [(1, 4)], 0, 5), (17, 4, [(3, 8), (1, 2)], 0, 2), (12, 5, [(3, 8), (2, 4)], 1, None), (8, 2, [(1, 3), (2, 3)], 0, 5)]
+    rows, today = [], day("Europe/Lisbon", 0)
+    for index, (ago, who, lines, unpaid, score) in enumerate(plan, 1):
+        made, done = now - timedelta(days=ago), now - timedelta(days=max(1, ago - 2 - index % 3))
+        items = []
+        for which, qty in lines:
+            product = products[which]
+            items.append({"line_id": new_id(), "product_id": product["id"], "name": product["name"], "sku": product["sku"], "ean13": product["ean13"], "supplier_id": None, "qty": qty,
+                          "unit_price": product["price"], "received_qty": qty, "delivered_qty": qty, "received_at": done.isoformat(), "received_on": done.date().isoformat()})
+        total = round(sum(i["qty"] * i["unit_price"] for i in items), 2)
+        row = {**{k: v for k, v in first.items() if k not in ("_id", "blocked", "blocked_reason", "automation_marks")}, "id": new_id(), "number": f"ANT-{index:04d}", "seq": -index, "title": "Reposição habitual",
+               "reference": "", "customer_id": customers[who]["id"], "supplier_id": None, "items": items, "total": total, "assignee_id": owner["user_id"], "location_id": location["id"], "status_id": closed["id"],
+               "is_closed": True, "closed_at": done.isoformat(), "search": fold(f"ANT-{index:04d}", "Reposição habitual", customers[who]["name"]), "created_at": made.isoformat(), "updated_at": done.isoformat(), "stage_entered_at": done.isoformat(), "due_date": plus(made.date().isoformat(), 4), "due_sort": plus(made.date().isoformat(), 4),
+               "delivery_required": False, "delivery_completed": True, "delivered_at": done.isoformat(), "delivery_address": "", "paid_cents": 0 if unpaid else cents(total),
+               "payment_movements": [] if unpaid else [{"id": new_id(), "kind": "payment", "amount_cents": cents(total), "method": "transfer", "reference": "Exemplo", "at": done.isoformat(), "by": owner["name"]}]}
+        if score:
+            row["review"] = {"score": score, "comment": "Chegou com duas caixas amolgadas." if score < 3 else "", "at": done.isoformat(), "by": "na área do cliente", "handled": score > 2}
+        rows.append(row)
+    await db.orders.insert_many(rows)
+    from catalog_codes import internal_ean
+    from inventory import empty_stock, next_stock
+    code = internal_ean("demo:EMB-KRFT")
+    stale = {**{k: v for k, v in products[0].items() if k != "_id"}, "id": new_id(), "name": "Saco kraft com asa, modelo antigo", "sku": "EMB-KRFT", "ean13": code, "price": 1.1,
+             "search": fold("Saco kraft com asa, modelo antigo", "EMB-KRFT", code)}
+    await db.products.insert_one(dict(stale))
+    products.append(stale)
+    await db.inventory.insert_one({**next_stock(empty_stock(stale["id"], location["id"]), {
+        "request_id": "initial-example-" + stale["id"], "kind": "receive", "quantity": 340_000, "order_id": None, "line_id": None, "actor_id": owner["user_id"], "at": now.isoformat()}), "tenant_id": tid})
+    for i, product in enumerate(products):
+        changes = {"created_at": (now - timedelta(days=200 + i)).isoformat()}
+        if i == 0:
+            changes.update(price_tiers=[{"min_qty": 10, "price": round(product["price"] * .95, 2)}, {"min_qty": 50, "price": round(product["price"] * .88, 2)}], related=[products[1]["id"], products[4]["id"]])
+        if i == 3:
+            changes["promotions"] = [{"name": "Campanha do mês", "price": round(product["price"] * .85, 2), "from": plus(today, -3), "to": plus(today, 18)}]
+        await db.products.update_one({"id": product["id"]}, {"$set": changes})
+    for i, value in ((8, 412), (1, 156), (2, 238), (3, 95)):
+        await db.customers.update_one({"id": customers[i]["id"]}, {"$set": {"points": value, "points_movements": [{"id": new_id(), "points": value, "reason": "Compras anteriores", "order_id": None, "at": (now - timedelta(days=9)).isoformat(), "by": owner["name"]}]}})
+    return rows
+
+
+async def care_examples(rows, location, products, actor):
+    """Alternativas de fornecedor, uma reclamação, uma automatização e uma referência à espera."""
+    from automation import Action, AutomationIn, create_automation
+    from routes_care import CaseIn, open_case
+    from routes_finance import PayRequestIn, ask_payment
+    suppliers = [s async for s in db.suppliers.find({})]
+    for i, product in enumerate(list(products.values())[:4]):
+        product = await db.products.find_one({"id": product["id"]})
+        other = next(s for s in suppliers[i % 5:] + suppliers if s["id"] != product["supplier_id"])
+        await db.products.update_one({"id": product["id"]}, {"$set": {"sources": [
+            {"supplier_id": product["supplier_id"], "ref": product["sku"], "cost": product["cost"], "min_qty": None, "lead_days": None},
+            {"supplier_id": other["id"], "ref": "", "cost": round(product["cost"] * (.92, 1.06, .97, 1.1)[i], 2), "min_qty": (20, None, None, 5)[i], "lead_days": (3, 2, 6, 1)[i]}]}})
+    costs = {x["id"]: x.get("cost") async for x in db.products.find({})}
+    async for order in db.orders.find({}):
+        await db.orders.update_one({"id": order["id"]}, {"$set": {"items": [{**i, "cost": costs.get(i["product_id"])} for i in order["items"]]}})
+    poor = next(r for r in rows if (r.get("review") or {}).get("score") == 2)
+    await open_case(CaseIn(kind="complaint", order_id=poor["id"], line_id=poor["items"][0]["line_id"], qty=2, cause="transporte", description="Duas caixas chegaram amolgadas. O cliente enviou fotografias."), actor)
+    await create_automation(AutomationIn(name="Encomendas grandes", trigger="created", min_total_cents=30000, actions=[Action(kind="task", text="Ligar a {cliente} para confirmar {numero}", days=1), Action(kind="priority")]), actor)
+    await create_automation(AutomationIn(name="Avaliação baixa", trigger="review_low", actions=[Action(kind="task", text="Falar com {cliente} sobre a avaliação", days=0)]), actor)
+    owed = next(r for r in reversed(rows) if not r["paid_cents"])
+    await ask_payment(owed["id"], PayRequestIn(method="multibanco", amount_cents=cents(owed["total"]), entity="12345", reference="123456789", days=5), actor)
 
 
 async def operations_examples(owner, location, now):
@@ -108,10 +193,10 @@ async def operations_examples(owner, location, now):
             changes.update(payment_terms_days=30, credit_limit_cents=150000, discount_pct=5)
         await db.customers.update_one({"id": customer["id"]}, {"$set": changes})
     actor = await current_principal(owner)
-    await set_rules(RulesIn(zones=[{"name": "Algarve", "match": ["Faro", "Loulé", "Olhão", "Portimão", "Tavira"], "fee_cents": 450, "free_over_cents": 15000}]), actor)
+    await set_rules(RulesIn(zones=[{"name": "Algarve", "match": ["Faro", "Loulé", "Olhão", "Portimão", "Tavira"], "fee_cents": 450, "free_over_cents": 15000}], loyalty=True), actor)
     actor = await current_principal(await db.users.find_one({"user_id": owner["user_id"]}))
 
-    before = {o["seq"]: o async for o in db.orders.find({}, {"_id": 0})}
+    before = {o["seq"]: o async for o in db.orders.find({"seq": {"$gt": 0}}, {"_id": 0})}
     seen = {n["id"] async for n in db.notifications.find({}, {"id": 1})}
     today = day("Europe/Lisbon", 0)
 

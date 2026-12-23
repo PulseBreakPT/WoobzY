@@ -398,7 +398,7 @@ async def audit_events(p:Principal=Depends(require("settings:manage"))):
 async def backup(p:Principal=Depends(require("settings:manage"))):
     # Logical export, deliberately excludes account tokens and stored file bytes.
     collections=("orders","quotes","customers","suppliers","products","order_events","teams","recurrences","documents","order_templates","security_events",
-                 "inventory","stock_archive","shipments","purchases","order_tasks","messages","handovers")
+                 "inventory","stock_archive","shipments","purchases","order_tasks","messages","handovers","cases","payment_requests","automations")
     result={"format":"cais-logical-backup-v1","created_at":now_iso(),"company":p.tenant["name"],"collections":{},"truncated":[]}
     for name in collections:
         repo=p.repo(name)

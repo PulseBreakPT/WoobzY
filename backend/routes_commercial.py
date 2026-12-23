@@ -17,6 +17,7 @@ from contact_search import order_search_parts
 
 from fulfil import add_credit
 from policy import euro, limit
+from automation import run_automations
 from uow import atomic
 
 router = APIRouter(prefix="/api")
@@ -43,7 +44,7 @@ class MovementIn(BaseModel):
     kind: Literal["payment", "refund"]
     purpose: Literal["standard", "deposit"] = "standard"
     amount_cents: int = Field(gt=0, le=1_000_000_000_000)
-    method: Literal["cash", "card", "transfer", "other", "credit"]
+    method: Literal["cash", "card", "transfer", "mbway", "multibanco", "other", "credit"]
     reference: str = Field("", max_length=120)
     request_id: str = Field(min_length=16, max_length=64)
     expected_updated_at: str
@@ -85,6 +86,8 @@ async def payment(order_id: str, body: MovementIn, p: Principal = Depends(requir
         raise HTTPException(409, "A encomenda mudou. Atualize e confirme o movimento.")
     label = "Sinal" if body.purpose == "deposit" else "Pagamento" if body.kind == "payment" else "Reembolso"
     await add_event(p, order_id, "payment", f"{label} registado: {body.amount_cents / 100:.2f} EUR")
+    if body.kind == "payment":
+        await run_automations(p, "payment", {**order, "paid_cents": paid}, key=body.request_id)
     return payment_summary({**order, "paid_cents": paid})
 
 

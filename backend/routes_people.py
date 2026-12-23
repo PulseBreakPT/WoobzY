@@ -11,7 +11,8 @@ from fulfil import today
 from inventory import SCALE
 from messages import queue_message
 from operational import workload
-from policy import VAT_RATES, absence, lapsed, policy, receivable, stand_in
+from planning import STAGES, aging, dunning_stage
+from policy import VAT_RATES, absence, euro, lapsed, policy, receivable, stand_in
 from routes_orders import add_event, notify
 from uow import atomic, session_args, stock_enabled
 
@@ -174,6 +175,13 @@ class RulesIn(BaseModel):
     zones: Optional[list[Zone]] = Field(None, max_length=50)
     messages: Optional[bool] = None
     auto_send: Optional[bool] = None
+    loyalty: Optional[bool] = None
+    points_per_euro: Optional[float] = Field(None, ge=0.01, le=100)
+    point_value_cents: Optional[float] = Field(None, ge=0.01, le=10_000)
+    points_minimum: Optional[int] = Field(None, ge=1, le=1_000_000)
+    warranty_months: Optional[int] = Field(None, ge=0, le=600)
+    case_days: Optional[int] = Field(None, ge=1, le=365)
+    auto_replenish: Optional[bool] = None
 
 
 NULLABLE = {"deposit_over_cents", "min_margin_pct"}
@@ -376,10 +384,11 @@ async def alerts(p: Principal = Depends(require("order:read"))):
             groups.setdefault(order["customer_id"], []).append(order)
         overdue = [(cid, receivable(rows, customers[cid].get("payment_terms_days"), now)["overdue_cents"]) for cid, rows in groups.items() if cid in customers]
         overdue = [(cid, value) for cid, value in overdue if value]
-        from policy import euro
-        add("overdue", "Clientes com pagamentos vencidos", len(overdue), "clientes", "red", euro(sum(v for _, v in overdue)) if overdue else "")
+        add("overdue", "Clientes com pagamentos vencidos", len(overdue), "contas", "red", euro(sum(v for _, v in overdue)) if overdue else "")
         quiet = [customers[cid]["name"] for cid, rows in groups.items() if cid in customers and lapsed([o["created_at"] for o in rows], now)]
-        add("quiet", "Clientes habituais parados", len(quiet), "clientes", "neutral", ", ".join(quiet[:3]))
+        add("quiet", "Clientes habituais parados", len(quiet), "posvenda/arrefecer", "neutral", ", ".join(quiet[:3]))
+    add("cases", "Reclamações fora do prazo", await p.repo("cases").count({"state": {"$ne": "closed"}, "due": {"$lt": now}}), "posvenda", "red")
+    add("reviews", "Avaliações baixas por tratar", await orders.count({"$and": [p.order_scope(), {"review.handled": False}]}), "posvenda/avaliacoes", "red")
     waiting = await p.repo("messages").count({"state": {"$in": ["pending", "failed"]}})
     add("messages", "Avisos a clientes por enviar", waiting, "entregas/avisos", "blue")
     return {"items": out}
@@ -396,6 +405,14 @@ async def daily_reminders(p):
     customers = {c["id"]: c for c in await p.repo("customers").find({}, limit=5000)}
     for order in await p.repo("orders").find({"customer_id": {"$ne": None}, "delivered_at": {"$ne": None}, "cancellation": {"$exists": False}}, limit=5000, sort=[("delivered_at", -1)]):
         terms = (customers.get(order["customer_id"]) or {}).get("payment_terms_days")
-        overdue = receivable([order], terms, now)["overdue_cents"]
-        if overdue:
-            await queue_message(p, order, "payment", now[:7], amount=overdue)
+        account = aging([order], terms, now)
+        overdue, late = account["overdue_cents"], account["days_late"]
+        stage = dunning_stage(late)
+        if overdue and stage:
+            await queue_message(p, order, "payment", f"etapa{stage}", amount=overdue,
+                                text=f"{STAGES[stage - 1][1]}: está por regularizar o valor de {euro(overdue)} da encomenda {order['number']}, vencido há {late} dias.")
+    from routes_planning import auto_replenish
+    from automation import run_automations
+    await auto_replenish(p)
+    for order in await p.repo("orders").find({"is_closed": False, "due_date": {"$ne": None, "$lt": now}, "delivery_completed": {"$ne": True}}, limit=1000):
+        await run_automations(p, "late", order, key=order["due_date"])

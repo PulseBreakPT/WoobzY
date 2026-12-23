@@ -62,6 +62,11 @@ def run(send):
     money_and_limits(w)
     changes(w)
     people(w)
+    selling(w)
+    after_sale(w)
+    planning_ahead(w)
+    getting_paid(w)
+    knowing(w)
     return w
 
 
@@ -307,3 +312,135 @@ def people(w):
     w.send("/handovers", "POST", {"to_id": other["user_id"], "note": "Falta ligar ao cliente", "order_ids": [made["id"]]})
     assert w.send("/handovers")["items"][0]["orders"][0]["id"] == made["id"]
     assert w.send("/operations/alerts")["items"]
+
+
+def selling(w):
+    def credit():
+        return w.send(f"/client-area/customer/{w.customer}")["credit_cents"]
+    s = w.product("Percurso balcão", price_tiers=[{"min_qty": 5, "price": 8}], promotions=[{"name": "Dia", "price": 9, "from": later(-1), "to": later(1)}], related=[], warranty_months=12)
+    w.send(f"/stock/{s['id']}/entry", "POST", {"location_id": w.place, "qty": 6, "request_id": key()})
+    w.send("/workspace/business-rules", "PUT", {"loyalty": True, "points_per_euro": 10, "point_value_cents": 1, "points_minimum": 100})
+    sale = {"lines": [{"product_id": s["id"], "qty": 2}], "customer_id": w.customer, "location_id": w.place, "method": "mbway", "expected_total_cents": 2000, "request_id": key()}
+    w.send("/sales", "POST", sale, error=409)  # o servidor cobra a promoção, não o preço de tabela
+    sale["expected_total_cents"] = 1800
+    done = w.send("/sales", "POST", sale)
+    assert w.send("/sales", "POST", sale)["id"] == done["id"]  # repetir não vende duas vezes
+    assert done["is_closed"] and done["payment"]["outstanding_cents"] == 0 and w.stock(s["id"]) == (4, 0, 4)
+    many = {**sale, "lines": [{"product_id": s["id"], "qty": 5}], "expected_total_cents": 4000, "request_id": key(), "method": "cash"}
+    w.send("/sales", "POST", many, error=409)  # só há 4
+    assert w.stock(s["id"]) == (4, 0, 4)
+    w.send("/sales", "POST", {**many, "sell_without_stock": True})
+    assert w.stock(s["id"]) == (0, 0, 0)
+    points = next(x for x in w.send("/loyalty")["items"] if x["id"] == w.customer)["points"]
+    assert points == 180 + 400
+    w.send(f"/customers/{w.customer}/redeem", "POST", {"points": 50, "expected_points": points}, error=422)
+    before = credit()
+    w.send(f"/customers/{w.customer}/redeem", "POST", {"points": 300, "expected_points": points})
+    w.send(f"/customers/{w.customer}/redeem", "POST", {"points": 100, "expected_points": points}, error=409)
+    assert credit() == before + 300
+    other = w.product("Percurso acompanha", related=[s["id"]])
+    assert w.send("/sales/related?ids=" + other["id"])["items"][0]["id"] == s["id"]
+    w.sold, w.sold_product = done, s
+
+
+def after_sale(w):
+    area = f"/client-area/customer/{w.customer}"
+    view = w.send(area)
+    card = next(o for o in view["orders"] if o["id"] == w.sold["id"])
+    assert card["can_review"] and "cost" not in str(view)
+    w.send(area, "POST", {"action": "review", "ref_id": w.sold["id"], "score": 1, "comment": "Mau"})
+    w.send(area, "POST", {"action": "review", "ref_id": w.sold["id"], "score": 5}, error=409)
+    assert w.send("/reviews")["items"][0]["handled"] is False
+    w.send(f"/orders/{w.sold['id']}/review/handled", "POST", {})
+    again = w.send(area, "POST", {"action": "repeat", "ref_id": w.sold["id"], "request_id": key()})
+    assert again["total_cents"] == 1800 and not w.get(again["order_id"])["order"]["is_closed"]
+    assert w.send(area + "/pdf/" + w.sold["id"]).startswith(b"%PDF")
+    quote = w.send("/quotes", "POST", {"title": "Proposta", "customer_id": w.customer, "status_id": w.open_status, "priority_id": w.priority, "items": [w.line(w.sold_product, 1)], "valid_until": later(5)})
+    path = f"/client-area/quote/{quote['id']}"
+    w.send(path, "POST", {"action": "accept", "ref_id": quote["id"], "version": quote["updated_at"]}, error=422)
+    accepted = w.send(path, "POST", {"action": "accept", "ref_id": quote["id"], "version": quote["updated_at"], "name": "Rui"})
+    assert w.send(path)["order_number"] == accepted["number"]
+    cover = w.send(f"/orders/{w.sold['id']}/warranty")["items"][0]
+    assert cover["valid"] and cover["months"] == 12
+    case = w.send("/cases", "POST", {"kind": "warranty", "order_id": w.sold["id"], "line_id": cover["line_id"], "qty": 1, "cause": "defeito", "description": "Partiu"})
+    w.send("/cases", "POST", {"kind": "warranty", "order_id": again["order_id"], "line_id": w.get(again["order_id"])["order"]["items"][0]["line_id"], "cause": "defeito", "description": "x"}, error=409)
+    w.send("/cases/" + case["id"], "POST", {"result": "replace", "expected_updated_at": case["updated_at"]}, error=422)
+    w.send("/cases/" + case["id"], "POST", {"result": "replace", "note": "Trocado", "cost_cents": 500, "expected_updated_at": case["updated_at"]})
+    assert w.send("/cases?state=closed")["cost_cents"] == 500
+    assert w.send("/customers-cooling")["items"]
+
+
+def planning_ahead(w):
+    row = w.send("/planning/runout?location_id=" + w.place)["items"][0]
+    assert row["days_left"] >= 0 and row["runs_out_on"]
+    offer = w.send("/planning/replenish?location_id=" + w.place)["items"][0]
+    line = offer["lines"][0]
+    body = {"supplier_id": offer["supplier_id"], "location_id": w.place, "lines": [{"product_id": line["product_id"], "qty": line["qty"]}], "request_id": key()}
+    made = w.send("/planning/replenish", "POST", body)
+    assert made["state"] == "sent" and w.send("/planning/replenish", "POST", body)["id"] == made["id"]
+    left = [x["product_id"] for g in w.send("/planning/replenish?location_id=" + w.place)["items"] for x in g["lines"]]
+    assert line["product_id"] not in left  # o que vem a caminho já não se propõe
+    w.send("/planning/replenish/run", "POST", {}, error=409)
+    w.send("/workspace/business-rules", "PUT", {"auto_replenish": True})
+    first = w.send("/planning/replenish/run", "POST", {})["created"]
+    assert w.send("/planning/replenish/run", "POST", {})["created"] == 0 and len(w.send("/planning/replenish")["drafts"]) == first
+    table = w.send("/planning/suppliers")
+    product = table["products"][0]
+    best = next(o for o in product["options"] if o["supplier_id"] == product["best_id"])
+    w.send(f"/products/{product['id']}/supplier", "POST", {"supplier_id": best["supplier_id"]})
+    now = next(x for x in w.send("/products?q=" + product["name"][:12].split()[0])["items"] if x["id"] == product["id"])
+    assert now["supplier_id"] == best["supplier_id"] and now["cost"] == best["cost"]
+    idle = w.send("/planning/idle?days=60")
+    assert idle["items"] and idle["tied_cents"] == sum(r["tied_cents"] for r in idle["items"])
+
+
+def getting_paid(w):
+    accounts = w.send("/accounts")
+    late = next(r for r in accounts["items"] if r["overdue_cents"])
+    assert accounts["outstanding_cents"] == sum(b["cents"] for b in accounts["buckets"])
+    sent = w.send(f"/accounts/{late['id']}/remind", "POST", {})
+    assert late["name"] and sent["text"]
+    assert not next(r for r in w.send("/accounts")["items"] if r["id"] == late["id"])["reminder_due"]
+    body = {"amount_cents": late["orders"][0]["outstanding_cents"] + 1, "method": "transfer", "request_id": key()}
+    w.send(f"/accounts/{late['id']}/receive", "POST", {**body, "amount_cents": late["outstanding_cents"] + 1}, error=422)
+    paid = w.send(f"/accounts/{late['id']}/receive", "POST", body)["orders"]
+    assert [x["settled"] for x in paid] == [True, False] and paid[1]["amount_cents"] == 1
+    w.send(f"/accounts/{late['id']}/receive", "POST", body)
+    assert next(r for r in w.send("/accounts")["items"] if r["id"] == late["id"])["outstanding_cents"] == late["outstanding_cents"] - body["amount_cents"]
+    order = w.order([w.line(w.sold_product, 3)])
+    owed = order["payment"]["outstanding_cents"]
+    path = f"/orders/{order['id']}/payment-requests"
+    w.send(path, "POST", {"method": "multibanco", "amount_cents": owed, "entity": "123", "reference": "1"}, error=422)
+    ask = w.send(path, "POST", {"method": "multibanco", "amount_cents": owed, "entity": "12345", "reference": "123 456 789"})
+    w.send(path, "POST", {"method": "mbway", "amount_cents": 1, "phone": "912345678"}, error=422)
+    w.send("/payment-requests/" + ask["id"], "POST", {"state": "paid"})
+    w.send("/payment-requests/" + ask["id"], "POST", {"state": "paid"}, error=409)
+    assert w.get(order["id"])["order"]["payment"]["outstanding_cents"] == 0
+    assert any(o["id"] == order["id"] for o in w.send("/billing")["waiting"])
+    w.send(f"/orders/{order['id']}/invoice", "POST", {"number": "FT 2026/1", "date": later(0)})
+    w.send(f"/orders/{w.sold['id']}/invoice", "POST", {"number": "FT 2026/1", "date": later(0)}, error=409)
+    assert order["number"].encode() not in w.send("/billing.csv")
+    ids = []
+    for address in ("Rua A, 8000-100 Faro", "Rua B, 1000-100 Lisboa", "Rua C, 8100-200 Loulé"):
+        one = w.order([w.line(w.sold_product, 1)], delivery_required=True, delivery_address=address)
+        ids.append(w.act(one["id"], "shipments", {"kind": "delivery", "date": later(0), "request_id": key()})["id"])
+    route = w.send("/shipments/route", "POST", {"ids": ids})
+    assert route["ids"].index(ids[1]) != 1  # Lisboa não fica entre Faro e Loulé
+
+
+def knowing(w):
+    assert w.send("/analysis/compare?period=30")["now"]["orders"] > 0
+    assert w.send("/analysis/compare?period=custom&start=2026-02-30&end=2026-03-01", error=422) is None
+    from urllib.parse import quote
+    ask = lambda q: w.send("/ask?q=" + quote(q))  # noqa: E731
+    for question in ask("encomendas")["examples"]:
+        assert ask(question)["understood"], question
+    assert not ask("qual é o sentido da vida")["understood"]
+    assert ask("Quanto comprou a Padaria Flor do Trigo?")["read"][1].startswith("Padaria")
+    assert ask("encomendas acima de 1.000,50 euros")["read"][-1].count("000,50") == 1
+    rule = {"name": "Teste", "trigger": "created", "min_total_cents": 100, "actions": [{"kind": "task", "text": "Ver {numero}", "days": 1}]}
+    w.send("/automations", "POST", {**rule, "trigger": "status"}, error=422)
+    made = w.send("/automations", "POST", rule)
+    order = w.order([w.line(w.sold_product, 1)])
+    assert any(t["title"] == "Ver " + order["number"] for t in w.get(order["id"])["tasks"])
+    w.send("/automations/" + made["id"], "DELETE")

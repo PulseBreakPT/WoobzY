@@ -249,7 +249,7 @@ def _number(value) -> str:
     return f"{value or 0:.2f}".replace(".", ",")
 
 
-PAYMENT_METHOD_LABELS = {"cash": "Numerário", "card": "Cartão", "transfer": "Transferência", "other": "Outro"}
+PAYMENT_METHOD_LABELS = {"cash": "Numerário", "card": "Cartão", "transfer": "Transferência", "mbway": "MB Way", "multibanco": "Multibanco", "credit": "Crédito do cliente", "other": "Outro"}
 
 
 def _money_from_cents(value: int) -> str:

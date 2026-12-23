@@ -54,6 +54,12 @@ purchases purchases/needs purchases/{purchase_id} purchases/{purchase_id}/action
 stock stock/count stock/transfer stock/{product_id}/entry
 customers/{customer_id}/summary customers/{customer_id}/merge {kind}/{item_id}/archive products/{product_id}/history product-categories
 team/members/{user_id}/availability team/members/{user_id}/handover team/metrics handovers handovers/{handover_id}/confirm
+sales sales/related loyalty customers/{customer_id}/redeem automations automations/{automation_id}
+client-area/{kind}/{item_id} client-area/{kind}/{item_id}/pdf/{ref_id} reviews orders/{order_id}/review orders/{order_id}/review/handled
+customers-cooling customers/{customer_id}/cooling-contact cases cases/{case_id} orders/{order_id}/warranty
+planning/runout planning/replenish planning/replenish/run planning/suppliers planning/idle products/{product_id}/supplier shipments/route shipments/{shipment_id}/on-my-way
+accounts accounts.csv accounts/{customer_id}/remind accounts/{customer_id}/receive payment-requests payment-requests/{request_id} orders/{order_id}/payment-requests
+billing billing.csv orders/{order_id}/invoice analysis/compare ask
 """.split())
 
 
@@ -84,6 +90,12 @@ def business_routes():
     from routes_stock import router as stock
     from routes_people import router as people
     from messages import router as messages
+    from routes_sales import router as sales
+    from routes_care import router as care
+    from routes_planning import router as planning
+    from routes_finance import router as finance
+    from routes_analysis import router as analysis
+    from automation import router as automation
 
     # Private in-process dispatcher. The authenticated owner exists only inside
     # the current snapshot. Never override dependencies on the production app.
@@ -97,7 +109,7 @@ def business_routes():
 
     inner.dependency_overrides[current_user] = owner
     local = APIRouter()
-    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory, flow, shipments, purchasing, stock, people, messages):
+    for router in (workspace, catalog, insights, orders, commercial, advanced, assistance, inventory, flow, shipments, purchasing, stock, people, messages, sales, care, planning, finance, analysis, automation):
         local.routes.extend(r for r in router.routes if r.path.removeprefix("/api/") in ALLOWED)
     inner.include_router(local)
     return inner
