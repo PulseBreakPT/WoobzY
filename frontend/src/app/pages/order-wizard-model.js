@@ -7,7 +7,7 @@ export function canCreateAnother(wizard, canCreate) {
 
 export function initialDraft(app, old) {
   const tenant = app.session.tenant;
-  return {location_id:'',title:'',customer_id:'',supplier_id:'',reference:'',items:[],total:0,
+  return {location_id:!old?.id && tenant.locations?.length === 1 ? tenant.locations[0].id : '',title:'',customer_id:'',supplier_id:'',reference:'',items:[],total:0,discount_pct:0,use_stock:undefined,
     status_id:tenant.statuses.find(s => !s.closed)?.id || tenant.statuses[0].id,
     priority_id:tenant.priorities.find(p => p.name.toLowerCase() === 'normal')?.id || tenant.priorities[0].id,
     assignee_id:'',due_date:'',delivery_required:false,delivery_completed:false,commercial_commitment:false,delivery_address:'',notes:'',custom:{}, ...structuredClone(old),
@@ -22,13 +22,22 @@ function decimalParts(value) {
   return {coefficient:BigInt(whole+fraction),scale:fraction.length-Number(exponent)};
 }
 const power10=exponent=>10n**BigInt(exponent);
+// 12,5% de desconto deixa 0,875 do valor, sem erros de vírgula flutuante.
+function keptShare(percent) {
+  if (!Number(percent)) return {coefficient:1n,scale:0};
+  const part=decimalParts(percent);
+  if (!part || Number(percent)>100) return null;
+  const scale=Math.max(0,part.scale);
+  return {coefficient:100n*power10(scale)-part.coefficient*power10(scale-part.scale),scale:scale+2};
+}
 
 export function totals(draft) {
   const lines=draft.items || [];
   const quantity=lines.reduce((sum,item)=>sum+Number(item.qty || 0),0);
-  const terms=lines.length?lines.map(({qty,unit_price})=>{
-    const a=decimalParts(qty), b=decimalParts(unit_price);
-    return a&&b?{coefficient:a.coefficient*b.coefficient,scale:a.scale+b.scale}:null;
+  const terms=lines.length?lines.map(({qty,unit_price,discount_pct,shipping})=>{
+    // Quantidade × PVP, com o desconto da linha e depois o da encomenda. Os portes ficam fora do desconto geral.
+    const factors=[decimalParts(qty),decimalParts(unit_price),keptShare(discount_pct),keptShare(shipping?0:draft.discount_pct)];
+    return factors.every(Boolean)?factors.reduce((a,b)=>({coefficient:a.coefficient*b.coefficient,scale:a.scale+b.scale})):null;
   }):[decimalParts(draft.total)];
   if (terms.some(term=>!term)) return {lines:lines.length,quantity,value:NaN,valid:false};
   const scale=Math.max(2,...terms.map(term=>term.scale));
@@ -58,6 +67,7 @@ export function completionFromDraft(draft) {
 export function completionRequired(status) {
   return !!status?.closed && (status.requires_delivery === true || ['entregue','levantada','levantado'].includes(fold(status.name).trim()));
 }
+export const parsePercent = value => String(value ?? '').replace('%','').replace(',','.').trim() || 0;
 // A última linha da tabela está sempre em branco; só conta o que foi preenchido.
 export const isFilled = row => Boolean(row.name?.trim() || row.ean13?.trim() || row.sku?.trim() || row.product_id || Number(row.unit_price) > 0);
 export function capture(app, form) {
@@ -68,7 +78,10 @@ export function capture(app, form) {
   captureOrderContact(w.draft,values);
   if (w.rows) w.draft.items = w.rows.filter(isFilled)
     .map(row => ({line_id:row.line_id || null,delivered_qty:row.delivered_qty || 0,received_qty:row.received_qty || 0,product_id:row.product_id || null,name:row.name.trim(),
-      sku:row.sku || '',ean13:row.ean13 || '',supplier_id:row.supplier_id || null,supplier_due:row.supplier_due || null,qty:row.qty,unit_price:row.unit_price === '' ? 0 : row.unit_price}));
+      sku:row.sku || '',ean13:row.ean13 || '',supplier_id:row.supplier_id || null,supplier_due:row.supplier_due || null,qty:row.qty,unit_price:row.unit_price === '' ? 0 : row.unit_price,
+      discount_pct:row.discount_pct || 0,...(row.shipping ? {shipping:true} : {}),...(row.vat_rate === null || row.vat_rate === undefined || row.vat_rate === '' ? {} : {vat_rate:Number(row.vat_rate)}),...(row.performer_id ? {performer_id:row.performer_id} : {})}));
+  if (form.elements.discount_pct) w.draft.discount_pct = parsePercent(values.discount_pct);
+  if (form.elements.use_stock) w.draft.use_stock = values.use_stock === 'on';
   if ('delivery_mode' in values) w.draft.delivery_required = values.delivery_mode === 'delivery';
   if (form.elements.commercial_commitment) w.draft.commercial_commitment = values.commercial_commitment === 'on';
   if (form.elements.delivery_completed) w.draft.delivery_completed = values.delivery_completed === 'on';

@@ -1,6 +1,6 @@
 import {duePeriod} from '../model.js';
 
-const keys = ['items','payments','context','attachments','history','data'];
+const keys = ['items','shipments','payments','context','attachments','history','data'];
 const tones = ['red','amber','blue','green','neutral'];
 
 export function orderFocus(order,today) {
@@ -28,6 +28,8 @@ export function orderFocus(order,today) {
 export function detailSections(order,available,focus) {
   const suggested = Array.isArray(order.decision?.section_order) ? order.decision.section_order : [];
   const fallback = order.delivery_completed && order.payment?.outstanding_cents>0 ? ['payments',...keys] : keys;
-  return [...new Set([...(suggested.length?suggested:[focus?.section]),...fallback])]
+  // As saídas seguem logo os artigos, mesmo quando o servidor sugere outra ordem.
+  const near = suggested.flatMap(key=>key==='items'&&!suggested.includes('shipments')?[key,'shipments']:[key]);
+  return [...new Set([...(near.length?near:[focus?.section]),...fallback])]
     .filter(key=>keys.includes(key) && available.includes(key));
 }

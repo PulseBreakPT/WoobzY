@@ -49,6 +49,7 @@ export function rowIssue(row) {
   if (!(qty > 0 && qty <= 1_000_000)) return {field:'qty',text:'Indique uma quantidade superior a zero.'};
   if (qty < committed(row)) return {field:'qty',text:`Já foram ${row.service ? 'realizadas' : 'recebidas'} ${numberText(committed(row))}. A quantidade não pode ser inferior.`};
   if (!(price >= 0 && price <= 1_000_000_000)) return {field:'unit_price',text:'Indique um PVP válido.'};
+  if (row.discount_pct && !(Number(String(row.discount_pct).replace(',','.')) >= 0 && Number(String(row.discount_pct).replace(',','.')) <= 100)) return {field:'discount_pct',text:'O desconto vai de 0 a 100%.'};
   if (!row.line_id && decimals(row.unit_price) > 2) return {field:'unit_price',text:'O PVP tem no máximo duas casas decimais.'};
   return null;
 }
@@ -57,7 +58,7 @@ export function rowHint(row, products = []) {
   const product = row.product_id && products.find(p => p.id === row.product_id);
   if (product && Number(product.price) > 0 && Number(product.price) !== Number(row.unit_price || 0))
     return {text:`No catálogo: ${money(product.price)}`,restore:true};
-  return row.touched && Number(row.unit_price || 0) === 0 ? {text:'Sem PVP'} : null;
+  return row.touched && Number(row.unit_price || 0) === 0 ? {text:'Sem PVP'} : row.stock ? {text:row.stock} : null;
 }
 export function searchProducts(products, text, limit = 6) {
   const words = fold(text).split(/\s+/).filter(Boolean);
@@ -121,14 +122,18 @@ export function itemRow(app, item, index) {
     <td class="cell-qty" data-label="Quantidade">${cell(index,'qty','Quantidade',numberText(item.qty),'inputmode="decimal" maxlength="14"')}</td>
     <td class="cell-price" data-label="PVP">${cell(index,'unit_price','PVP em euros',numberText(item.unit_price,true),'inputmode="decimal" maxlength="16" placeholder="0,00"')}</td>
     <td class="cell-total" data-label="Total"><strong data-line-total="${index}" data-testid="wizard-line-total-${index}">${isFilled(item) ? lineSubtotal(item) : ''}</strong></td>
-    <td class="cell-actions">${glyph('order-item-more','Referência e fornecedor','ChevronDown','','',index)}${locked ? '' : glyph('order-item-remove','Remover artigo','Trash2','','',index)}</td>
+    <td class="cell-actions">${glyph('order-item-more','Desconto, IVA e fornecedor','ChevronDown','','',index)}${locked ? '' : glyph('order-item-remove','Remover artigo','Trash2','','',index)}</td>
   </tr></tbody>`;
 }
+const isService = (app, row) => row.service || app.orderWizard.products?.find(p => p.id === row.product_id)?.type === 'service';
 function moreRow(app, row) {
   const name = key => `item_${row.key}_${key}`, locked = isLocked(row);
   return `<tr class="row-more"><td colspan="6"><div>
     ${field(name('sku'),'Referência (SKU)',row.sku,`maxlength="40" data-cell="sku" ${locked ? 'readonly' : ''}`)}
     ${select(name('supplier_id'),'Fornecedor',blankChoice(app.orderWizard.suppliers,'Não definido'),row.supplier_id,`data-cell="supplier_id" ${locked ? 'disabled' : ''}`)}
+    ${field(name('discount_pct'),'Desconto (%)',row.discount_pct ? numberText(row.discount_pct) : '','inputmode="decimal" maxlength="6" placeholder="0" autocomplete="off" data-cell="discount_pct"')}
+    ${select(name('vat_rate'),'IVA',[['','Do produto'],['23','23%'],['13','13%'],['6','6%'],['0','Isento']],row.vat_rate ?? '','data-cell="vat_rate"')}
+    ${isService(app,row) ? select(name('performer_id'),'Quem realiza',[['','Por definir'],...(app.members || []).map(m => [m.user_id,m.name])],row.performer_id,'data-cell="performer_id"') : ''}
     ${field(name('supplier_due'),'Prazo do fornecedor',row.supplier_due || '','type="date" data-cell="supplier_due"')}
   </div></td></tr>`;
 }
@@ -175,6 +180,7 @@ function paint(app, row) {
   if (note.innerHTML !== content) note.innerHTML = content;
   body.querySelector('[data-line-total]').textContent = isFilled(row) ? lineSubtotal(row) : '';
 }
+export const repaintRow = (app, row) => paint(app,row);
 function show(row) {
   for (const key of ['ean13','name','sku']) { const input = inputOf(row,key); if (input) input.value = row[key] || ''; }
   for (const key of ['qty','unit_price']) { const input = inputOf(row,key); if (input) input.value = numberText(row[key],key === 'unit_price'); }
@@ -334,6 +340,7 @@ export function mountTable(app, changed) {
     if (!row || !key) return;
     row.note = '';
     if (key === 'qty' || key === 'unit_price') row[key] = parseDecimal(input.value,{price:key === 'unit_price'});
+    else if (key === 'discount_pct') row[key] = parseDecimal(input.value.replace('%',''));
     else row[key] = key === 'ean13' ? input.value.replace(/\s/g,'') : input.value;
     if (key === 'ean13') {
       row.product_id = null;
@@ -347,7 +354,7 @@ export function mountTable(app, changed) {
   root.addEventListener('change',event => {
     const input = event.target, row = rowOf(w,input), key = input.dataset?.cell;
     if (!row || !key) return;
-    if (key === 'supplier_id' || key === 'supplier_due') row[key] = input.value;
+    if (['supplier_id','supplier_due','vat_rate','performer_id'].includes(key)) { row[key] = input.value; changed(); }
     if (key === 'ean13' && input.value !== row.ean13) { row.ean13 = input.value.replace(/\s/g,''); row.product_id = null; if (validEan13(row.ean13)) resolveCode(row); changed(); }
     // Uma referência interna escrita na coluna do EAN também identifica o produto.
     const known = key === 'ean13' && !row.product_id && !validEan13(row.ean13) && productByCode(w.products,row.ean13);

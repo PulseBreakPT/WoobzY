@@ -80,6 +80,7 @@ export function entryPayload(page,row,supplier = '') {
   const table = TABLES[page], value = key => String(row[key] || '').trim();
   const body = Object.fromEntries(table.columns.map(column => [column.key,value(column.key)]));
   body.notes = value('notes');
+  if (table.kind === 'products') for (const key of ['category','cost','duration_min','min_stock']) if (value(key)) body[key] = value(key);
   if (table.kind === 'products') return {...body,type:table.type || 'product',price:Number(row.price || 0),supplier_id:table.supplier ? row.supplier_id || supplier || null : null};
   body.address = value('address');
   body.name = body.name.replace(/\s+/g,' ');
@@ -127,6 +128,7 @@ function moreRow(app,row) {
   return `<tr class="row-more"><td colspan="${table.columns.length + 1}"><div>
     ${table.supplier ? select(`entry_${row.key}_supplier_id`,'Fornecedor',blankChoice(suppliers,'O indicado em cima'),row.supplier_id,'data-cell="supplier_id"') : ''}
     ${page === 'clientes' ? select(`entry_${row.key}_company`,'Tipo de cliente',[['',`Automático (${isCompany({...row,company:''}) ? 'empresa' : 'particular'})`],['no','Particular'],['yes','Empresa']],row.company || '','data-cell="company"') : ''}
+    ${table.kind === 'products' ? field('category','Categoria',60) + field('cost','Custo sem IVA (€)',14) + (table.type ? field('duration_min','Duração (min)',6) : field('min_stock','Stock mínimo',10)) : ''}
     ${table.address ? field('address','Morada',200) : ''}${field('notes','Notas',1000)}</div></td></tr>`;
 }
 const ready = w => w.rows.filter(row => isEntry(w.page,row));

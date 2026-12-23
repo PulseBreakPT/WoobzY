@@ -20,6 +20,11 @@ O modo de demonstração requer HTTPS e apenas `CAIS_DEMO_KEY` no alojamento, um
 4. Verificar `/api/health`, `/api/ready`, `/api/clerk/config` (enabled=true), `/` e `/sign-in`. Confirmar login e acesso isolado a uma empresa, e validar anexos se configurados.
 5. Só após a verificação, definir o URL HTTPS definitivo em `cais-deployment.json`, para encaminhar o endereço antigo. A chave `url` fica nula até existir um destino confirmado. O service worker antigo é retirado sem apagar os registos locais.
 
+### Stock e avisos aos clientes
+
+- **Stock:** só é ligado quando o MongoDB aceita transações (replica set, como no Atlas). Num servidor isolado, o resto da aplicação funciona e o módulo Stock explica porque está desligado.
+- **Email automático:** opcional. Definir `SMTP_HOST` e `SMTP_FROM` (e, se necessário, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`) e ligar em Definições → Regras. Sem isto, os avisos ficam preparados em Entregas → Avisos para envio manual. Os SMS são sempre abertos no telemóvel de quem envia.
+
 O plano gratuito de alojamento pode suspender a API quando está inativa; tarefas recorrentes não são garantidas 24/7 nesse plano.
 
 A versão histórica de Faro mantém-se no ramo `restore-woobzy-faro-20261220`. Não migrar dados pessoais do navegador automaticamente para o Cais.

@@ -8,7 +8,7 @@ import {openOrderEditor} from './order-editor.js';
 
 const states={draft:'Em preparação',converting:'Conversão pendente',converted:'Convertido',cancelled:'Cancelado'};
 const tones={draft:'blue',converting:'amber',converted:'green',cancelled:'neutral'};
-const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro'};
+const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:'Outro',credit:'Crédito do cliente'};
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
   const active=f.state || '', filters=Boolean(active || f.q);
@@ -53,7 +53,7 @@ export function quoteDetail(app) {
       </header>
       <div class="dossier-keys"><dl class="dossier-facts">${facts.map(([label,value,tone,symbol])=>`<div data-ink="${tone}"><dt>${icon(symbol,16)}${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl></div>
     </div></section>
-    <div class="quote-body"><section class="page-section"><div class="section-heading"><h2>Artigos</h2><span class="field-help">${items.length} ${items.length===1?'linha':'linhas'}</span></div>${lineRoundingNote(items)}${recordList(items,i=>`<div class="record-row quote-line"><span class="record-main">${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}</span><strong>${lineSubtotal(i)}</strong></div>`,'artigos')}
+    <div class="quote-body"><section class="page-section"><div class="section-heading"><h2>Artigos</h2><span class="field-help">${items.length} ${items.length===1?'linha':'linhas'}</span></div>${lineRoundingNote(items)}${recordList(items,i=>`<div class="record-row quote-line"><span class="record-main">${html(i.name)}</span><span>${quantity(i.qty)} × ${money(i.unit_price)}${i.discount_pct>0?` · −${quantity(i.discount_pct)}%`:''}</span><strong>${lineSubtotal(i)}</strong></div>`,'artigos')}
       ${items.length?`<p class="quote-total"><span>Total</span><strong>${money(q.total)}</strong></p>`:''}</section>
     <section class="page-section"><h2>Dados do orçamento</h2><dl class="fact-list">${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></section></div>`;
 }
@@ -160,7 +160,7 @@ export const commercialActions={
     app.pop(kind==='payment'?'Registar pagamento':'Registar reembolso',form('payment-save',
       choices+field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required data-input="payment-preview"')+
       '<p class="state-caption" role="status" data-payment-preview data-testid="payment-preview">Indica um valor válido para veres como fica o saldo.</p>'+
-      settle+select('method','Método',Object.entries(methods),'transfer')+textField('reference','Referência / comprovativo','',120)+
+      settle+select('method','Método',Object.entries(methods).filter(([key])=>key!=='credit'||o.customer_id),'transfer')+textField('reference','Referência / comprovativo','',120)+
       '<p class="field-help">Confirme apenas movimentos que já ocorreram fora do Cais.</p>','Confirmar registo'));
   },
   'payment-fill-balance'(app,el) {

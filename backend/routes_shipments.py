@@ -571,7 +571,9 @@ async def list_shipments(view: Literal["day", "ready", "forgotten", "failed", "u
               "forgotten": await p.repo("shipments").count({"kind": "pickup", "state": "ready", "hold_until": {"$lt": now}}),
               "failed": await p.repo("shipments").count({"state": "failed"}),
               "undated": await p.repo("shipments").count({**base, "kind": "delivery", "date": None}) + len(waiting)}
-    return {"day": chosen, "items": [shipment_view(r, names) for r in rows], "waiting": waiting, "counts": counts}
+    # Quem fecha a saída a partir desta lista também regista o que falta cobrar.
+    owed = {o["id"]: outstanding(o) for o in await p.repo("orders").find({"id": {"$in": list({r["order_id"] for r in rows})}}, limit=300)}
+    return {"day": chosen, "items": [{**shipment_view(r, names), "outstanding_cents": owed.get(r["order_id"], 0)} for r in rows], "waiting": waiting, "counts": counts}
 
 
 @router.get("/counter")

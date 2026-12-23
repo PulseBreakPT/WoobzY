@@ -33,7 +33,7 @@ test('encomenda fechada não fica em atraso e não inventa saldo sem permissão'
 test('ações de artigos, documentos e histórico sobrevivem à nova estrutura de ficha',()=>{
   const order={can_edit:true,location_id:'L1',items:[{line_id:'l1',product_id:'p1',name:'Peça',qty:5,unit_price:2,received_qty:3,delivered_qty:1}]};
   const text=orderDetail(appFor(order,()=>true,false));
-  for (const marker of ['order-return','order-move','order-pdf','order-edit','order-progress','stock-line','line-reserve','line-return','document-upload','order-note','section-jump-attachments']) assert.ok(text.includes(marker),marker);
+  for (const marker of ['order-return','order-move','order-pdf','order-edit','order-progress','stock-line','line-reserve','flow-return','document-upload','order-note','section-jump-attachments']) assert.ok(text.includes(marker),marker);
   assert.match(text,/Fornecedor e opções do artigo/);
   for (const id of ['items','attachments','history']) assert.match(text,new RegExp('tabindex="-1" id="'+id+'"'));
 });

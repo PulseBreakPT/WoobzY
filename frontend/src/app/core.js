@@ -13,6 +13,10 @@ import orders from './pages/orders.js';
 import catalog from './pages/catalog.js';
 import inventory from './pages/inventory-stock.js';
 import team from './pages/team.js';
+import shipments from './pages/shipments.js';
+import purchases from './pages/purchases.js';
+import stock from './pages/stock.js';
+import {kit} from './pages/kit.js';
 import settings from './pages/settings.js';
 import onboarding from './pages/onboarding.js';
 
@@ -30,8 +34,8 @@ export function mountApp(host, bridge) {
   const abort = new AbortController();
   const on = (target, type, fn, options) => target.addEventListener(type, fn, {...options, signal: abort.signal});
   const pages = {inicio:home, encomendas:orders, clientes:catalog.clientes, fornecedores:catalog.fornecedores,
-    produtos:catalog.produtos, servicos:catalog.servicos, equipa:team, definicoes:settings};
-  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory])];
+    produtos:catalog.produtos, servicos:catalog.servicos, entregas:shipments, compras:purchases, stock, equipa:team, definicoes:settings};
+  const modules = [...new Set([...Object.values(pages), catalog.shared, onboarding, overlays, inventory, kit])];
   const collect = key => Object.assign({}, ...modules.map(m => m[key] || {}));
   let routeHash;
   let timer, focusBefore, dirty = false, pending = null, sequence = 0, alive = true, logoRev = -1;
@@ -303,7 +307,7 @@ export function mountApp(host, bridge) {
     const form = event.target;
     if (!inside(form)) return;
     event.preventDefault();
-    const run = forms[form.id];
+    const run = forms[form.dataset.form || form.id];
     if (!run || form.getAttribute('aria-busy')==='true') return;
     const error = form.querySelector('.form-error');
     if (error) error.textContent = '';

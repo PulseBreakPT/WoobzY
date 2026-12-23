@@ -17,6 +17,7 @@ import {changeLineFilter} from './order-line-filter.js';
 import {fillProgress,previewProgress,progressForm,progressShortcuts,validateProgressDraft} from './order-progress-editor.js';
 import {commercialActions,commercialForms,previewPayment,quoteList,quoteDetail} from './commercial.js';
 import {advancedActions,advancedForms} from './advanced.js';
+import {flowActions,flowChanges,flowForms,flowInputs} from './order-flow.js';
 
 const state = app => app.orderFilters ??= {q: '', period: '', status: '', priority: '', assignee: '', due_from: '', due_to: '', sort: 'due', offset: 0};
 export default {
@@ -43,6 +44,7 @@ export default {
     ...editorActions,
     ...commercialActions,
     ...advancedActions,
+    ...flowActions,
     ...orderCommunicationActions,
     ...orderCancellationActions,
     ...orderCompletionActions,
@@ -116,15 +118,17 @@ export default {
   },
   changes: {
     ...editorChanges,
+    ...flowChanges,
     'order-sort': (_,input) => input.form.requestSubmit(),
     'preparation-check': countPrepared,
     'payment-preview': previewPayment,
     'status-select': (_,input) => { input.form.querySelector('[type=submit]').disabled=false; }
   },
-  inputs: {...editorInputs,'progress-preview':previewProgress,'payment-preview':previewPayment},
+  inputs: {...editorInputs,...flowInputs,'progress-preview':previewProgress,'payment-preview':previewPayment},
   forms: {
     ...commercialForms,
     ...advancedForms,
+    ...flowForms,
     ...orderCancellationForms,
     ...orderCompletionForms,
     ...orderContactForms,
@@ -157,6 +161,6 @@ export default {
       app.dismiss(); await app.reload(); app.toast(result?.changed===false?'Nenhuma alteração às quantidades.':'Quantidades atualizadas.');
     },
     async 'document-upload'(app,el) { const data=new FormData(el); await api(`/orders/${app.orderDetail.order.id}/documents`,{method:'POST',form:data}); await app.reload(); app.toast('Documento carregado.'); },
-    async 'order-note'(app, el, data) { if (!data.text.trim()) throw new Error('Escreva uma nota.'); await api(`/orders/${app.orderDetail.order.id}/notes`, {method: 'POST', body: {text: data.text}}); await app.reload(); app.toast('Nota adicionada.'); }
+    async 'order-note'(app, el, data) { if (!data.text.trim()) throw new Error('Escreva uma nota.'); await api(`/orders/${app.orderDetail.order.id}/notes`, {method: 'POST', body: {text: data.text, mentions: data.mention ? [data.mention] : []}}); await app.reload(); app.toast('Nota adicionada.'); }
   }
 };

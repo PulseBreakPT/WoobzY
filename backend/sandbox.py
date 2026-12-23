@@ -227,7 +227,8 @@ def create_demo_app(root: Path):
                                          base_url="https://sandbox.invalid", trust_env=False) as local:
                 result = await local.request(op.method, "/api" + op.path, json=op.body)
             if result.status_code >= 400:
-                if result.status_code == 422:
+                # As regras explicam-se em texto; só o detalhe técnico de validação fica genérico.
+                if result.status_code == 422 and not isinstance(result.json().get("detail"), str):
                     raise HTTPException(422, "Reveja os campos do formulário e tente novamente.")
                 return JSONResponse(result.json(), status_code=result.status_code)
             updated = not op.state or op.method != "GET" or op.path.partition("?")[0] in (

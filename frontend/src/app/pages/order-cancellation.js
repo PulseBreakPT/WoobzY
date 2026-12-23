@@ -1,6 +1,7 @@
 import {api} from '../api.js';
-import {fold} from '../model.js';
-import {button,html,submit} from '../ui.js';
+import {fold,money} from '../model.js';
+import {button,html,select,submit} from '../ui.js';
+import {DESTINATIONS,METHODS} from './order-flow.js';
 import {errorBox} from './shared.js';
 
 export function isCancellationStatus(status) {
@@ -12,16 +13,18 @@ export function canCancelOrder(app,order) {
 }
 
 export function cancellationForm(app,order) {
+  const delivered=order.delivery_completed || order.items?.some(line=>!line.shipping && line.delivered_qty>0);
   const warning=!app.session.tenant.statuses.some(isCancellationStatus) ?
     'Sem estado final de cancelamento. Configure um estado fechado chamado «Cancelada» ou «Cancelado».' :
-    order.payment?.paid_cents>0 ? 'Há pagamentos registados. Regularize o valor manualmente antes de cancelar.' :
-    order.delivery_completed || order.items?.some(line=>(!line.service && line.received_qty>0) || line.delivered_qty>0 || line.reserved_qty>0) ?
-    'Há quantidades recebidas, entregues ou reservadas nesta ficha. Trate a ocorrência antes de cancelar.' : '';
-  const canSubmit=!warning;
+    delivered ? 'Já houve artigos entregues. Use «Cancelar artigos» para o que falta, ou registe uma devolução.' : '';
+  const canSubmit=!warning, paid=order.payment?.paid_cents>0;
+  const arrived=order.items?.some(line=>!line.service && line.received_qty>0);
   return `<form id="order-cancel-save" data-record="${html(order.id)}" data-version="${html(order.updated_at)}" data-testid="order-cancel-form">
     <p class="state-caption"><b>${html(order.number)}</b> · ${html(order.title)}</p>
-    <p>A encomenda passa para o arquivo. O motivo, os artigos e o histórico ficam guardados. O Cais não envia mensagens nem faz reembolsos.</p>
-    ${canSubmit ? '<label>Motivo do cancelamento<textarea required name="reason" rows="3" maxlength="400" data-testid="order-cancel-reason"></textarea></label>' : `<p>${html(warning)}</p>`}
+    <p>A encomenda passa para o arquivo. O motivo, os artigos e o histórico ficam guardados. Entregas marcadas e reservas são libertadas.</p>
+    ${canSubmit ? `<label>Motivo do cancelamento<textarea required name="reason" rows="3" maxlength="400" data-testid="order-cancel-reason"></textarea></label>
+    ${arrived ? select('destination','Artigos já recebidos',DESTINATIONS,'stock') : ''}
+    ${paid ? `<fieldset><legend>Valor já pago: ${money(order.payment.paid_cents/100)}</legend><div class="form-grid">${select('settlement','O que devolver',[['refund','Reembolsar'],...(order.customer_id?[['credit','Guardar em crédito do cliente']]:[])],'refund')}${select('method','Meio do reembolso',METHODS,'transfer')}</div><p class="field-help">O Cais regista o movimento. O dinheiro é devolvido por ti.</p></fieldset>` : ''}` : `<p>${html(warning)}</p>`}
     ${errorBox('order-cancel-save')}
     <div class="actions">${button('close','Voltar','ArrowLeft','secondary')}${canSubmit ? submit('Confirmar cancelamento','Check','order-cancel-submit') : ''}</div>
   </form>`;
@@ -42,7 +45,7 @@ export const orderCancellationForms={
     const reason=data.reason?.trim();
     if (!reason) throw new Error('Indique o motivo do cancelamento.');
     await api('/orders/'+encodeURIComponent(id)+'/cancel',{method:'POST',
-      body:{reason,expected_updated_at:form.dataset.version}});
+      body:{reason,destination:data.destination||null,settlement:data.settlement||null,...(data.method?{method:data.method}:{}),expected_updated_at:form.dataset.version}});
     if (form.isConnected) app.dismiss();
     if (app.ui.page==='encomendas' && app.ui.params[0]===id) {
       await app.reload();

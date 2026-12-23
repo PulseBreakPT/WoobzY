@@ -1,6 +1,7 @@
 import {api} from '../api.js';
 import {badge, button, field, html, pageHeading, select, moreActions} from '../ui.js';
 import {fold, initials, ROLE_LABELS} from '../model.js';
+import {awayToday,handoverSection,metricsSection,planningActions,planningForms} from './team-planning.js';
 import {blankChoice, checkbox, form, recordList, textField} from './shared.js';
 
 const roleLabel=row=>row.role_label||ROLE_LABELS[row.role]||'Cargo indisponível';
@@ -49,7 +50,7 @@ function peopleList(app,data,manage) {
   return `<section class="page-section"><div class="section-heading"><h2>Pessoas</h2>${backlog?button('team-unassigned',backlog+' '+(backlog===1?'encomenda':'encomendas')+' sem responsável','UserRound','secondary'):''}</div>
     <div class="team-filters">${field('team-search','Pesquisar pessoas',search,'type="search" maxlength="120" placeholder="Nome, email ou cargo" data-input="team-search"')}${manage?select('team-role-filter','Filtrar por cargo',[['','Todos'],...roleOptions(app)],filter,'data-change="team-role-filter"'):''}</div>
     ${app.can('order:read')&&data.members.some(m=>validCount(m.open_orders))?'<p class="field-help">Contagens limitadas às encomendas a que tens acesso.</p>':''}
-    ${search||filter?`<p role="status" class="field-help">${people.length} de ${data.members.length} pessoas</p>`:''}${recordList(people,member=>`<div class="record-row team-person" data-testid="member-${html(member.user_id)}"><span class="record-symbol neutral">${html(initials(member.name))}</span><span class="record-main"><strong>${html(member.name)}</strong>${member.email?`<small class="team-email">${html(member.email)}</small>`:''}${member.team_id?`<small class="team-membership">${html(app.team(member.team_id)?.name||'')}</small>`:''}${openOrderCount(app,member)}</span>${badge(roleLabel(member),member.role==='admin'?'red':member.role==='manager'?'amber':'neutral')}<div class="heading-actions team-row-actions">${linkedOrders(app,'assignee',member)}${manage?button('member-edit','Editar','SquarePen','secondary','',member.user_id):''}${manage&&!member.protected?moreActions(button('member-remove','Remover acesso','Trash2','secondary','',member.user_id),'Ações da pessoa'):''}</div></div>`,'pessoas',{symbol:'Users',searched:Boolean(search||filter)})}</section>`;
+    ${search||filter?`<p role="status" class="field-help">${people.length} de ${data.members.length} pessoas</p>`:''}${recordList(people,member=>`<div class="record-row team-person" data-testid="member-${html(member.user_id)}"><span class="record-symbol neutral">${html(initials(member.name))}</span><span class="record-main"><strong>${html(member.name)}</strong>${member.email?`<small class="team-email">${html(member.email)}</small>`:''}${member.team_id?`<small class="team-membership">${html(app.team(member.team_id)?.name||'')}</small>`:''}${openOrderCount(app,member)}</span>${awayToday(app,member)?badge('Ausente','amber'):''}${badge(roleLabel(member),member.role==='admin'?'red':member.role==='manager'?'amber':'neutral')}<div class="heading-actions team-row-actions">${linkedOrders(app,'assignee',member)}${manage?button('member-edit','Editar','SquarePen','secondary','',member.user_id):''}${manage?moreActions(button('member-plan','Férias, horário e carga','CalendarDays','secondary','',member.user_id)+(app.can('order:assign')&&data.members.length>1?button('member-handover','Passar todas as encomendas','ArrowUpRight','secondary','',member.user_id):'')+(member.protected?'':button('member-remove','Remover acesso','Trash2','secondary','',member.user_id)),'Ações da pessoa'):''}</div></div>`,'pessoas',{symbol:'Users',searched:Boolean(search||filter)})}</section>`;
 }
 function rolesSection(app,data){
   return `<section class="page-section" data-testid="team-roles"><div class="section-heading"><h2>Cargos e permissões</h2>${button('role-new','Novo cargo','Plus','secondary')}</div>
@@ -58,16 +59,20 @@ function rolesSection(app,data){
     <details class="other-details"><summary>Cargos de sistema ${badge('Protegidos','neutral')}</summary>${(data.system_roles||[]).map(r=>`<details class="supplier-info"><summary>${html(r.name)}</summary><ul>${r.permissions.map(p=>`<li>${html(p)}</li>`).join('')}</ul></details>`).join('')}</details></section>`;
 }
 export default {
-  async load(app) { app.teamData = await api('/team'); app.members = app.teamData.members; app.teams = app.teamData.teams; },
+  async load(app) {
+    const [data,metrics,handovers]=await Promise.all([api('/team'),app.can('order:read')?api('/team/metrics').catch(()=>null):null,app.can('order:read')?api('/handovers').then(d=>d.items,()=>[]):[]]);
+    app.teamData=data; app.teamMetrics=metrics; app.handovers=handovers; app.members=data.members; app.teams=data.teams;
+  },
   view(app) {
     const data=app.teamData,manage=app.can('team:manage');
     return pageHeading('Equipa',`${data.members.length} ${data.members.length===1?'pessoa':'pessoas'} · ${data.teams.length} ${data.teams.length===1?'equipa':'equipas'}`,manage?button('team-invite',app.demo?'Nova pessoa':'Convidar pessoa','UserPlus','primary'):'')+
-      `<div class="team-layout"><div>${peopleList(app,data,manage)}</div><div><section class="page-section"><div class="section-heading"><h2>Equipas</h2>${manage?button('team-new','Nova equipa','Users','secondary'):''}</div>${recordList(data.teams,team=>`<div class="record-row team-group-row" data-testid="team-${html(team.id)}"><span class="record-main"><strong>${html(team.name)}</strong>${openOrderCount(app,team)}</span><div class="heading-actions">${linkedOrders(app,'team',team)}${manage?button('team-rename','Editar','Pencil','secondary','',team.id)+moreActions(button('team-delete','Eliminar equipa','Trash2','secondary','',team.id),'Ações da equipa'):''}</div></div>`,'equipas',{symbol:'Users'})}</section>${manage?rolesSection(app,data):''}${
+      `<div class="team-layout"><div>${peopleList(app,data,manage)}${handoverSection(app)}${metricsSection(app)}</div><div><section class="page-section"><div class="section-heading"><h2>Equipas</h2>${manage?button('team-new','Nova equipa','Users','secondary'):''}</div>${recordList(data.teams,team=>`<div class="record-row team-group-row" data-testid="team-${html(team.id)}"><span class="record-main"><strong>${html(team.name)}</strong>${openOrderCount(app,team)}</span><div class="heading-actions">${linkedOrders(app,'team',team)}${manage?button('team-rename','Editar','Pencil','secondary','',team.id)+moreActions(button('team-delete','Eliminar equipa','Trash2','secondary','',team.id),'Ações da equipa'):''}</div></div>`,'equipas',{symbol:'Users'})}</section>${manage?rolesSection(app,data):''}${
       manage&&!app.demo?`<section class="page-section"><h2>Convites pendentes</h2>${recordList(data.invites||[],invite=>`<div class="record-row team-invite-row" data-testid="pending-invite-${html(invite.id)}"><span class="record-main"><strong>${html(invite.name||invite.email)}</strong><small>${html(invite.email)} · ${html(roleLabel(invite))}</small></span>${button('invite-revoke','Revogar','X','text-btn','',invite.id)}</div>`,'convites pendentes',{symbol:'Mail'})}</section>`:''}</div></div>`;
   },
   inputs:{'team-search'(app,el){app.teamSearch=el.value;app.render();}},
   changes:{'team-role-filter'(app,el){app.teamRoleFilter=el.value;app.render();}},
   actions:{
+    ...planningActions,
     'team-unassigned'(app){if(app.ui.page!=='equipa'||!unassignedCount(app))return;delete app.orderParty;app.orderFilters={assignee:'none',period:'open',sort:'due',offset:0};return app.go('encomendas');},
     'team-orders'(app,el){if(app.ui.page!=='equipa'||!app.can('order:read'))return;const {value,id}=el.dataset;
       const row=value==='assignee'?app.teamData?.members.find(m=>m.user_id===id):value==='team'?app.teamData?.teams.find(t=>t.id===id):null;if(!row)return;delete app.orderParty;app.orderFilters={[value]:id,period:'open',sort:'due',offset:0};return app.go('encomendas');},
@@ -84,6 +89,7 @@ export default {
     'invite-revoke'(app,el){if(!app.can('team:manage'))return;app.confirm({title:'Revogar convite',text:'A pessoa deixará de poder aceitar este convite.',label:'Revogar',run:async()=>{await api(`/team/invites/${el.dataset.id}`,{method:'DELETE'});await app.reload();}});}
   },
   forms:{
+    ...planningForms,
     async 'invite-save'(app,el,data){await api(app.demo?'/team/people':'/team/invites',{method:'POST',body:{name:data.name,email:data.email,role:data.role,team_id:data.team_id||null,location_ids:checkedLocations(data)}});app.dismiss();await app.reload();app.toast(app.demo?'Pessoa fictícia criada.':'Convite criado.');},
     async 'team-save'(app,el,data){await api('/team/teams'+(app.editTeam?'/'+app.editTeam:''),{method:app.editTeam?'PATCH':'POST',body:data});app.dismiss();await app.reload();},
     async 'member-save'(app,el,data){const m=app.editMember;if(!m)return;await api(`/team/members/${m.user_id}`,{method:'PATCH',body:{name:data.name,...(data.role?{role:data.role}:{}),team_id:data.team_id,location_ids:checkedLocations(data),expected_revision:m.membership_revision??0}});app.dismiss();await app.refreshSession();await app.reload();app.toast('Pessoa atualizada.');},

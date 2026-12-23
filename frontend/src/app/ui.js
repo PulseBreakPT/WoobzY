@@ -21,8 +21,8 @@ export const field = (name,title,value='',attrs='') =>
   `<label>${title}<input name="${name}" value="${html(value)}" data-testid="${tid('input',name)}" ${attrs}></label>`;
 export const cardTitle = (text,right='') => `<div class="card-title"><h2>${text}</h2>${right}</div>`;
 const headingContext = {
-  Encomendas: ['Package','Trabalho diário'], Orçamentos: ['FileText','Trabalho diário'],
-  Clientes: ['Contact','Clientes e catálogo'], Fornecedores: ['Truck','Clientes e catálogo'], Produtos: ['Tag','Clientes e catálogo'],
+  Encomendas: ['Package','Trabalho diário'], Orçamentos: ['FileText','Trabalho diário'], Entregas: ['MapPin','Trabalho diário'], Compras: ['Truck','Trabalho diário'], Stock: ['Box','Clientes e catálogo'],
+  Clientes: ['Contact','Clientes e catálogo'], Fornecedores: ['Building2','Clientes e catálogo'], Produtos: ['Tag','Clientes e catálogo'],
   Equipa: ['Users','Equipa e gestão'], Definições: ['Settings','Equipa e gestão']
 };
 export function pageHeading(title, note='', actions='', options={}) {

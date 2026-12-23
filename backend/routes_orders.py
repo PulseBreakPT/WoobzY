@@ -162,6 +162,7 @@ class ProgressIn(BaseModel):
 
 class NoteIn(BaseModel):
     text: str = Field(min_length=1, max_length=600)
+    mentions: list[str] = Field(default_factory=list, max_length=20)
 
 
 DOCUMENT_FIELDS = ("id", "order_id", "filename", "content_type", "size", "uploaded_by_name", "created_at")
@@ -1079,8 +1080,11 @@ async def add_note(order_id: str, body: NoteIn, p: Principal = Depends(require("
     result = await p.repo("orders").update_one({"id": order_id, "updated_at": order.get("updated_at"), **p.edit_scope()}, {"$set": {"updated_at": now_iso()}})
     if not result.matched_count:
         raise HTTPException(409, "A encomenda foi alterada entretanto. Atualize a ficha.")
-    await add_event(p, order_id, "note", body.text.strip())
-    await notify(p, {order.get("assignee_id"), order.get("created_by")}, "notes",
+    called = {m["user_id"]: m["name"] for m in await tenant_members(p.tenant_id) if m["user_id"] in body.mentions}
+    await add_event(p, order_id, "note", body.text.strip() + (f"\nPara: {', '.join(called.values())}" if called else ""))
+    if called:
+        await notify(p, set(called), "assigned", f"{p.name} pediu a sua atenção numa nota em {order['number']}", order)
+    await notify(p, {order.get("assignee_id"), order.get("created_by")} - set(called), "notes",
                  f"{p.name} deixou uma nota em {order['number']} · {order['title']}", order)
     return {"ok": True}
 

@@ -1,10 +1,11 @@
 import {backupCheckActions,backupCheckChanges} from './backup-check.js';
 import {api} from '../api.js';
 import {badge,button,field,html,icon,pageHeading,select} from '../ui.js';
+import {rulesSection,ruleForms} from './rules.js';
 import {checkbox,form,recordList,textarea,textField} from './shared.js';
 
 const summaries = {conta:'O teu nome e os avisos que recebes.', empresa:'Identidade, contactos e estabelecimentos.', operacao:'Alertas, limites por etapa, prioridades e campos.',
-  modulos:'O que está ligado e o plano da empresa.', dados:'Cópias de dados e registo de alterações.', suporte:'Pedidos à equipa do Cais.', plataforma:'Empresas, planos e pedidos.'};
+  regras:'Preços, limites, entregas, zonas e avisos.', modulos:'O que está ligado e o plano da empresa.', dados:'Cópias de dados e registo de alterações.', suporte:'Pedidos à equipa do Cais.', plataforma:'Empresas, planos e pedidos.'};
 
 function categories(app, groups) {
   const available = groups.filter(([, , , body]) => body);
@@ -55,6 +56,7 @@ export default {
       account,
       ['empresa','Empresa','Building2',business+logo+locations],
       ['operacao','Operação','ListChecks',operating+confirmation+fields],
+      ['regras','Regras','ShieldCheck',rulesSection(app)],
       ['modulos','Módulos','Layers',app.demo ? '' : modules+entitlement],
       ['dados','Dados','History',security],
       ...extras
@@ -73,6 +75,7 @@ export default {
     'support-reply'(app,el){app.supportReply=el.dataset.value;app.pop('Responder ao pedido',form('support-reply-save',textarea('reply','Resposta','',3000)+checkbox('resolve','Marcar como resolvido',true),'Enviar resposta'));}
   },
   forms: {
+    ...ruleForms,
     async 'platform-plan-save'(app,el,data){await api('/platform/plans/'+app.planCompany,{method:'PUT',body:{plan:data.plan,monthly_limit:Number(data.monthly_limit),trial_until:data.trial_until||null}});app.dismiss();await app.reload();app.toast('Plano atualizado.');},
     async 'modules-save'(app,el,data){await api('/workspace/modules',{method:'PUT',body:Object.fromEntries(['portals','recurrences','imports','integration'].map(k=>[k,data[k]==='on']))});await app.refreshSession();app.render();app.toast('Módulos atualizados.');},
     async 'integration-key-save'(app,el,data){const d=await api('/integration/keys',{method:'POST',body:{name:data.name,days:Number(data.days)}});app.pop('Chave criada',`<label>Token (mostrado uma vez)<input readonly value="${html(d.token)}"></label><p>Endpoint: GET /api/integration/events. Enviar token no cabeçalho Authorization: Bearer.</p>`);},

@@ -5,7 +5,7 @@ import {contactDisplayRows,contactFactValue} from './order-customer-contact.js';
 import {canCompleteOrder} from './order-completion.js';
 import {contactAttemptButton} from './order-contact-attempt.js';
 import {canCancelOrder} from './order-cancellation.js';
-import {badge, button, html, icon, moreActions} from '../ui.js';
+import {badge, button, html, icon, moreActions, select} from '../ui.js';
 import {dateTime, duePeriod, dueText, fileSize, localDate, money, quantity, validDate} from '../model.js';
 import {form, recordList, textarea} from './shared.js';
 import {documentShortcut,statusControl} from './order-workflow.js';
@@ -15,6 +15,8 @@ import {decisionPriority, orderDecision} from './order-decision.js';
 import {detailSections, orderFocus} from './order-focus.js';
 import {hasPreparation, preparationLines} from './order-preparation.js';
 import {filterOrderLines,lineFilterBar} from './order-line-filter.js';
+import {flowNotices,flowTools,moneySection,movesSection,taskSection} from './order-flow.js';
+import {shipmentSection} from './shipments.js';
 
 function quantityMeter(label, value, total) {
   const count = quantity(value || 0) + ' / ' + quantity(total);
@@ -37,7 +39,7 @@ function itemDetails(app, item, i, stats) {
   return `<div class="record-row item-row" data-testid="order-item-${i}">
     <div class="item-info">
       <strong>${html(item.name)}</strong>
-      <small>${quantity(item.qty)} × ${money(item.unit_price)}</small>
+      <small>${quantity(item.qty)} × ${money(item.unit_price)}${item.discount_pct>0 ? ` · −${quantity(item.discount_pct)}%` : ''}${item.from_stock_qty>0 ? ` · ${quantity(item.from_stock_qty)} do stock` : ''}</small>
     </div>
     <strong class="item-price">${lineSubtotal(item)}</strong>
     <div class="item-progress">
@@ -149,7 +151,7 @@ function focusBand(app,order,focus,sections) {
 }
 
 // Ocupam a coluna larga da ficha. As restantes ficam na guia lateral, sem alterar a ordem de leitura.
-const workSections = ['items','payments','history'];
+const workSections = ['items','shipments','payments','history'];
 
 export function orderDetail(app) {
   const {order, events, documents} = app.orderDetail;
@@ -174,8 +176,10 @@ export function orderDetail(app) {
     const contents=actions.filter(Boolean).join('');
     return contents ? `<section class="order-tool-group" aria-label="${label}"><h3>${label}</h3>${contents}</section>` : '';
   };
+  const flow = flowTools(app);
   const tools = [
     toolGroup('Organizar encomenda',[
+      ...flow.arrange,
       canAct && !(order.blocked && focus?.code==='unblock') ? button('order-block',order.blocked?'Resolver bloqueio':'Bloquear','TriangleAlert') : '',
       app.can('order:create') ? button('order-template','Duplicar encomenda','Copy') + button('template-save-open','Guardar modelo','FileText') : '',
       !app.demo && app.can('order:assign') && canAct && app.session.tenant.module_flags?.recurrences!==false ? button('order-recurrence','Tornar recorrente','CalendarDays') : ''
@@ -186,6 +190,7 @@ export function orderDetail(app) {
       !app.demo && order.can_edit && app.session.tenant.module_flags?.portals!==false ? button('portal-links','Acesso externo','Users') : ''
     ]),
     toolGroup('Encerrar ou remover',[
+      ...flow.solve,
       focus?.code!=='close' && canCompleteOrder(app,order) ? button('order-complete-open','Concluir encomenda','Check','secondary',order.id,'','aria-haspopup="dialog"') : '',
       canCancelOrder(app,order) ? button('order-cancel-open','Cancelar encomenda','X','text-btn',order.id,'','aria-haspopup="dialog"') : '',
       app.can('order:delete') && !order.cancellation ? button('order-delete','Eliminar encomenda','Trash2','text-btn','',order.id) : ''
@@ -213,12 +218,13 @@ export function orderDetail(app) {
   const stateBand = orderDecision({...order,decision:{...order.decision,dimensions}},'',true,{statesOnly:true,operationalControl:statusControl(app,order,status)});
   const advanced = order.is_closed?'':advancedDetail(app,{itemsVisible:!!articles,focus}), decision = orderDecision(order,'',true,{skipStates:true,displayedFocus:focus,itemsVisible:!!articles,factsVisible:true});
   const notes = order.notes ? `<section class="page-section dossier-section dossier-note"><h2>Observações</h2><p class="preserve-lines" data-testid="order-notes">${html(order.notes)}</p></section>` : '';
-  const context = advanced || decision || notes ? `<div class="dossier-side" id="context" tabindex="-1">${advanced}${decision}${notes}</div>` : '';
+  const tasks = taskSection(app), values = moneySection(app), moves = movesSection(app);
+  const context = advanced || decision || notes || tasks || values || moves ? `<div class="dossier-side" id="context" tabindex="-1">${advanced}${decision}${values}${tasks}${moves}${notes}</div>` : '';
   const stages = {
-    items:articles, payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
+    items:articles, shipments:shipmentSection(app), payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
     history:`<section class="page-section dossier-section" tabindex="-1" id="history">
       <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span>${attemptButton || ''}</div>
-      ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600), 'Adicionar nota') : ''}
+      ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600) + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota') : ''}
       ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
@@ -249,6 +255,7 @@ export function orderDetail(app) {
       </div>
       <div class="decision-panel dossier-state-band" data-testid="order-status">${stateBand}</div>
     </section>
+    ${flowNotices(app)}
     ${documentShortcut(app,sections)}
     <div class="dossier-body">
       ${sections.map((key,index)=>`<div class="dossier-stage${workSections.includes(key)?' dossier-work':''}" data-section="${key}"${index===0?' data-first="true"':''}>${stages[key]}</div>`).join('')}

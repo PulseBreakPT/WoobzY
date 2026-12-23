@@ -1,7 +1,8 @@
 import {deliveryWindowFields, deliveryWindowLabel} from './order-delivery-window.js';
 import {orderContactFields, orderContactName} from './order-customer-contact.js';
 import {isCancellationStatus} from './order-cancellation.js';
-import {itemTable} from './order-item-table.js';
+import {itemTable, numberText} from './order-item-table.js';
+import {planView} from './order-plan.js';
 import {button, field, html, icon, select, submit} from '../ui.js';
 import {blankChoice, checkbox, choices, errorBox, textarea, textField} from './shared.js';
 import {money, quantity} from '../model.js';
@@ -20,6 +21,7 @@ export function deliveryFields(app) {
   const w = app.orderWizard, d = w.draft;
   const option = (value,title,name,active,testid) => `<label><input type="radio" name="delivery_mode" value="${value}" ${active ? 'checked' : ''} data-change="order-delivery-mode" data-testid="${testid}">${icon(name,18)}<span>${title}</span></label>`;
   return `<fieldset class="order-mode"><legend>Como segue</legend><div>${option('pickup','Levantamento','Store',!d.delivery_required,'delivery-mode-no')}${option('delivery','Entrega','Truck',d.delivery_required,'delivery-mode-yes')}</div></fieldset>
+    ${d.delivery_required && customerOf(w)?.addresses?.length > 1 ? select('saved_address','Morada guardada',[['','Outra morada'],...customerOf(w).addresses.map(a => [a.address,`${a.label || 'Morada'} · ${a.address}`])],customerOf(w).addresses.some(a => a.address === d.delivery_address) ? d.delivery_address : '','data-change="order-address"') : ''}
     ${d.delivery_required ? field('delivery_address','Morada de entrega',d.delivery_address,'required maxlength="500" autocomplete="street-address"') : ''}`;
 }
 export function contactFields(app) {
@@ -46,7 +48,8 @@ export function totalView(app) {
   const w = app.orderWizard, d = w.draft, amount = totals(d);
   const units = d.items.reduce((sum,item) => sum + (Number(item.qty) || 0),0);
   const count = d.items.length ? `${d.items.length} ${d.items.length === 1 ? 'artigo' : 'artigos'} · ${quantity(units)} ${units === 1 ? 'unidade' : 'unidades'}` : w.manualTotal ? 'Valor registado sem artigos' : 'Ainda sem artigos';
-  return `<span>Total ${w.quote ? 'do orçamento' : 'da encomenda'}</span><strong data-testid="wizard-summary-total">${amount.valid ? money(amount.value) : 'Reveja os valores'}</strong><small data-testid="wizard-summary-lines">${count}</small>`;
+  const saved = amount.valid && d.items.length ? totals({...d,discount_pct:0,items:d.items.map(item => ({...item,discount_pct:0}))}).value - amount.value : 0;
+  return `<span>Total ${w.quote ? 'do orçamento' : 'da encomenda'}</span><strong data-testid="wizard-summary-total">${amount.valid ? money(amount.value) : 'Reveja os valores'}</strong><small data-testid="wizard-summary-lines">${count}${saved > 0 ? ` · desconto ${money(saved)}` : ''}</small>`;
 }
 function linesSection(app) {
   const w = app.orderWizard, d = w.draft, fields = app.session.tenant.fields;
@@ -55,6 +58,7 @@ function linesSection(app) {
     <div class="order-lines-head"><h3 id="order-lines-title">Artigos</h3><p>Leia o EAN ou procure pelo nome. Também pode colar linhas do Excel.</p></div>
     ${w.manualTotal ? `<div class="wizard-notice blue" data-testid="wizard-manual-total">${icon('CircleHelp',20)}<div><strong>Este pedido tem ${money(d.total)} registados sem artigos.</strong><p>Assim que juntar o primeiro artigo, o total passa a ser a soma da tabela.</p></div></div>` : ''}
     ${itemTable(app)}
+    <div class="order-adjust"><label>Desconto na encomenda (%)<input name="discount_pct" value="${html(d.discount_pct ? numberText(d.discount_pct) : '')}" inputmode="decimal" maxlength="6" placeholder="0" autocomplete="off" data-input="order-live" data-testid="input-discount_pct"></label></div>
     <div id="wizard-line-rounding-note" role="status">${lineRoundingNote(d.items)}</div>
   </section>`;
 }
@@ -77,7 +81,7 @@ function moreSection(app) {
   return `<details class="order-more" id="order-more" ${open ? 'open' : ''}><summary data-testid="order-more-toggle"><span><strong>Mais opções</strong><small id="order-more-summary">${html(moreSummary(app))}</small></span>${icon('ChevronDown',18)}</summary>
     <div class="order-more-body">
       <div class="form-grid">${owner}${w.quote ? '' : select('status_id','Estado',choices(statuses),d.status_id,'data-change="order-live"')}${select('priority_id','Prioridade',choices(tenant.priorities || []),d.priority_id,'data-change="order-live"')}
-        ${tenant.fields.reference ? textField('reference','Referência do cliente',d.reference,80) : ''}${tenant.locations?.length ? select('location_id','Estabelecimento',[['','Sem estabelecimento'],...choices(locations)],d.location_id) : ''}${custom}</div>
+        ${tenant.fields.reference ? textField('reference','Referência do cliente',d.reference,80) : ''}${tenant.locations?.length ? select('location_id','Estabelecimento',[['','Sem estabelecimento'],...choices(locations)],d.location_id,'data-change="order-live"') : ''}${custom}</div>
       ${w.quote ? '' : checkbox('commercial_commitment','O prazo já foi prometido ao cliente',d.commercial_commitment)}
       ${!w.quote && !d.items.length && (w.manualTotal || !tenant.fields.items) ? checkbox('delivery_completed',d.delivery_required ? 'A encomenda já foi entregue ao cliente' : 'A encomenda já foi levantada pelo cliente',d.delivery_completed) : ''}
       ${w.quote ? '' : deliveryWindowFields(d)}
@@ -98,6 +102,7 @@ export function wizardView(app) {
         <div class="order-delivery" id="order-delivery">${deliveryFields(app)}</div>
       </section>
       ${linesSection(app)}
+      <div class="order-plan" id="order-plan" aria-live="polite">${planView(app)}</div>
       <div class="order-title">${field('title','Título (opcional)',d.title,`maxlength="160" autocomplete="off" placeholder="${html(suggestion || 'Preenchido a partir dos artigos')}" data-input="order-live"`)}</div>
       ${moreSection(app)}
       <div class="order-notices" id="order-notices" aria-live="polite">${notices(app)}</div>

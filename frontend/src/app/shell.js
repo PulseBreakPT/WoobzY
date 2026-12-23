@@ -3,13 +3,14 @@ import {button, glyph, html, icon, tid} from './ui.js';
 import {initials, ROLE_LABELS} from './model.js';
 
 export const nav = {
-  inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], clientes:['Clientes','Contact'],
-  fornecedores:['Fornecedores','Truck'], produtos:['Produtos','Tag'], servicos:['Serviços','Wrench'], equipa:['Equipa','Users'],
+  inicio:['Painel','LayoutGrid'], encomendas:['Encomendas','Package'], entregas:['Entregas','MapPin'], compras:['Compras','Truck'], clientes:['Clientes','Contact'],
+  fornecedores:['Fornecedores','Building2'], produtos:['Produtos','Tag'], stock:['Stock','Box'], servicos:['Serviços','Wrench'], equipa:['Equipa','Users'],
   definicoes:['Definições','Settings']
 };
-const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read'};
+const pagePermissions={inicio:'dashboard:read',encomendas:'order:read',entregas:'order:read',compras:'catalog:read',stock:'catalog:read',clientes:'catalog:read',fornecedores:'catalog:read',produtos:'catalog:read',servicos:'catalog:read',equipa:'team:read'};
 export const canPage=(app,key)=>!app.session?.user?.custom_role_id||!pagePermissions[key.split('/')[0]]||app.can(pagePermissions[key.split('/')[0]]);
-export const firstPage=app=>Object.keys(nav).find(key=>canPage(app,key))||'definicoes';
+// Entre as páginas permitidas abre-se primeiro a de uso mais geral.
+export const firstPage=app=>['inicio','encomendas','clientes',...Object.keys(nav)].find(key=>canPage(app,key))||'definicoes';
 const active = on => on ? ' active' : '';
 
 function sideMenu(app) {
@@ -27,8 +28,8 @@ function sideMenu(app) {
   const dark = theme==='dark';
   const group=(title,keys)=>{const links=keys.map(link).join('');return links?`<div class="group"><div class="section-label">${title}</div>${links}</div>`:'';};
   return `<nav class="links" aria-label="Navegação principal">
-      ${group('Trabalho diário',['inicio','encomendas','orcamentos'])}
-      ${group('Clientes e catálogo',['clientes','fornecedores','produtos','servicos'])}
+      ${group('Trabalho diário',['inicio','encomendas','orcamentos','entregas','compras'])}
+      ${group('Clientes e catálogo',['clientes','fornecedores','produtos','servicos','stock'])}
       ${group('Equipa e gestão',['equipa'])}
       <div class="group utility">
         ${button('help','Ajuda','CircleHelp','nav-link','','','aria-label="Ajuda" title="Ajuda"')}

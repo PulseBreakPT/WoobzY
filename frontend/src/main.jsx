@@ -18,6 +18,7 @@ import "./styles/dossier.css";
 import "./styles/records.css";
 import "./styles/dialogs.css";
 import "./styles/wizard.css";
+import "./styles/operations.css";
 import "./styles/public.css";
 
 document.getElementById("icons").innerHTML = sprite;

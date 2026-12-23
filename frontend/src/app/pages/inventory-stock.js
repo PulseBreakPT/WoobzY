@@ -3,7 +3,8 @@ import {dateTime, quantity} from '../model.js';
 import {button, field, html, loading, select} from '../ui.js';
 import {form} from './shared.js';
 
-const movementNames = {receive:'Entrada em stock',adjust_out:'Saída de stock',reserve:'Reserva',release:'Libertação de reserva'};
+const movementNames = {receive:'Entrada em stock',adjust_out:'Saída de stock',reserve:'Reserva',release:'Libertação de reserva',arrive:'Chegou para encomenda',unarrive:'Receção corrigida',commit:'Reservado para encomenda',uncommit:'Reserva retirada',
+  issue:'Entregue ao cliente',unissue:'Entrega corrigida',return_in:'Devolução do cliente',loss:'Perda ou dano',count_in:'Acerto de contagem (+)',count_out:'Acerto de contagem (−)',transfer_out:'Transferido para outro local',transfer_in:'Recebido de outro local'};
 const labels = [['on_hand','Físico'],['reserved','Reservado'],['available','Disponível']];
 const unavailable = '<p class="field-help">O stock partilhado não está disponível nesta instalação ou para este estabelecimento.</p>';
 
@@ -40,7 +41,7 @@ export function inventoryView(current, line = false) {
     </div><p class="field-help">Use até três casas decimais. O Cais confirma o stock antes de guardar.</p>`,'Registar movimento') : ''}
     <details class="stock-recent" ${rows.length?'':'hidden'}><summary>Movimentos recentes</summary>
       <ol>${rows.map(m=>`<li><strong>${html(Object.hasOwn(movementNames,m.kind)?movementNames[m.kind]:'Movimento')}</strong> · ${count(m.quantity)}
-        <small>${html(m.at ? dateTime(m.at) : '')}</small></li>`).join('')}</ol>
+        <small>${html([m.note,m.by,m.at ? dateTime(m.at) : ''].filter(Boolean).join(' · '))}</small></li>`).join('')}</ol>
     </details>`;
 }
 
@@ -85,7 +86,7 @@ function open(app,{product,name,locations,order='',line=''}) {
   };
   app.pop(line?'Stock e reserva':'Stock do produto',`
     <p class="state-caption"><strong>${html(name)}</strong></p>
-    <p class="field-help">O stock deste estabelecimento é separado da receção e entrega. Registar um movimento aqui não altera automaticamente as quantidades na ficha da encomenda.</p>
+    <p class="field-help">A receção, a entrega e a devolução de encomendas já mexem no stock sozinhas. Use este formulário só para acertos manuais.</p>
     ${line ? `<p class="field-help">Estabelecimento: <strong>${html(locations[0].name)}</strong></p>` :
       locations.length ? select('stock_location','Estabelecimento',[['','Escolher estabelecimento'],...locations.map(l=>[l.id,l.name])],state.location,'data-change="stock-location"') :
         '<p class="field-help">Não há estabelecimentos disponíveis para consultar stock.</p>'}
@@ -97,7 +98,7 @@ export default {
   actions:{
     'stock-product'(app,el) {
       if (app.session.tenant.shared_inventory!==true) return;
-      const item = app.catalog?.produtos?.items.find(i=>i.id===el.dataset.id);
+      const item = (app.ui.page==='stock' ? app.stock : app.catalog?.produtos)?.items.find(i=>i.id===el.dataset.id);
       if (!item) return;
       const {tenant,user,role} = app.session;
       const locations = (tenant.locations || []).filter(l=>role!=='member'||!user.location_ids?.length||user.location_ids.includes(l.id));
