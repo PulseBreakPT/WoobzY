@@ -2,7 +2,7 @@
 // Cada caixa pousada é um passo real: 1 página aberta, 2 servidor ligado, 3 sessão carregada, 4 espaço pronto.
 const screen = globalThis.document?.getElementById('boot');
 const TEXT = {1:'A ligar ao servidor…',2:'A abrir a sua sessão…',3:'A preparar o seu espaço…',4:'Tudo pronto'};
-const EXIT = 620;
+const EXIT = 1000;
 let timer;
 
 // A barra do telemóvel acompanha o ecrã escuro e volta depois à cor do tema.

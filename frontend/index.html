@@ -14,56 +14,94 @@
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('cais.theme')==='dark'?'dark':'light';document.documentElement.dataset.textSize=localStorage.getItem('cais.text-size')==='large'?'large':'normal'}catch(e){document.documentElement.dataset.theme='light'}</script>
   <style>
     /* Só o ecrã de abertura: tem de se desenhar antes de chegar a folha de estilos. */
-    .boot{position:fixed;inset:0;z-index:80;display:grid;place-content:center;justify-items:center;padding:24px;overflow:hidden;background:#1f1b1c;color:#f6f4f4;font-family:"DM Sans",system-ui,sans-serif;text-align:center}
-    .boot-scene{display:block;width:min(540px,86vw,58vh);height:auto;overflow:visible}
-    .boot-floor{fill:none;stroke:#fff;stroke-opacity:.09}
-    .boot-place{fill:none;stroke:#ffda08;stroke-opacity:.5;stroke-dasharray:5 5}
-    .boot-crate{--top:#655b5e;--left:#443c3e;--right:#544a4d;--tape:#ffda08;transform:translateY(-54px);opacity:0;transition:transform .5s cubic-bezier(.3,1.25,.5,1),opacity .22s}
-    .boot-crate.red{--top:#e8304a;--left:#97081f;--right:#c7102e;--tape:#fff}
-    .boot-crate.white{--top:#fff;--left:#c6bfc1;--right:#e4dfe0;--tape:#c7102e}
-    .boot-crate.yellow{--top:#ffe44d;--left:#c79f00;--right:#f2c900;--tape:#1f1b1c}
-    .boot-crate line{stroke:#fff;stroke-opacity:.35;transition:opacity .2s}
-    .boot[data-step="1"] .c2,.boot[data-step="2"] .c3,.boot[data-step="3"] .c4{opacity:1}
-    .boot[data-step="1"] .c2>g,.boot[data-step="2"] .c3>g,.boot[data-step="3"] .c4>g{animation:boot-hang 2.4s ease-in-out infinite}
-    .boot .c1,.boot:not([data-step="1"]) .c2,.boot:is([data-step="3"],[data-step="4"]) .c3,.boot[data-step="4"] .c4{opacity:1;transform:none}
-    .boot .c1 line,.boot:not([data-step="1"]) .c2 line,.boot:is([data-step="3"],[data-step="4"]) .c3 line,.boot[data-step="4"] .c4 line{opacity:0}
-    .boot .c1{animation:boot-land .55s cubic-bezier(.3,1.25,.5,1) backwards}
-    .boot-name{margin:30px 0 0;font:800 2.5rem/1 Manrope,"DM Sans",system-ui,sans-serif;letter-spacing:-.045em}
-    .boot-status{min-height:1.5em;margin:12px 0 0;color:#cfc8ca;font-size:1rem;line-height:1.5}
-    .boot-slow{display:grid;justify-items:center;gap:14px;min-height:104px;margin-top:6px}
-    .boot-slow p{grid-area:1/1;max-width:34ch;margin:0;color:#a89fa2;font-size:.875rem;line-height:1.55;text-wrap:balance;visibility:hidden;animation:boot-show .4s 7s forwards}
+    @property --hole{syntax:"<length>";inherits:false;initial-value:0px}
+    .boot{position:fixed;inset:0;z-index:80;display:grid;place-content:center;justify-items:center;padding:24px;overflow:hidden;background:radial-gradient(60rem 38rem at 50% 38%,#40373a,#262122 55%,#1b1718);color:#f6f4f4;font-family:"DM Sans",system-ui,sans-serif;text-align:center}
+    .boot-scene{display:block;width:min(640px,96vw,68vh);height:auto;overflow:visible;animation:boot-in .5s backwards}
+    .boot-wave{fill:none;stroke:#fff;opacity:0;transform-origin:0 34px;animation:boot-wave 6s linear infinite}
+    .boot-wave+.boot-wave{animation-delay:-2s}
+    .boot-wave+.boot-wave+.boot-wave{animation-delay:-4s}
+    .boot-crate{--top:#776c70;--left:#4a4144;--right:#5f5458;--tape:#ffda08}
+    .boot-crate.red{--top:#ee3b53;--left:#9c0a22;--right:#cf1431;--tape:#fff}
+    .boot-crate.white{--top:#fff;--left:#c9c2c4;--right:#e9e5e6;--tape:#c7102e}
+    .boot-crate.yellow{--top:#ffe75c;--left:#cda400;--right:#f7cf0a;--tape:#1f1b1c}
+    .boot-crate{visibility:hidden;transform:translateY(-84px)}
+    .boot-rig{transition:transform .5s ease-in,opacity .35s}
+    .boot-shadow{fill:#000;opacity:0;transition:opacity .4s}
+    .boot-ring{fill:none;stroke:#fff;stroke-width:2;opacity:0}
+    .boot[data-step="1"] .c2.boot-crate,.boot[data-step="2"] .c3.boot-crate,.boot[data-step="3"] .c4.boot-crate{visibility:visible;animation:boot-arrive .6s cubic-bezier(.2,.8,.2,1) backwards}
+    .boot[data-step="1"] .c2>g,.boot[data-step="2"] .c3>g,.boot[data-step="3"] .c4>g{transform-origin:0 -330px;animation:boot-sway 3.6s ease-in-out infinite}
+    .boot[data-step="1"] .c2.boot-shadow,.boot[data-step="2"] .c3.boot-shadow,.boot[data-step="3"] .c4.boot-shadow{opacity:.22}
+    .boot .c1.boot-crate,.boot:not([data-step="1"]) .c2.boot-crate,.boot:is([data-step="3"],[data-step="4"]) .c3.boot-crate,.boot[data-step="4"] .c4.boot-crate{visibility:visible;transform:none;animation:boot-drop .56s backwards}
+    .boot .c1 .boot-rig,.boot:not([data-step="1"]) .c2 .boot-rig,.boot:is([data-step="3"],[data-step="4"]) .c3 .boot-rig,.boot[data-step="4"] .c4 .boot-rig{transform:translateY(-70px);opacity:0}
+    .boot .c1.boot-shadow,.boot:not([data-step="1"]) .c2.boot-shadow,.boot:is([data-step="3"],[data-step="4"]) .c3.boot-shadow,.boot[data-step="4"] .c4.boot-shadow{opacity:.5}
+    .boot .c1.boot-ring,.boot:not([data-step="1"]) .c2.boot-ring,.boot:is([data-step="3"],[data-step="4"]) .c3.boot-ring,.boot[data-step="4"] .c4.boot-ring{animation:boot-ring .7s .26s cubic-bezier(.1,.7,.3,1)}
+    .boot-name{margin:26px 0 0;font:800 clamp(2.75rem,2.2rem + 2vw,3.75rem)/1 Manrope,"DM Sans",system-ui,sans-serif;letter-spacing:-.05em}
+    .boot-steps{display:flex;gap:6px;margin-top:22px}
+    .boot-steps i{position:relative;width:44px;height:4px;border-radius:4px;background:#ffffff24;overflow:hidden}
+    .boot-steps i::after{content:"";position:absolute;inset:0;border-radius:4px;background:var(--done);transform:translateX(-101%);transition:transform .45s .2s cubic-bezier(.2,.8,.2,1)}
+    .boot-steps .c1{--done:#a2979b}.boot-steps .c2{--done:#ee3b53}.boot-steps .c3{--done:#fff}.boot-steps .c4{--done:#ffda08}
+    .boot .c1::after,.boot:not([data-step="1"]) .c2::after,.boot:is([data-step="3"],[data-step="4"]) .c3::after,.boot[data-step="4"] .c4::after{transform:none}
+    .boot[data-step="1"] .c2::before,.boot[data-step="2"] .c3::before,.boot[data-step="3"] .c4::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff80,transparent);animation:boot-run 1.5s ease-in-out infinite}
+    .boot-status{min-height:1.5em;margin:14px 0 0;color:#ded8da;font-size:1rem;line-height:1.5}
+    .boot-slow{display:grid;justify-items:center;gap:14px;min-height:100px;margin-top:4px}
+    .boot-slow p{grid-area:1/1;max-width:36ch;margin:0;color:#b5acaf;font-size:.875rem;line-height:1.55;text-wrap:balance;visibility:hidden;animation:boot-show .4s 7s forwards}
     .boot[data-step="1"] .boot-late,.boot:not([data-step="1"]) .boot-wake{display:none}
-    .boot-slow button{grid-row:2;min-height:44px;padding:0 20px;border:1px solid #6b5f62;border-radius:10px;background:none;color:#fff;font:600 .9375rem "DM Sans",system-ui,sans-serif;cursor:pointer;visibility:hidden;animation:boot-show .4s 40s forwards}
-    .boot-slow button:hover{background:#2d2829}
+    .boot-slow button{grid-row:2;min-height:44px;padding:0 20px;border:1px solid #7d7074;border-radius:10px;background:none;color:#fff;font:600 .9375rem "DM Sans",system-ui,sans-serif;cursor:pointer;visibility:hidden;animation:boot-show .4s 40s forwards}
+    .boot-slow button:hover{background:#ffffff14}
     .boot-slow button:focus-visible{outline:3px solid #ffda08;outline-offset:3px}
-    .boot[data-leaving]{pointer-events:none;opacity:0;transition:opacity .26s .34s}
-    .boot[data-leaving] .boot-slow{visibility:hidden}
-    .boot[data-leaving] .boot-slow *{animation:none}
-    @keyframes boot-land{from{opacity:0;transform:translateY(-54px)}}
-    @keyframes boot-hang{50%{transform:translateY(7px)}}
+    /* A última caixa pousa e a aplicação abre-se a partir dela. */
+    .boot[data-leaving]{pointer-events:none;-webkit-mask:radial-gradient(circle at 50% 40%,#0000 var(--hole),#000 calc(var(--hole) + 2px));mask:radial-gradient(circle at 50% 40%,#0000 var(--hole),#000 calc(var(--hole) + 2px));animation:boot-open .52s .46s cubic-bezier(.7,0,.3,1) forwards}
+    .boot[data-leaving] .boot-slow *{animation:none;visibility:hidden}
+    @keyframes boot-in{from{opacity:0}}
+    @keyframes boot-wave{0%{opacity:0;transform:scale(.94)}20%{opacity:.32}100%{opacity:0;transform:scale(1.5)}}
+    @keyframes boot-arrive{from{opacity:0;transform:translateY(-190px)}}
+    @keyframes boot-sway{0%,100%{transform:rotate(-1.1deg)}50%{transform:rotate(1.1deg)}}
+    @keyframes boot-drop{0%{transform:translateY(-84px);animation-timing-function:cubic-bezier(.5,0,.9,.6)}50%{transform:none;animation-timing-function:ease-out}68%{transform:translateY(-7px);animation-timing-function:ease-in}86%{transform:none}}
+    @keyframes boot-ring{from{opacity:.75;transform:scale(1)}to{opacity:0;transform:scale(1.75)}}
+    @keyframes boot-run{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
     @keyframes boot-show{from{opacity:0;visibility:visible}to{opacity:1;visibility:visible}}
-    @media (max-height:460px){.boot-scene{width:min(200px,40vh)}.boot-name{margin-top:12px;font-size:1.75rem}.boot-slow{min-height:72px}}
-    @media (prefers-reduced-motion:reduce){.boot *,.boot{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+    @keyframes boot-open{to{--hole:115vmax}}
+    @media (max-height:460px) and (orientation:landscape){.boot{grid-template-columns:auto minmax(0,17rem);column-gap:32px;align-content:center;justify-content:center;justify-items:start;text-align:left}.boot-scene{grid-row:1/6;width:min(44vw,82vh)}.boot-name{margin-top:0;align-self:end}.boot-slow{justify-items:start;min-height:0}}
+    @media (prefers-reduced-motion:reduce){.boot,.boot *,.boot ::before,.boot ::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
   </style>
 </head>
 <body>
   <a class="skip" href="#main" data-testid="skip-link">Saltar para o conteúdo</a>
   <div id="icons" hidden></div>
   <div class="boot" id="boot" data-step="1" data-testid="boot-screen">
-    <svg class="boot-scene" viewBox="-190 -126 380 246" aria-hidden="true">
-      <defs><g id="boot-crate">
-        <path fill="var(--left)" d="M-44-44 0-22V22L-44 0z"/><path fill="var(--right)" d="M44-44 0-22V22L44 0z"/><path fill="var(--top)" d="M0-66 44-44 0-22-44-44z"/>
-        <path fill="var(--tape)" d="M-27.3-35.6 16.7-57.6 27.3-52.4-16.7-30.4v15l-10.6-5.2z"/>
-        <path fill="#fff" fill-opacity=".85" d="M24-19 37-25.5v13L24-6z"/>
-      </g></defs>
-      <g class="boot-floor"><path d="M-184 23l184-92"/><path d="M184 23l-184-92"/><path d="M-138 46l184-92"/><path d="M138 46l-184-92"/><path d="M-92 69l184-92"/><path d="M92 69l-184-92"/><path d="M-46 92l184-92"/><path d="M46 92l-184-92"/><path d="M0 115l184-92"/><path d="M0 115l-184-92"/></g>
-      <path class="boot-place" d="M0 -26l98 49-98 49-98-49z"/>
-      <g transform="translate(0 0)"><g class="boot-crate c1 grey"><g><line x1="0" y1="-44" x2="0" y2="-150"/><use href="#boot-crate"/></g></g></g>
-      <g transform="translate(46 23)"><g class="boot-crate c2 red"><g><line x1="0" y1="-44" x2="0" y2="-150"/><use href="#boot-crate"/></g></g></g>
-      <g transform="translate(-46 23)"><g class="boot-crate c3 white"><g><line x1="0" y1="-44" x2="0" y2="-150"/><use href="#boot-crate"/></g></g></g>
-      <g transform="translate(0 46)"><g class="boot-crate c4 yellow"><g><line x1="0" y1="-44" x2="0" y2="-150"/><use href="#boot-crate"/></g></g></g>
+    <svg class="boot-scene" viewBox="-200 -150 400 290" aria-hidden="true">
+      <defs>
+        <linearGradient id="boot-shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-opacity="0"/><stop offset="1" stop-opacity=".3"/></linearGradient>
+        <linearGradient id="boot-deck" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a5053"/><stop offset="1" stop-color="#3c3437"/></linearGradient>
+        <linearGradient id="boot-rope" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity=".55"/></linearGradient>
+        <g id="boot-crate" stroke-linejoin="round">
+          <path fill="var(--left)" d="M-44-44 0-22V22L-44 0z"/><path fill="var(--right)" d="M44-44 0-22V22L44 0z"/>
+          <path fill="url(#boot-shade)" d="M-44-44 0-22 44-44V0L0 22-44 0z"/><path fill="var(--top)" d="M0-66 44-44 0-22-44-44z"/>
+          <path fill="none" stroke="#000" stroke-opacity=".22" d="M-22-33 22-55"/>
+          <path fill="var(--tape)" d="M-27.3-35.6 16.7-57.6 27.3-52.4-16.7-30.4v15l-10.6-5.2z"/><path fill="#000" fill-opacity=".14" d="M-27.3-35.6l10.6 5.2v15l-10.6-5.2z"/>
+          <path fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" d="M-44-44 0-22 44-44M0-22V21"/>
+          <path fill="#fff" d="M13-15.5 35-26.5v18L13 2.5z"/><path fill="none" stroke="#1f1b1c" stroke-width="1.5" d="M17-13v9m3-10.5v9m2.5-10.2v9m3.5-10.8v9m2.5-10.2v9m3-10.5v9"/>
+          <path fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" d="M-37-14v-9m-2.5 1.5 2.5-3 2.5 5.5M-29-10v-9m-2.5 1.5 2.5-3 2.5 5.5"/>
+        </g>
+        <g id="boot-rig"><path fill="url(#boot-rope)" d="M-3.5-420h1.5v300h-1.5zM2-420h1.5v300H2z"/><path fill="none" stroke="#d9d2d4" stroke-width="1.2" d="M0-102-44-44M0-102 44-44M0-102 0-22M0-102 0-66"/><path fill="#ffda08" d="M-8-124H8v13l-4 5h-8l-4-5z"/><path fill="#1f1b1c" d="M-8-119.5H8v3H-8z"/><circle cy="-103" r="3" fill="none" stroke="#fff" stroke-width="2"/></g>
+      </defs>
+      <path class="boot-wave" d="M0 -40l156 78-156 78-156-78z"/><path class="boot-wave" d="M0 -40l156 78-156 78-156-78z"/><path class="boot-wave" d="M0 -40l156 78-156 78-156-78z"/>
+      <path fill="#000" fill-opacity=".35" d="M0 -28l160 80-160 80-160-80z"/>
+      <path fill="#2b2527" d="M-150 23 0 98v18L-150 41z"/><path fill="#352e30" d="M150 23 0 98v18L150 41z"/>
+      <path fill="none" stroke="#ffda08" stroke-width="4" stroke-dasharray="13 9" d="M-150 29 0 104 150 29"/>
+      <path fill="url(#boot-deck)" d="M0 -52l150 75-150 75-150-75z"/>
+      <path fill="none" stroke="#fff" stroke-opacity=".07" d="M-92 46l138-69M92 46l-138-69M-46 69l138-69M46 69l-138-69"/><path fill="none" stroke="#fff" stroke-opacity=".28" d="M-150 23 0 98 150 23"/>
+      <g fill="none" stroke="#ffda08" stroke-opacity=".55" stroke-dasharray="5 4"><path d="M0 -21l42 21-42 21-42-21z"/><path d="M46 2l42 21-42 21-42-21z"/><path d="M-46 2l42 21-42 21-42-21z"/><path d="M0 25l42 21-42 21-42-21z"/></g>
+      <g transform="translate(-122 24)"><path fill="#141112" d="M-6-9v9a6 3 0 0 0 12 0v-9z"/><ellipse cy="-9" rx="8" ry="4" fill="#ffda08"/><ellipse cy="-10" rx="4.5" ry="2" fill="#fff3a0"/></g><g transform="translate(122 24)"><path fill="#141112" d="M-6-9v9a6 3 0 0 0 12 0v-9z"/><ellipse cy="-9" rx="8" ry="4" fill="#ffda08"/><ellipse cy="-10" rx="4.5" ry="2" fill="#fff3a0"/></g>
+      <path class="boot-shadow c1" d="M5 -22l50 25-50 25-50-25z"/><g transform="translate(0 0)"><path class="boot-ring c1" d="M0 -22l44 22-44 22-44-22z"/></g><path class="boot-shadow c2" d="M51 1l50 25-50 25-50-25z"/><g transform="translate(46 23)"><path class="boot-ring c2" d="M0 -22l44 22-44 22-44-22z"/></g><path class="boot-shadow c3" d="M-41 1l50 25-50 25-50-25z"/><g transform="translate(-46 23)"><path class="boot-ring c3" d="M0 -22l44 22-44 22-44-22z"/></g><path class="boot-shadow c4" d="M5 24l50 25-50 25-50-25z"/><g transform="translate(0 46)"><path class="boot-ring c4" d="M0 -22l44 22-44 22-44-22z"/></g>
+      <g transform="translate(0 0)"><g class="boot-crate c1 grey"><g><use href="#boot-crate"/></g></g></g>
+      <g transform="translate(46 23)"><g class="boot-crate c2 red"><g><use class="boot-rig" href="#boot-rig"/><use href="#boot-crate"/></g></g></g>
+      <g transform="translate(-46 23)"><g class="boot-crate c3 white"><g><use class="boot-rig" href="#boot-rig"/><use href="#boot-crate"/></g></g></g>
+      <g transform="translate(0 46)"><g class="boot-crate c4 yellow"><g><use class="boot-rig" href="#boot-rig"/><use href="#boot-crate"/></g></g></g>
+      <g transform="translate(0 86)"><path fill="#141112" d="M-6-9v9a6 3 0 0 0 12 0v-9z"/><ellipse cy="-9" rx="8" ry="4" fill="#ffda08"/><ellipse cy="-10" rx="4.5" ry="2" fill="#fff3a0"/></g>
     </svg>
     <p class="boot-name">Cais</p>
+    <div class="boot-steps" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div>
     <p class="boot-status" role="status" data-boot-status>A ligar ao servidor…</p>
     <div class="boot-slow">
       <p class="boot-wake">O servidor pode estar a arrancar depois de uma pausa. Costuma demorar menos de um minuto.</p>
