@@ -3,6 +3,7 @@ import {api, download, query} from '../api.js';
 import {badge, button, createButton, html, icon, moreActions, pageHeading} from '../ui.js';
 import {ago, duePeriod, dueText, initials, label, money, orderClient, orderGoods} from '../model.js';
 import {deadlineChart, statusChart, workload} from './dashboard-charts.js';
+import {keyNotice} from './cargo-runs.js';
 import {guidance} from './dashboard-guidance.js';
 
 // A pontuação e até a ordem dos campos em Intl variam entre navegadores.
@@ -150,6 +151,7 @@ export default {
     const dateMeta=`<time datetime="${data.today}" data-testid="dashboard-date">${icon('CalendarDays',16)}${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time>`;
     return `${pageHeading('Painel','',actions,{variant:'operations-heading',accent:'Hoje',noContext:true,meta:dateMeta,rail:metrics(data)})}
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
+      ${keyNotice(app)}
       <div class="operations-today" data-testid="operations-today">
         ${queue}
         ${upcoming(app,data)}

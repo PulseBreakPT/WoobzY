@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from advanced import token_hash
 from authz import Principal, env_name, not_found
+from cargo_runs import RunsIn, save_runs
 from core import db, now_iso
 from fulfil import lines_of, r3
 from integration import module_enabled
@@ -33,6 +34,7 @@ async def cargo_key(authorization: str | None = Header(None)) -> Principal:
     tenant = await db.tenants.find_one({"id": key["tenant_id"]}, {"_id": 0}) if key else None
     if not tenant or not module_enabled(tenant):
         not_found("Acesso")
+    tenant = {**tenant, "cargo_expires_at": key["expires_at"]}
     return Principal(user_id="cais-carga", email="", name="Cais Carga", role="manager", team_id=None, notify={}, tenant=tenant)
 
 
@@ -186,7 +188,13 @@ async def ask_person(p, body, reason):
 
 @router.get("/integration/cargo")
 async def cargo_status(p: Principal = Depends(cargo_key)):
-    return {"service": "woobzy", "company": p.tenant.get("name", "")}
+    return {"service": "woobzy", "company": p.tenant.get("name", ""), "expires_at": p.tenant["cargo_expires_at"]}
+
+
+@router.post("/integration/cargo/runs")
+async def cargo_runs(body: RunsIn, p: Principal = Depends(cargo_key)):
+    await save_runs(p, body)
+    return {"ok": True}
 
 
 @router.post("/integration/cargo")

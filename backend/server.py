@@ -99,7 +99,7 @@ async def create_indexes():
     await db.invites.create_index([("email", 1), ("status", 1)])
     for name in ("orders", "customers", "suppliers", "products", "teams", "documents", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates",
                  "shipments", "purchases", "order_tasks", "messages", "handovers", "cases", "payment_requests", "automations", "client_links",
-                 "requests", "waitlist", "photos", "approvals", "campaigns", "follow_ups", "vouchers"):
+                 "requests", "waitlist", "photos", "approvals", "campaigns", "follow_ups", "vouchers", "cargo_runs"):
         await db[name].create_index([("tenant_id", 1), ("id", 1)], unique=True)
     await db.orders.create_index([("tenant_id", 1), ("is_closed", 1), ("due_sort", 1)])
     await db.orders.create_index([("tenant_id", 1), ("assignee_id", 1)])

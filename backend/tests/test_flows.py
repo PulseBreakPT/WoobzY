@@ -151,7 +151,7 @@ def cargo():
     w = World(send)
     (token, digest), (reader, other) = make_token(), make_token()
     base = {"tenant_id": w.tenant["id"], "env": "preview", "expires_at": "2999-01-01"}
-    loop.run_until_complete(store.integration_keys.insert_many([{**base, "id": "k1", "token_hash": digest, "cargo": True}, {**base, "id": "k2", "token_hash": other, "cargo": False}]))
+    loop.run_until_complete(store.integration_keys.insert_many([{**base, "id": "k1", "name": "Cais Carga", "token_hash": digest, "cargo": True}, {**base, "id": "k2", "token_hash": other, "cargo": False}]))
 
     def call(method, secret, body=None):
         return loop.run_until_complete(http.request(method, "/api/integration/cargo", json=body, headers={"Authorization": "Bearer " + secret}))
@@ -214,6 +214,44 @@ def cargo():
     assert sum("Falta acabar aqui" in e["text"] for e in w.get(d["id"])["events"]) == 3
     assert tell("out", {"number": "NADA-1"}, both)[0]["result"] == "review"
     tell("delivered", d, both, error=422, signature="<svg>")
+    # Voltas: hora a que chega, dias com veículo a passar perto e prazo da chave.
+    from datetime import datetime, timedelta, timezone
+    day = lambda n: (datetime.now(timezone.utc) + timedelta(days=n)).date().isoformat()
+
+    def runs(rows, error=200, secret=token):
+        answer = loop.run_until_complete(http.post("/api/integration/cargo/runs", json={"runs": rows}, headers={"Authorization": "Bearer " + secret}))
+        assert answer.status_code == error, answer.text
+    e = order()
+    run = {"id": "r1", "name": "Norte", "date": day(0), "start": "08:00", "vehicle": "Furgão", "driver": "Rita", "state": "out", "late": 20, "back": "18:00",
+           "stops": [{"order": "", "post": "4000-100", "eta": "10:00", "state": "done"}, {"order": "", "post": "4000-200", "eta": "10:40", "state": "wait"},
+                     {"order": e["number"], "post": "4000-300", "eta": "11:20", "told": "11:00", "state": "wait"}]}
+    later = {"id": "r2", "date": day(3), "state": "planned", "open": True, "free": 60, "kg": 400, "vehicle": "Camião", "stops": [{"post": "4000-001", "eta": "09:30"}]}
+    runs([run, later, {**later, "id": "r3", "date": day(4), "stops": [{"post": "4009-001"}]}, {**later, "id": "r4", "date": day(5), "open": False},
+          {**later, "id": "r5", "date": day(6), "stops": [{"post": "1000-001"}]}, {**later, "id": "r6", "date": day(4), "free": 90, "stops": [{"post": "4000"}]}])
+    runs([run], 404, reader)
+    runs([{**run, "stops": [{"eta": "25:00"}]}], 422)
+    truck = w.get(e["id"])["truck"]
+    assert (truck["eta"], truck["told"], truck["before"], truck["old"], truck["driver"]) == ("11:20", "11:00", 1, False, "Rita")
+    assert w.get(d["id"])["truck"] is None
+    ask = lambda address: send("/order-assistance/plan", "POST", {"items": [], "delivery_required": True, "delivery_address": address})["near"]
+    assert [(r["date"], r["same"], r["free"]) for r in ask("Rua 1234, 4000-555 Porto")] == [(day(3), True, 60), (day(4), True, 90)]
+    assert ask("Rua sem código 1234") == [] and ask("Praça, 1000-200 Lisboa")[0]["date"] == day(6)
+    # Notícias velhas: a hora fica marcada e não se propõem datas.
+    old = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+    loop.run_until_complete(store.cargo_runs.update_many({}, {"$set": {"at": old}}))
+    assert w.get(e["id"])["truck"]["old"] and ask("Rua A, 4000-555 Porto") == []
+    # Renovar: chave nova com as mesmas permissões, a antiga ainda vale uma semana.
+    from cargo_runs import key_warning
+    from authz import Principal
+    boss = Principal(user_id="x", email="", name="x", role="admin", team_id=None, notify={}, tenant=w.tenant)
+    warn = lambda: loop.run_until_complete(key_warning(boss))
+    assert warn() is None
+    loop.run_until_complete(store.integration_keys.update_one({"id": "k1"}, {"$set": {"expires_at": day(5) + "T00:00:00+00:00"}}))
+    assert warn()["id"] == "k1" and not warn()["expired"]
+    from integration import key_renew
+    boss.tenant = {**boss.tenant, "module_flags": {"integration": True}}
+    made = loop.run_until_complete(key_renew("k1", boss))
+    assert made["cargo"] and call("GET", made["token"]).json()["expires_at"] == made["expires_at"] and call("GET", token).status_code == 200 and warn() is None
 
 
 def child(which, env, tmp_path):

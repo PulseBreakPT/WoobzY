@@ -443,7 +443,9 @@ async def plan(body: PlanIn, p: Principal = Depends(require("order:create"))):
     chosen = promise([r for r in rows], now, leads=real_leads(past, now), make_days=making, booked=booked, capacity=capacity)
     if not rows and making:
         chosen = promise([{"to_buy": 0}], now, make_days=making, booked=booked, capacity=capacity)
-    return {"lines": rows, "suggested_due": chosen["date"], "due_reasons": chosen["reasons"], "unknown_lead": unknown,
+    from cargo_runs import near_days
+    near = await near_days(p, body.delivery_address, now, chosen["date"] if rows or making else None) if body.delivery_required else []
+    return {"near": near, "lines": rows, "suggested_due": chosen["date"], "due_reasons": chosen["reasons"], "unknown_lead": unknown,
             "can_use_stock": any(r["in_stock"] for r in rows), "zone": zone and {"name": zone["name"], "fee_cents": shipping_fee(zone, goods)},
             "customer": customer}
 

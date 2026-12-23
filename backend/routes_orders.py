@@ -870,7 +870,9 @@ async def get_order(order_id: str, p: Principal = Depends(require("order:read"))
     relations = await p.repo("orders").find({"$and": [p.order_scope(), {"id": {"$in": [i for i in (
         order.get("split_from"), order.get("exchange_of"), order.get("merged_into")) if i]}}]}, projection={"id": 1, "number": 1}, limit=5)
     customer = await p.repo("customers").find_one({"id": order["customer_id"]}, projection={"phone": 1, "email": 1}) if order.get("customer_id") and p.can("catalog:read") else None
-    return {"order": decorated, "customer": customer and {key: customer.get(key) or "" for key in ("phone", "email")}, "shipments": [shipment_view(s, names) for s in shipments], "relations": relations,
+    from cargo_runs import order_run
+    truck = await order_run(p, order["number"], day(p.tenant.get("timezone", "Europe/Lisbon"))) if not order.get("cancellation") else None
+    return {"order": decorated, "truck": truck, "customer": customer and {key: customer.get(key) or "" for key in ("phone", "email")}, "shipments": [shipment_view(s, names) for s in shipments], "relations": relations,
             "tasks": [{**{k: t.get(k) for k in ("id", "title", "due", "done", "required", "assignee_id", "done_at")},
                        "assignee_name": names.get(t.get("assignee_id"), "")} for t in tasks],
             "approvals": approvals, "photos": await p.repo("photos").count({"order_id": order_id}), "others": [{**{k: o.get(k) for k in ("id", "number", "due_date")}, "total": o.get("total") or 0} for o in others],

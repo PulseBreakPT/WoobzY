@@ -201,3 +201,12 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
   .day-picker{width:100%}.day-picker form{flex:1}
   .week-strip{flex-basis:100%}
 }
+/* O que o Cais Carga conta das voltas */
+.near-days{display:grid;gap:10px;padding:14px 16px;border-radius:var(--r-md,14px);background:var(--info-bg,var(--inset,transparent));border:var(--line)}
+.near-days>strong{display:flex;align-items:center;gap:8px}
+.near-days>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:8px}
+.near-days button{display:grid;gap:2px;min-height:56px;padding:10px 14px;border:var(--line);border-radius:12px;background:var(--paper);text-align:left}
+.near-days button:hover{border-color:var(--ink)}
+.near-days small{color:var(--second)}
+.truck-band{margin-bottom:14px}
+.truck-band>.wizard-notice{margin:0}

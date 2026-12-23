@@ -44,7 +44,7 @@ class KeyIn(BaseModel):
 
 @router.get("/integration/keys")
 async def keys(p:Principal=Depends(require("settings:manage"))):
-    rows=await p.repo("integration_keys").find({},projection={"id":1,"name":1,"cargo":1,"expires_at":1,"created_at":1},limit=50)
+    rows=await p.repo("integration_keys").find({},projection={"id":1,"name":1,"cargo":1,"expires_at":1,"created_at":1,"renewed":1},limit=50)
     return {"items":rows}
 
 @router.post("/integration/keys",status_code=201)
@@ -58,6 +58,18 @@ async def key_create(body:KeyIn,p:Principal=Depends(require("settings:manage")))
     await p.repo("integration_keys").insert(key)
     await audit(p,"integration","Chave de integração criada"+(" para atualizar encomendas" if body.cargo else ""))
     return {"token":token,"expires_at":expiry}
+
+@router.post("/integration/keys/{key_id}/renew",status_code=201)
+async def key_renew(key_id:str,p:Principal=Depends(require("settings:manage"))):
+    """Chave nova com as mesmas permissões. A antiga vale mais uma semana, para haver tempo de a trocar."""
+    check_module(p.tenant,"integration")
+    old=await p.repo("integration_keys").find_one({"id":key_id})
+    if not old: not_found("Chave")
+    if old.get("renewed"): raise HTTPException(409,"Esta chave já foi renovada.")
+    made=await key_create(KeyIn(name=old["name"],days=90,cargo=bool(old.get("cargo"))),p)
+    until=min(old["expires_at"],(datetime.now(timezone.utc)+timedelta(days=7)).isoformat())
+    await p.repo("integration_keys").update_one({"id":key_id},{"$set":{"renewed":True,"expires_at":until}})
+    return {**made,"cargo":bool(old.get("cargo")),"old_until":until}
 
 @router.delete("/integration/keys/{key_id}")
 async def key_revoke(key_id:str,p:Principal=Depends(require("settings:manage"))):

@@ -1,4 +1,5 @@
 // Entregas e levantamentos: as mesmas ações servem a ficha da encomenda, o plano do dia, o balcão e o telemóvel.
+import {truckBand} from './cargo-runs.js';
 import {api, blob, query} from '../api.js';
 import {badge, button, empty, field, html, icon, moreActions, pageHeading, select} from '../ui.js';
 import {dateTime, label, quantity, shift, orderLabel} from '../model.js';
@@ -115,13 +116,14 @@ const post = (s, path, body) => api(`/shipments/${encodeURIComponent(s.id)}/${pa
 // Secção na ficha da encomenda -----------------------------------------------------------------------
 export function shipmentSection(app) {
   const {order,shipments = []} = app.orderDetail;
+  const band = truckBand(app);
   if (order.cancellation && !shipments.length) return '';
   const open = canShip(app,order), delivery = order.delivery_required === true;
-  if (!open && !shipments.length) return '';
+  if (!open && !shipments.length && !band) return '';
   const title = delivery ? 'Entregas' : order.delivery_required === false ? 'Levantamentos' : 'Entrega ou levantamento';
   return `<section class="page-section dossier-section" id="shipments" tabindex="-1" data-testid="order-shipments"><div class="section-heading"><h2>${title}</h2>
     <div class="heading-actions">${open ? button('ship-new',delivery ? 'Marcar entrega' : 'Marcar levantamento','Plus','secondary',delivery ? 'delivery' : 'pickup') : ''}</div></div>
-    ${shipments.length ? `<div class="ship-list">${shipments.map(s => shipmentCard(app,s)).join('')}</div>` : `<p class="muted">${delivery ? 'Ainda não há entregas marcadas. Pode enviar em várias vezes.' : 'Fica pronto a levantar, com código, assim que tudo for recebido.'}</p>`}</section>`;
+    ${band}${shipments.length ? `<div class="ship-list">${shipments.map(s => shipmentCard(app,s)).join('')}</div>` : `<p class="muted">${delivery ? 'Ainda não há entregas marcadas. Pode enviar em várias vezes.' : 'Fica pronto a levantar, com código, assim que tudo for recebido.'}</p>`}</section>`;
 }
 
 // Página Entregas ---------------------------------------------------------------------------------------

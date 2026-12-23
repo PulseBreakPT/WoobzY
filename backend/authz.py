@@ -67,7 +67,7 @@ TENANT_COLLECTIONS = {"inventory", "orders", "order_events", "documents", "custo
                       "teams", "notifications", "invites", "quotes", "support_tickets", "order_links", "recurrences", "security_events", "integration_keys", "webhook_deliveries", "order_templates",
                       "shipments", "purchases", "order_tasks", "messages", "handovers", "stock_archive",
                       "cases", "payment_requests", "automations", "client_links",
-                      "requests", "waitlist", "photos", "approvals", "campaigns", "follow_ups", "vouchers"}
+                      "requests", "waitlist", "photos", "approvals", "campaigns", "follow_ups", "vouchers", "cargo_runs"}
 
 
 def env_name() -> str:

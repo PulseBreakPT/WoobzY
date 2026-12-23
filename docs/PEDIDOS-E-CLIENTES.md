@@ -33,3 +33,12 @@ O Cais Carga pode atualizar a encomenda quando o camião sai e quando a entrega 
 As regras são as das Entregas: aprovação, sinal, artigos recebidos, conferência por EAN. Fica a prova (nome, assinatura e fotografia) e o que não foi entregue continua por entregar. Quando alguma regra impede, nada é alterado: o motivo fica no histórico da encomenda e quem a tem recebe um aviso. O mesmo aviso repetido conta uma vez.
 
 Técnico: `GET` e `POST /api/integration/cargo` (`backend/cargo.py`), com `Authorization: Bearer <chave>`. Uma chave sem a opção continua a servir só para ler acontecimentos.
+
+### Voltas
+
+Com a mesma chave, o Cais Carga também conta que voltas tem (`POST /api/integration/cargo/runs`, `backend/cargo_runs.py`). Serve para duas coisas:
+
+- **Data da encomenda.** Ao criar uma entrega, aparecem os dias em que um veículo com espaço já para na mesma zona (os quatro primeiros algarismos do código postal) ou ali perto (os três primeiros). Nunca se propõe um dia antes de a mercadoria estar pronta.
+- **Resposta ao telefone.** A ficha da encomenda diz a que horas chega, quanto atraso leva e quantas paragens faltam. Se passarem 90 minutos sem notícias, a ficha avisa.
+
+Nos últimos 14 dias da chave, o painel avisa quem gere as definições. **Renovar** cria outra com as mesmas permissões; a antiga serve mais uma semana, para haver tempo de a trocar no Cais Carga.

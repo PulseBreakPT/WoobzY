@@ -92,7 +92,9 @@ async def dashboard(p: Principal = Depends(require("dashboard:read"))):
     named = await _names(p, "customers", (row["customer_id"] for row in risk_rows[:5]))
     for row in risk_rows[:5]:
         row["customer_name"] = named.get(row.pop("customer_id"), "") or contact_name(row.pop("customer_contact"))
-    return {
+    from cargo_runs import key_warning
+    key = await key_warning(p) if p.can("settings:manage") else None
+    return {"cargo_key": key, 
         "financial": financial[0] if financial else None,
         "risk_orders": risk_rows[:5],
         "today": today, "counts": counts, "open_value": round(value[0]["sum"], 2) if value else 0,
