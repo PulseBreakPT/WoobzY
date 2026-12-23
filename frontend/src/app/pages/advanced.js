@@ -113,8 +113,8 @@ export const advancedForms={
     const batch=app.bulkEdit;
     if (!batch || app.ui.page!=='encomendas' || !app.can('order:assign')) return;
     const orders=bulkSelection(batch.items,data);
-    if (!orders.length) throw Error('Seleciona pelo menos uma encomenda desta página.');
-    if (!batch.statuses.includes(data.status_id)) throw Error('Escolhe um estado disponível.');
+    if (!orders.length) throw Error('Selecione pelo menos uma encomenda desta página.');
+    if (!batch.statuses.includes(data.status_id)) throw Error('Escolha um estado disponível.');
     const d=await api('/orders/bulk-status',{method:'POST',body:{orders,status_id:data.status_id}});
     app.bulkEdit=null;
     await app.reload();

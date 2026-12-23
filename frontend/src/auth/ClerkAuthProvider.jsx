@@ -91,7 +91,7 @@ export default function ClerkAuthProvider({ children }) {
 
   if (unavailable) return <AuthLayout><section className="auth-unavailable" data-testid="auth-unavailable" role="status">
     <h1>Início de sessão indisponível</h1>
-    <p>A ligação ao serviço de autenticação ainda não está disponível. Tenta novamente mais tarde.</p>
+    <p>A ligação ao serviço de autenticação ainda não está disponível. Tente novamente mais tarde.</p>
     <button type="button" className="btn primary" onClick={()=>window.location.reload()}>Tentar novamente</button>
   </section></AuthLayout>;
   if (!config) return null;

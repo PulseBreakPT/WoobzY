@@ -73,7 +73,7 @@ export function dueText(order, today) {
 
 export const ROLE_LABELS = {admin:'Administrador', manager:'Gestor', member:'Colaborador'};
 export const ACCESS = [
-  ['view_all_edit_own','Vê todas, edita as suas','Consulta todas as encomendas da empresa e altera apenas as que lhe estão atribuídas.'],
+  ['view_all_edit_own','Vê todas, edita as suas','Pode consultar todas as encomendas da empresa e alterar apenas as que lhe estão atribuídas.'],
   ['own_only','Só vê e edita as suas','As encomendas de outros colegas ficam ocultas na lista, na pesquisa e no painel.'],
   ['edit_all','Vê e edita todas','Pode alterar e atribuir qualquer encomenda da empresa.']
 ];

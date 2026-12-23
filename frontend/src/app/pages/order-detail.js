@@ -206,7 +206,7 @@ export function orderDetail(app) {
     <div class="section-heading"><h2>Artigos</h2><span class="dossier-section-count">${order.items?.length || 0} ${order.items?.length===1?'linha':'linhas'}</span><div class="heading-actions">${prep ? button('order-preparation','Lista de preparação','ListChecks','secondary',order.id,'preparation-open','aria-haspopup="dialog"') : ''}${itemEditor}</div></div>
     ${lineRoundingNote(order.items)}
     ${lineFilterBar(order,filtered)}
-    <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || `<p class="muted">${filtered.active==='unlocated' ? 'Todos os artigos disponíveis têm localização registada.' : order.items?.length ? 'Nenhum artigo nesta situação. Escolhe «Todos» para voltar à lista completa.' : 'Ainda não há artigos detalhados nesta encomenda.'}</p>`}</div>
+    <div class="record-list" id="order-item-list">${filtered.rows.map(({item,index})=>itemDetails(app,item,index,stats)).join('') || `<p class="muted">${filtered.active==='unlocated' ? 'Todos os artigos disponíveis têm localização registada.' : order.items?.length ? 'Nenhum artigo nesta situação. Escolha «Todos» para voltar à lista completa.' : 'Ainda não há artigos detalhados nesta encomenda.'}</p>`}</div>
   </section>` : '';
   const attachments = app.demo ? '' : `<section class="page-section dossier-section" tabindex="-1" id="attachments">
     <div class="section-heading"><h2>Documentos</h2><span class="dossier-section-count">${documents.length} ${documents.length===1?'ficheiro':'ficheiros'}</span></div>
@@ -224,7 +224,7 @@ export function orderDetail(app) {
     items:articles, shipments:shipmentSection(app), payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
     history:`<section class="page-section dossier-section" tabindex="-1" id="history">
       <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span>${attemptButton || ''}</div>
-      ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600) + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota') : ''}
+      ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600).replace('rows="3"','rows="2" placeholder="O que aconteceu, com quem falou, o que ficou combinado…"') + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota') : ''}
       ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
     </section>`,
     data:`<section class="page-section dossier-section dossier-data" id="data" tabindex="-1">
@@ -234,7 +234,7 @@ export function orderDetail(app) {
   };
   const sections = detailSections(order,Object.keys(stages).filter(key=>stages[key]),focus);
   return `<div class="order-dossier" data-testid="order-dossier">
-    <div class="record-actions order-toolbar">
+    <div class="record-actions order-toolbar cover-bar">
       ${button('order-return',back,'ArrowLeft','text-btn','','',`aria-label="Voltar a ${back==='Painel'?'Painel':'Encomendas'}"`)}
       ${neighbours(app,order)}
       ${button('order-pdf','PDF','Download','secondary',order.id,'','aria-label="Descarregar PDF para imprimir" title="Descarregar PDF para imprimir"')}

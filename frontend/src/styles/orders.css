@@ -1,19 +1,5 @@
 /* Lista de encomendas: um livro de carga, lido da data para o valor. */
 .order-controls,.queue-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
-.queue-situations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
-.queue-situations button{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:68px;padding:12px 20px;border-left:var(--hair)}
-.queue-situations button:first-child{border-left:0}
-.queue-situations button:hover{background:var(--inset)}
-.situation-title{display:flex;align-items:center;gap:10px;font-size:var(--t-base);font-weight:600;color:var(--second)}
-.situation-title .icon{color:var(--faint)}
-.queue-situations strong{font-size:1.875rem}
-.situation-mark{display:none}
-.queue-situations [data-value=late]:not([data-empty]) strong{color:var(--red-ink)}
-.queue-situations [data-value=today]:not([data-empty]) strong{color:var(--warning)}
-.queue-situations [data-empty] strong{color:var(--faint)}
-.queue-situations button[aria-pressed=true]{background:var(--carbon)}
-.queue-situations button[aria-pressed=true] .situation-title{color:#fff}
-.queue-situations button[aria-pressed=true] :is(.icon,strong){color:var(--yellow)}
 
 .list-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center}
 .record-search{position:relative;display:flex;min-width:0;width:100%}
@@ -40,14 +26,14 @@
 
 .order-book{overflow:hidden;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
 .order-book:has(>.empty){box-shadow:none}
-.book-head,.order-line{--cols:172px minmax(0,1.5fr) minmax(150px,.7fr) minmax(160px,.8fr) 92px 16px;display:grid;grid-template-columns:var(--cols);column-gap:20px;padding-inline:var(--pad)}
-.book-head,.directory-table-head{padding-block:11px;border-bottom:var(--line);background:var(--inset);font-size:var(--t-sm);font-weight:600;color:var(--muted)}
+.book-head,.order-line{--cols:172px minmax(0,1.4fr) minmax(176px,.7fr) minmax(170px,.8fr) 92px 16px;display:grid;grid-template-columns:var(--cols);column-gap:20px;padding-inline:var(--pad)}
+.book-head,.directory-table-head,.stock-head{padding-block:13px;border-bottom:var(--line);background:var(--inset);font:700 var(--t-sm)/1.4 var(--big);letter-spacing:-.005em;color:var(--muted)}
 .book-head>:nth-child(5){text-align:right}
 .order-book .record-list{border:0;border-radius:0;box-shadow:none}
 .order-entry{border-bottom:var(--hair)}
 .order-entry:last-child{border:0}
 .order-entry:hover{background:var(--inset)}
-.order-line{grid-template-areas:"due id track next price go" "due name track next price go" "due client track next price go";grid-template-rows:auto auto 1fr;row-gap:3px;align-items:start;width:100%;padding-block:16px}
+.order-line{position:relative;grid-template-areas:"due id track next price go" "due name track next price go" "due client track next price go";grid-template-rows:auto auto 1fr;row-gap:3px;align-items:start;width:100%;padding-block:16px}
 .order-due{grid-area:due;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:12px;font-size:var(--t-sm)}
 .order-due time,.deadline-symbol{display:grid;place-items:center;align-content:center;gap:3px;height:48px;border-radius:var(--r-md);background:var(--hover);color:var(--muted);font-size:.6875rem;font-weight:600;line-height:1}
 .order-due time strong{font-size:1.375rem;color:var(--ink)}
@@ -66,7 +52,10 @@
 .order-id{grid-area:id;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--t-sm)}
 .order-id>b{color:var(--muted);font-variant-numeric:tabular-nums}
 .order-id .badge{min-height:0;padding:0;background:none}
-.order-name{grid-area:name;font-size:1rem;font-weight:650;line-height:1.35;letter-spacing:-.01em}
+.order-name{grid-area:name;font-size:1.0625rem;font-weight:650;line-height:1.35;letter-spacing:-.01em}
+.order-entry{position:relative}
+.order-entry:has(>:is(.late,.today))::before{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:4px;background:var(--yellow)}
+.order-entry:has(>.late)::before{background:var(--red)}
 .order-line:hover .order-name{color:var(--red-ink)}
 .order-client{grid-area:client;font-size:var(--t-sm);color:var(--muted)}
 .order-tracking{grid-area:track;display:grid;gap:9px;justify-items:start}
@@ -75,15 +64,15 @@
 .order-owner b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hover);font-size:.625rem;font-weight:700}
 .order-next-action{grid-area:next;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;font-size:var(--t-sm);line-height:1.4;color:var(--second)}
 .order-next-action>.icon{margin-top:1px;color:var(--mark)}
-.action-score{grid-column:2;color:var(--muted);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
-.order-price{grid-area:price;text-align:right;font-size:var(--t-base);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.action-score{display:none}
+.order-price{grid-area:price;text-align:right;font:600 1.375rem/1.1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .order-price small{display:block;font-size:var(--t-xs);font-weight:500;color:var(--muted)}
 .order-line>.icon{grid-area:go;color:var(--faint);margin-top:3px}
 .fulfilment{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;width:fit-content;max-width:calc(100% - 2*var(--pad));margin:-6px 0 14px calc(var(--pad) + 192px);min-height:34px;padding:5px 12px;border-radius:var(--r-sm);background:var(--tint);color:var(--mark);font-size:var(--t-sm)}
 .fulfilment:hover{box-shadow:inset 0 0 0 1px currentColor}
 .fulfilment span{color:var(--second)}
 .is-compact .order-line{padding-block:9px}
-.is-compact :is(.fulfilment,.order-client,.deadline-copy>span:not(.sr-only),.action-score,.order-owner){display:none}
+.is-compact :is(.fulfilment,.order-client,.deadline-copy>span:not(.sr-only),.order-owner){display:none}
 .is-compact :is(.order-due time,.deadline-symbol){height:36px}
 .is-compact .order-due time{display:flex;justify-content:center;gap:0;font-size:0}
 
@@ -107,13 +96,11 @@
   .queue-sort label{justify-content:flex-start}
 }
 @container workspace (max-width:44rem){
-  .queue-situations button{padding:10px 14px;min-height:60px}
-  .queue-situations .situation-title .icon{display:none}
   .book-head{display:none}
   .order-line{--cols:minmax(0,1fr) auto;column-gap:12px;row-gap:5px;grid-template-areas:"due price" "id id" "name name" "client client" "track track" "next next";grid-template-rows:none;padding-block:18px}
   .order-line>.icon{display:none}
   .order-due{margin-bottom:6px}
-  .order-price{align-self:center;font-size:1.125rem;margin-bottom:6px}
+  .order-price{align-self:center;font-size:1.625rem;margin-bottom:6px}
   .order-tracking{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:6px}
   .order-next-action{margin-top:4px;padding-top:10px;border-top:var(--hair)}
   .fulfilment{margin:-6px var(--pad) 16px}
@@ -121,11 +108,7 @@
   .is-compact :is(.order-id,.order-next-action){display:none}
 }
 @container workspace (max-width:36rem){
-  .queue-situations button{grid-template-columns:minmax(0,1fr);justify-items:center;gap:5px;padding:10px 4px;text-align:center}
-  .queue-situations strong{order:-1;font-size:1.625rem}
-  .situation-title{font-size:var(--t-sm)}
   .situation-prefix{display:none}
-  .situation-title>span:has(.situation-prefix){text-transform:capitalize}
   .queue-sort label{font-size:0;gap:0}
   .queue-sort,.queue-sort .select{width:100%}
   .density-toggle{font-size:0!important;gap:0!important;width:46px;padding:0!important}

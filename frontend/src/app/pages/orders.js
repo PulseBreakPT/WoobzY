@@ -108,7 +108,7 @@ export default {
       }
       app.pop('Localização interna do artigo',form('storage-position-save',
         `<p><strong>${html(item.name)}</strong></p>`+textField('position','Corredor, estante ou posição',item.storage_position || '',100)+
-        '<p class="field-help">Usa uma referência que a equipa reconheça. Deixa em branco para remover. Não altera stock nem reservas.</p>'));
+        '<p class="field-help">Use uma referência que a equipa reconheça. Deixe em branco para remover. Não altera stock nem reservas.</p>'));
     },
     'order-progress-fill': fillProgress,
     'preparation-toggle': togglePreparationView,
@@ -154,7 +154,7 @@ export default {
     async 'progress-save'(app,el,data) {
       const p=app.progressEdit;
       if (!p || p.id!==app.ui.params[0] || p.id!==app.orderDetail?.order.id)
-        throw new Error('Abre novamente o artigo para confirmar as quantidades.');
+        throw new Error('Abra novamente o artigo para confirmar as quantidades.');
       const values=validateProgressDraft(p.total,data,p.returned);
       const result=await api(`/orders/${encodeURIComponent(p.id)}/progress`, {method:'POST',
         body:{index:p.index,...values,expected_updated_at:p.version}});

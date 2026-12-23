@@ -19,7 +19,7 @@ export function customerContactHistory(name,data) {
   </li>`;}).join('');
   return `<div data-testid="customer-contact-history">
     <p class="state-caption"><b>${html(name)}</b></p>
-    <p class="field-help">Mostra contactos registados nas encomendas a que tens acesso. As observações ficam na ficha da encomenda.</p>
+    <p class="field-help">Mostra contactos registados nas encomendas a que tem acesso. As observações ficam na ficha da encomenda.</p>
     ${data.limited ? '<p class="field-help">Consulta limitada aos 40 contactos mais recentes em até 100 encomendas.</p>' : ''}
     ${hasEarlier || hasPending ? `<div class="period-switch" role="group" aria-label="Vista do histórico">
       <button type="button" data-act="contact-history-view" data-value="all" aria-pressed="true">Todos</button>

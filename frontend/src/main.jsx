@@ -13,6 +13,7 @@ import "./styles/base.css";
 import "./styles/controls.css";
 import "./styles/action-colors.css";
 import "./styles/shell.css";
+import "./styles/masthead.css";
 import "./styles/dashboard.css";
 import "./styles/orders.css";
 import "./styles/dossier.css";

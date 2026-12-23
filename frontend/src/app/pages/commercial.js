@@ -12,12 +12,11 @@ const methods={cash:'Numerário',card:'Cartão',transfer:'Transferência',other:
 export function quoteList(app) {
   const d=app.quoteList, f=app.quoteFilters || {};
   const active=f.state || '', filters=Boolean(active || f.q);
-  return pageHeading('Orçamentos','Cria propostas, acompanha conversões e consulta o histórico.',app.can('order:create')?createButton('quote-new','orçamento'):'',{variant:'directory-heading'}) +
-    `<section class="queue-tools" aria-label="Consulta de orçamentos">
-      <div class="period-switch quote-states" role="group" aria-label="Filtrar orçamentos por estado">
+  return pageHeading('Orçamentos','Propostas em preparação, à espera de decisão e já convertidas.',app.can('order:create')?createButton('quote-new','orçamento'):'',{variant:'directory-heading',rail:`<div class="flow-tabs quote-states" role="group" aria-label="Filtrar orçamentos por estado">
       ${[['','Todos'],...Object.entries(states),['expiring','A expirar'],['expired','Validade expirada'],['no_validity','Sem validade']].map(([key,title])=>
         `<button type="button" data-act="quote-state" data-value="${key}" aria-pressed="${active===key}" data-testid="quote-state-${key||'all'}">${title}</button>`).join('')}
-      </div>
+      </div>`}) +
+    `<section class="queue-tools" aria-label="Consulta de orçamentos">
       ${active==='expiring'?'<p class="field-help">Propostas em preparação que expiram entre hoje e daqui a 7 dias, inclusive.</p>':active==='no_validity'?'<p class="field-help">Propostas em preparação que ainda não têm data de validade.</p>':''}
       <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, cliente, telefone ou email','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
       ${filters?button('quote-reset','Limpar filtros','','text-btn'):''}
@@ -44,8 +43,8 @@ export function quoteDetail(app) {
     ['Total',money(q.total),'neutral','FileText']];
   const details=[...contactDisplayRows(q.customer_contact,q.customer_name).map(([label,value])=>[label,contactFactValue(label,value)]),
     ['Estabelecimento',html(q.location_name||'Sem estabelecimento')], ...(q.notes?[['Notas',html(q.notes)]]:[])];
-  return `<div class="record-actions">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
-    `<section class="dossier-cover quote-cover"><div class="dossier-masthead">
+  return `<div class="record-actions cover-bar">${button('go','Orçamentos','ArrowLeft','text-btn','encomendas/orcamentos')}${action}${moreActions(tools,'Ações do orçamento')}</div>` +
+    `<section class="dossier-cover quote-cover" data-scene="orcamentos"><div class="dossier-masthead">
       <header class="order-identity">
         <h1 data-testid="page-title">${html(q.title || q.number)}</h1>
         <p class="dossier-client">${icon('Contact',17)}<span><small>Cliente</small> <strong>${html(q.customer_name||'Sem cliente')}</strong></span></p>
@@ -85,7 +84,7 @@ export function previewPayment(app,el) {
   const fullDeposit=next && form.elements.namedItem('purpose')?.value==='deposit' && next.outstanding===0;
   const caption=fullDeposit?'O sinal deve ser inferior ao saldo por receber.':next?
     `Após o registo: ${money(next.net/100)} recebidos líquidos · ${money(next.outstanding/100)} por receber.`:
-    'Indica um valor válido para veres como fica o saldo.';
+    'Indique um valor válido para ver como fica o saldo.';
   if (preview.textContent!==caption) preview.textContent=caption;
 }
 
@@ -159,7 +158,7 @@ export const commercialActions={
     const settle=kind==='payment' ? button('payment-fill-balance','Preencher saldo total','Check','text-btn') : '';
     app.pop(kind==='payment'?'Registar pagamento':'Registar reembolso',form('payment-save',
       choices+field('amount','Valor (€)','','type="number" step="0.01" min="0.01" max="'+limit/100+'" required data-input="payment-preview"')+
-      '<p class="state-caption" role="status" data-payment-preview data-testid="payment-preview">Indica um valor válido para veres como fica o saldo.</p>'+
+      '<p class="state-caption" role="status" data-payment-preview data-testid="payment-preview">Indique um valor válido para ver como fica o saldo.</p>'+
       settle+select('method','Método',Object.entries(methods).filter(([key])=>key!=='credit'||o.customer_id),'transfer')+textField('reference','Referência / comprovativo','',120)+
       '<p class="field-help">Confirme apenas movimentos que já ocorreram fora do Cais.</p>','Confirmar registo'));
   },

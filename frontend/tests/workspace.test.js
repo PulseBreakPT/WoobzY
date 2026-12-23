@@ -251,7 +251,7 @@ test('avisa o administrador dos limites e da privacidade antes de exportar uma c
   const page=settings.view(admin);
   assert.match(page,/JSON não cifrado/);
   assert.match(page,/dados pessoais/);
-  assert.match(page,/Evita alterar registos enquanto decorre a exportação/);
+  assert.match(page,/Evite alterar registos enquanto decorre a exportação/);
   assert.match(page,/data-act="workspace-backup"/);
   admin.can=()=>false;
   assert.doesNotMatch(settings.view(admin),/JSON não cifrado|data-act="workspace-backup"/);

@@ -85,6 +85,9 @@ export function mountApp(host, bridge) {
       const body = app.ui.error ? `<section class="card">${empty('TriangleAlert','Não foi possível carregar',app.ui.error,button('retry','Tentar novamente','RotateCcw','secondary'))}</section>` :
         app.ui.loading && !page.ready?.(app) ? loading() : page.view(app);
       host.innerHTML = shell(app, body);
+      // Em ecrãs estreitos os separadores deslizam: o atual fica sempre à vista.
+      const rail = host.querySelector('.flow-tabs'), tab = rail?.querySelector('[aria-current=page],[aria-pressed=true]');
+      if (tab && tab.offsetLeft + tab.offsetWidth > rail.clientWidth) rail.scrollLeft = tab.offsetLeft - (rail.clientWidth - tab.offsetWidth) / 2;
     }
     if (!app.session.tenant || !app.ui.loading) bootDone();
     restoreFocus(keep);

@@ -4,8 +4,8 @@ dialog{--dx:24px;width:min(540px,calc(100% - 32px));max-width:none;max-height:mi
 [data-theme=dark] dialog{border:var(--line)}
 dialog[open]{animation:rise .22s var(--ease)}
 dialog::backdrop{background:#141112a6;backdrop-filter:blur(3px)}
-.modal-head{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;padding:12px 14px 12px var(--dx);background:var(--paper);border-bottom:var(--hair)}
-.modal-head h2{font-size:var(--t-xl)}
+.modal-head{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;padding:12px 14px 12px var(--dx);background:var(--deck)}
+.modal-head h2{font-size:var(--t-xl);font-weight:800;letter-spacing:-.025em}
 .modal-body{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);padding:22px var(--dx) var(--dx)}
 .modal-body>*{min-width:0}
 .modal-body p{font-size:var(--t-base)}
@@ -13,7 +13,7 @@ dialog::backdrop{background:#141112a6;backdrop-filter:blur(3px)}
 .modal-body .paragraph,.modal-body form>p:not([class]){color:var(--second);line-height:1.6}
 /* A última linha de ações fica presa ao fundo do diálogo. */
 .modal-body>.actions:last-child,.modal-body>form:last-child>.actions:last-child,.modal-body>div:only-child>.actions:last-child{position:sticky;bottom:0;z-index:3;margin:4px calc(-1*var(--dx)) calc(-1*var(--dx));padding:14px var(--dx) calc(14px + env(safe-area-inset-bottom));background:var(--paper);border-top:var(--hair)}
-.discard{position:sticky;top:68px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px var(--dx);background:var(--carbon);color:#fff;font-size:var(--t-base);font-weight:600}
+.discard{position:sticky;top:68px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px var(--dx);background:var(--yellow);color:#1f1b1c;font-size:var(--t-base);font-weight:600}
 .discard .actions{margin:0}
 .modal-body>div:not([class]),.modal-body>div[data-testid]:not(.results){display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .modal-body h3{margin-top:6px}

@@ -37,7 +37,7 @@ test('shows only server-provided counts for orders visible to the caller',()=>{
   let html=team.view(app);
   assert.match(html,/3 encomendas abertas/);
   assert.match(html,/0 encomendas abertas/);
-  assert.match(html,/Contagens limitadas às encomendas a que tens acesso/);
+  assert.match(html,/Contagens limitadas às encomendas a que tem acesso/);
   app.can=()=>false;
   html=team.view(app);
   assert.doesNotMatch(html,/3 encomendas abertas|0 encomendas abertas|Contagens limitadas/);

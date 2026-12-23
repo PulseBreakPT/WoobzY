@@ -1,7 +1,7 @@
 // Entregas e levantamentos: as mesmas ações servem a ficha da encomenda, o plano do dia, o balcão e o telemóvel.
 import {api, blob, query} from '../api.js';
 import {badge, button, empty, field, html, icon, moreActions, pageHeading, select} from '../ui.js';
-import {dateTime, quantity, shift} from '../model.js';
+import {dateTime, label, quantity, shift} from '../model.js';
 import {checkbox, form, recordList, textarea, textField} from './shared.js';
 import {cents, day, euro, facts, moneyField, note, quantityLines, readQuantities, tabs, uid} from './kit.js';
 
@@ -36,14 +36,14 @@ function steps(app, s) {
     go('cancelled','Cancelar ' + noun(s).toLowerCase(),'X')].join('');
   return [main,more];
 }
-export function shipmentCard(app, s, {order = false, stop = 0} = {}) {
+export function shipmentCard(app, s, {order = false, stop = 0, hours = false} = {}) {
   const [main,more] = steps(app,s), last = s.attempts?.at(-1), late = LIVE.includes(s.state) && s.date && s.date < app.clock.date;
   return `<article class="ship-card" data-state="${s.state}" data-testid="shipment-${html(s.id)}">
     <header>${stop ? `<span class="ship-stop" aria-label="Paragem ${stop}">${stop}</span>` : `<span class="record-symbol">${icon(s.kind === 'delivery' ? 'Truck' : 'Store',20)}</span>`}
       <div><small>${html(noun(s))} ${html(s.number)}</small><strong>${html(order ? s.customer_name || s.title || 'Sem cliente' : slot(s))}</strong></div>${badge(s.state_name,TONES[s.state])}</header>
-    <ul class="ship-lines">${s.lines.map(line => `<li><span>${html(line.name)}${line.position ? ` <small>${html(line.position)}</small>` : ''}</span><b>${quantity(line.qty)}</b></li>`).join('')}</ul>
+    <ul class="ship-lines" aria-label="Artigos">${s.lines.map(line => `<li><span>${html(line.name)}${line.position ? ` <small>${html(line.position)}</small>` : ''}</span><b>${quantity(line.qty)}</b></li>`).join('')}</ul>
     <div class="ship-info">
-      ${order ? `<span class="${late ? 'due-late' : ''}">${icon('CalendarDays',15)}${html(slot(s))}</span>` : ''}
+      ${order ? `<span class="ship-when${late ? ' due-late' : ''}">${icon(hours ? 'Clock3' : 'CalendarDays',15)}${html(hours ? (s.from ? `${s.from}–${s.to}` : 'Sem hora marcada') : slot(s))}</span>` : ''}
       ${s.address ? `<a href="${mapLink(s.address)}" target="_blank" rel="noreferrer">${icon('MapPin',15)}${html(s.address)}</a>` : ''}
       ${s.phone && order ? `<a href="tel:${encodeURIComponent(s.phone)}">${icon('Phone',15)}${html(s.phone)}</a>` : ''}
       ${s.instructions ? `<span>${icon('MessageSquare',15)}${html(s.instructions)}</span>` : ''}
@@ -55,7 +55,7 @@ export function shipmentCard(app, s, {order = false, stop = 0} = {}) {
       ${s.proof ? `<span>${icon('CircleCheck',15)}${html(s.proof.name)}${s.proof.relation ? ` (${html(s.proof.relation)})` : ''} · ${dateTime(s.proof.at)}</span>` : ''}
       ${s.cancel_reason ? `<span>${icon('X',15)}${html(s.cancel_reason)}</span>` : ''}
     </div>
-    <footer>${main}${order ? button('go','Abrir encomenda','ArrowUpRight','text-btn','encomendas/' + s.order_id,s.id) : ''}
+    <footer>${main}${order ? button('go','Encomenda','ArrowUpRight','text-btn','encomendas/' + s.order_id,s.id,`aria-label="Abrir a encomenda ${html(s.number)}"`) : ''}
       ${s.proof && (s.proof.signature || s.proof.has_photo) ? button('ship-proof','Ver prova','Eye','text-btn','',s.id) : ''}${moreActions(more,'Opções de ' + s.number)}</footer></article>`;
 }
 
@@ -118,8 +118,8 @@ export function shipmentSection(app) {
 // Página Entregas ---------------------------------------------------------------------------------------
 const VIEWS = {'':'day',levantar:'ready',esquecidos:'forgotten',falhadas:'failed','por-marcar':'undated',historico:'history',minhas:'mine',balcao:'counter',avisos:'messages'};
 const describe = {day:'O plano de cada dia, por pessoa e pela ordem das paragens.',ready:'Encomendas prontas que o cliente ainda não veio buscar.',forgotten:'Passou o prazo de guarda. Avise, prolongue ou cancele.',
-  failed:'Depois do máximo de tentativas, um gestor decide.',undated:'Tudo recebido e ainda sem data de entrega.',history:'Entregas e levantamentos terminados.',mine:'As tuas paragens de hoje, prontas para o telemóvel.',
-  counter:'Procura pelo código, nome, telemóvel ou número da encomenda.',messages:'Avisos preparados para os clientes. Nada é enviado sem tu veres, a não ser que ligues o envio automático.'};
+  failed:'Depois do máximo de tentativas, um gestor decide.',undated:'Tudo recebido e ainda sem data de entrega.',history:'Entregas e levantamentos terminados.',mine:'As suas paragens de hoje, pela ordem do percurso.',
+  counter:'Procure pelo código, nome, telemóvel ou número da encomenda.',messages:'Mensagens prontas a enviar aos clientes. Só saem sozinhas com o envio automático ligado.'};
 const current = app => VIEWS[app.ui.params[0] || ''] || 'day';
 
 function groups(app, items) {
@@ -130,7 +130,7 @@ function groups(app, items) {
     const movable = rows.filter(s => LIVE.includes(s.state) && s.kind === 'delivery');
     return `<section class="ship-group"><div class="section-heading"><h2>${html(name)}</h2><span class="dossier-section-count">${rows.length}</span></div><div class="ship-list">${rows.map(s => {
       const place = movable.indexOf(s);
-      return `<div class="ship-slot">${shipmentCard(app,s,{order:true,stop:place >= 0 ? ++stop : 0})}${movable.length > 1 && place >= 0 && canAct(app,s) ? `<div class="ship-order">${button('ship-move','','ChevronUp','icon-btn','up',s.id,`aria-label="Subir ${html(s.number)}" ${place ? '' : 'disabled'}`)}${button('ship-move','','ChevronDown','icon-btn','down',s.id,`aria-label="Descer ${html(s.number)}" ${place < movable.length - 1 ? '' : 'disabled'}`)}</div>` : ''}</div>`;
+      return `<div class="ship-slot">${shipmentCard(app,s,{order:true,hours:true,stop:place >= 0 ? ++stop : 0})}${movable.length > 1 && place >= 0 && canAct(app,s) ? `<div class="ship-order">${button('ship-move','','ChevronUp','icon-btn','up',s.id,`aria-label="Subir ${html(s.number)}" ${place ? '' : 'disabled'}`)}${button('ship-move','','ChevronDown','icon-btn','down',s.id,`aria-label="Descer ${html(s.number)}" ${place < movable.length - 1 ? '' : 'disabled'}`)}</div>` : ''}</div>`;
     }).join('')}</div></section>`;
   }).join('');
 }
@@ -141,7 +141,7 @@ function counterView(app) {
 }
 function messagesView(app) {
   const {items = [],automatic,smtp} = app.messages || {};
-  return (automatic ? note('green','Envio automático ligado','Os emails saem sozinhos. As mensagens por telemóvel continuam a ser enviadas por ti.') : smtp ? note('blue','Envio automático disponível','Pode ligá-lo em Definições → Regras.') : '') + recordList(items,m => {
+  return (automatic ? note('green','Envio automático ligado','Os emails saem sozinhos. As mensagens por telemóvel continuam a ser enviadas por si.') : smtp ? note('blue','Envio automático disponível','Pode ligá-lo em Definições → Regras.') : '') + recordList(items,m => {
     const link = m.channel === 'email' ? `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}` : `sms:${encodeURIComponent(m.to)}?body=${encodeURIComponent(m.body)}`;
     return `<div class="record-row message-row" data-testid="message-${html(m.id)}"><span class="record-main"><small>${html(m.label)} · ${html(m.number)}</small><strong>${html(m.to)}</strong><span class="preserve-lines">${html(m.body)}</span>${m.state === 'failed' ? `<small class="due-late">Não foi enviado (${html(m.error || 'erro')}).</small>` : ''}</span>
       <div class="heading-actions"><a class="btn secondary" href="${link}" data-testid="message-open-${html(m.id)}">${icon(m.channel === 'email' ? 'Mail' : 'MessageSquare')}Abrir ${m.channel === 'email' ? 'email' : 'SMS'}</a>${button('message-mark','Enviado','Check','secondary','sent',m.id)}${button('message-mark','Ignorar','X','text-btn','dismissed',m.id)}</div></div>`;
@@ -149,15 +149,17 @@ function messagesView(app) {
 }
 function view(app) {
   const which = current(app), data = app.shipments || {items:[],waiting:[],counts:{}}, counts = data.counts || {}, today = app.clock.date;
-  const list = which === 'counter' || which === 'messages' ? '' : which === 'day' ? `<div class="day-picker">${button('ship-day','','ChevronLeft','icon-btn secondary',shift(data.day || today,-1),'prev','aria-label="Dia anterior"')}<form id="ship-day-form"><label class="sr-only" for="ship-day">Dia</label><input type="date" id="ship-day" name="day" value="${data.day || today}" data-change="ship-day"></form>${button('ship-day','','ChevronRight','icon-btn secondary',shift(data.day || today,1),'next','aria-label="Dia seguinte"')}${data.day !== today ? button('ship-day','Hoje','','text-btn',today,'today') : ''}</div>` : '';
+  const chosen = data.day || today, monday = shift(chosen,-((new Date(chosen + 'T12:00:00').getDay() + 6) % 7));
+  const week = Array.from({length:7},(_,i) => shift(monday,i)).map(iso => `<button type="button" class="week-day${iso === today ? ' is-today' : ''}" data-act="ship-day" data-value="${iso}" data-testid="ship-week-${iso}" aria-pressed="${iso === chosen}" aria-label="${html(label(iso,{weekday:'long',day:'numeric',month:'long'}))}"><span>${html(label(iso,{weekday:'short'}).slice(0,3))}</span><b>${iso.slice(8)}</b></button>`).join('');
+  const list = which === 'counter' || which === 'messages' ? '' : which === 'day' ? `<div class="day-bar"><div class="week-strip" role="group" aria-label="Dias desta semana">${week}</div><div class="day-picker">${button('ship-day','','ChevronLeft','icon-btn secondary',shift(data.day || today,-1),'prev','aria-label="Dia anterior"')}<form id="ship-day-form"><label class="sr-only" for="ship-day">Dia</label><input type="date" id="ship-day" name="day" value="${data.day || today}" data-change="ship-day"></form>${button('ship-day','','ChevronRight','icon-btn secondary',shift(data.day || today,1),'next','aria-label="Dia seguinte"')}${data.day !== today ? button('ship-day','Hoje','','text-btn',today,'today') : ''}</div></div>` : '';
   const waiting = data.waiting?.length && ['day','undated'].includes(which) ? `<section class="page-section"><div class="section-heading"><h2>Prontas para marcar</h2><span class="dossier-section-count">${data.waiting.length}</span></div>${recordList(data.waiting,o => `<div class="record-row" data-testid="waiting-${html(o.id)}"><button class="record-main" data-act="go" data-value="encomendas/${html(o.id)}"><strong>${html(o.number)} · ${html(o.title)}</strong><small>${html([o.zone,o.address,o.due_date ? 'Prazo ' + day(o.due_date) : ''].filter(Boolean).join(' · '))}</small></button>${button('go','Marcar','CalendarDays','secondary','encomendas/' + o.id,'plan')}</div>`,'encomendas')}</section>` : '';
-  const none = {day:['Truck','Dia livre','Não há entregas nem levantamentos marcados para este dia.'],mine:['CircleCheck','Sem paragens','Não tens entregas para hoje.'],ready:['Store','Nada à espera','Quando uma encomenda de levantamento fica completa, aparece aqui com código.'],
+  const none = {day:['Truck','Dia livre','Não há entregas nem levantamentos marcados para este dia.'],mine:['CircleCheck','Sem paragens','Não tem entregas para hoje.'],ready:['Store','Nada à espera','Quando uma encomenda de levantamento fica completa, aparece aqui com código.'],
     forgotten:['CircleCheck','Nada esquecido','Todos os levantamentos estão dentro do prazo de guarda.'],failed:['CircleCheck','Sem decisões pendentes','Nenhuma entrega atingiu o máximo de tentativas.'],undated:['CalendarDays','Tudo marcado','Não há entregas à espera de data.'],history:['History','Sem histórico','As entregas terminadas ficam aqui.']}[which];
   const body = which === 'counter' ? counterView(app) : which === 'messages' ? messagesView(app) :
     data.items.length ? which === 'day' ? groups(app,data.items) : `<div class="ship-list${which === 'mine' ? ' is-mobile' : ''}">${data.items.map((s,index) => shipmentCard(app,s,{order:true,stop:which === 'mine' ? index + 1 : 0})).join('')}</div>` : waiting ? '' : empty(...none);
   const path = 'entregas' + (app.ui.params[0] && VIEWS[app.ui.params[0]] ? '/' + app.ui.params[0] : '');
-  return pageHeading('Entregas',describe[which]) + tabs('Vistas de entregas',path,[['entregas','Plano do dia'],['entregas/minhas','As minhas'],['entregas/balcao','Balcão'],['entregas/levantar','Por levantar',counts.ready],['entregas/por-marcar','Por marcar',counts.undated],
-    ['entregas/esquecidos','Esquecidos',counts.forgotten,'amber'],['entregas/falhadas','Falhadas',counts.failed,'red'],['entregas/avisos','Avisos'],['entregas/historico','Histórico']]) + list + body + (which === 'counter' || which === 'messages' ? '' : waiting);
+  return pageHeading('Entregas',describe[which],'',{rail:tabs('Vistas de entregas',path,[['entregas','Plano do dia'],['entregas/minhas','As minhas'],['entregas/balcao','Balcão'],['entregas/levantar','Por levantar',counts.ready],['entregas/por-marcar','Por marcar',counts.undated],
+    ['entregas/esquecidos','Esquecidos',counts.forgotten,'amber'],['entregas/falhadas','Falhadas',counts.failed,'red'],['entregas/avisos','Avisos'],['entregas/historico','Histórico']])}) + list + body + (which === 'counter' || which === 'messages' ? '' : waiting);
 }
 
 const actions = {

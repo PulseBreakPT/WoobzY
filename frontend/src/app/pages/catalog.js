@@ -15,10 +15,10 @@ const specs = {
   servicos: {kind: 'products', title: 'Serviços', singular: 'serviço', icon: 'Wrench', create: 'catalog:write', type: 'service'}
 };
 const descriptions = {
-  clientes: 'Consulta contactos e abre as encomendas de cada cliente.',
-  fornecedores: 'Consulta contactos, encomendas e pontualidade de entregas.',
-  produtos: 'Encontra artigos por nome, referência ou código de barras.',
-  servicos: 'Trabalho que vende sem stock nem receção de fornecedor.'
+  clientes: 'Contactos, moradas e encomendas de cada cliente.',
+  fornecedores: 'Contactos, encomendas e pontualidade de cada fornecedor.',
+  produtos: 'Os artigos que vende, com referência, categoria e preço.',
+  servicos: 'O trabalho que vende, sem stock nem receção de fornecedor.'
 };
 const state = (app, key) => (app.catalog ??= {})[key] ??= {q: '', offset: 0, items: [], total: 0};
 const MAX_CONTACTS = 20;
@@ -55,12 +55,12 @@ export function catalogueContactPayload(form,data,kind) {
   const payload=Object.fromEntries(Object.entries(data).filter(([key])=>key!=='company_type'&&!key.startsWith('extra_')&&!key.startsWith('x_')));
   if (kind==='customers' && ['yes','no'].includes(data.company_type)) payload.is_company=data.company_type==='yes';
   if (kind==='customers' && !payload.is_company && ![payload.name,payload.first_name,payload.last_name].some(v=>v?.trim()))
-    throw new Error('Indica o nome do cliente.');
+    throw new Error('Indique o nome do cliente.');
   const entries=Array.from(form.querySelectorAll('[data-named-contact]'));
   payload.contacts=(kind==='suppliers'||payload.is_company===true) ? entries.map(row=>{
     const prefix='extra_'+row.dataset.namedContact+'_';
     const record=Object.fromEntries(['name','email','phone'].map(key=>[key,String(data[prefix+key]||'').trim()]));
-    if (!record.name || !(record.email || record.phone)) throw new Error('Indica o nome e um contacto (email ou telefone) em cada linha.');
+    if (!record.name || !(record.email || record.phone)) throw new Error('Indique o nome e um contacto (email ou telefone) em cada linha.');
     return record;
   }) : [];
   return payload;
@@ -180,7 +180,7 @@ export function supplierPerformance(name, d, supplierId='') {
     ${supplierId&&lines?button('catalog-orders','Ver encomendas em aberto','ArrowUpRight','secondary','fornecedores',supplierId,'data-period="open"'):''}
     <h3>Histórico de receções completas</h3>`:''}
   <dl class="detail-grid">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-  <p>${completed ? 'Prazos de entrega calculados desde a criação da encomenda: '+completed+(completed===1?' receção completa.':' receções completas.') : 'Ainda não há receções completas com datas válidas para calcular o tempo de entrega.'} ${d.limited ? 'Consulta limitada às 1 000 encomendas recentes a que tens acesso. ' : ''}As métricas contam linhas recebidas na totalidade, não encomendas. Os prazos em falta não contam como cumpridos ou atrasados.</p></div>`;
+  <p>${completed ? 'Prazos de entrega calculados desde a criação da encomenda: '+completed+(completed===1?' receção completa.':' receções completas.') : 'Ainda não há receções completas com datas válidas para calcular o tempo de entrega.'} ${d.limited ? 'Consulta limitada às 1 000 encomendas recentes a que tem acesso. ' : ''}As métricas contam linhas recebidas na totalidade, não encomendas. Os prazos em falta não contam como cumpridos ou atrasados.</p></div>`;
 }
 
 function makePage(page) {
@@ -196,14 +196,15 @@ function makePage(page) {
       const current = state(app, page);
       const add = app.can(spec.create) ? createButton('catalog-new', spec.singular, page) : '';
       const download = app.can('catalog:export') ? glyph('catalog-export', 'Exportar ' + spec.title.toLowerCase(), 'Download', 'secondary', '', page) : '';
-      return pageHeading(spec.title,descriptions[page],add+download,{variant:'directory-heading'}) +
+      const shelves = [['','Ativos'],['yes',priced?'Descontinuados':'Arquivados']];
+      const rail = `<div class="flow-tabs" role="group" aria-label="Mostrar">${shelves.map(([value,title])=>`<button type="button" data-act="catalog-shelf" data-value="${value}" data-testid="catalog-shelf-${value||'active'}" aria-pressed="${Boolean(current.archived)===Boolean(value)}">${title}</button>`).join('')}</div>`;
+      return pageHeading(spec.title,descriptions[page],add+download,{variant:'directory-heading',rail}) +
         `<form id="catalog-search" class="catalog-lookup" data-testid="catalog-search">
           ${searchBox('Pesquisar '+spec.title.toLowerCase(),current.q,priced?'Nome ou referência':'Nome, email, telefone ou NIF','catalog-search-submit')}
           ${current.categories?.length ? select('category','<span class="sr-only">Categoria</span>',[['','Todas as categorias'],...current.categories.map(c=>[c,c])],current.category||'','data-change="catalog-filter" aria-label="Categoria"') : ''}
-          ${select('archived','<span class="sr-only">Mostrar</span>',[['','Ativos'],['yes',priced?'Descontinuados':'Arquivados']],current.archived?'yes':'','data-change="catalog-filter" aria-label="Mostrar"')}
           <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
-        </form>` + (current.items.length ? `<div class="directory-table-head" data-testid="catalog-table-heading"><span data-testid="catalog-name-heading">${priced?(page==='servicos'?'Serviço e referência':'Artigo e referência'):'Nome e identificação'}</span><span data-testid="catalog-contact-heading">${priced?'Preço por unidade':'Contactos'}</span><span data-testid="catalog-actions-heading">Ações</span></div>` : '') +
-        recordList(current.items, row => { const identification = priced ? [row.sku || 'Sem referência',row.category,row.variant].filter(Boolean).join(' · ') : row.address || (row.tax_id ? 'NIF '+row.tax_id : ''); return `<div class="record-row catalog-data-row" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${priced ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${priced ? icon(page === 'servicos' ? 'Wrench' : 'Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong>${identification ? `<small>${html(identification)}</small>` : ''}</button>${priced ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`; }, spec.title.toLowerCase(), {symbol: spec.icon, searched: Boolean(current.q), action: current.q ? '' : add.replace('data-testid="', 'data-testid="empty-')}) + pager('catalog-page', current.offset, current.total);
+        </form>` + (current.items.length ? `<div class="directory-table-head${priced?page==="produtos"?" is-priced has-category":" is-priced":""}" data-testid="catalog-table-heading"><span data-testid="catalog-name-heading">${priced?(page==='servicos'?'Serviço e referência':'Artigo e referência'):'Nome e identificação'}</span>${page==='produtos' ? '<span>Categoria</span>' : ''}<span data-testid="catalog-contact-heading">${priced?'Preço por unidade':'Contactos'}</span><span data-testid="catalog-actions-heading">Ações</span></div>` : '') +
+        recordList(current.items, row => { const identification = priced ? [row.sku || 'Sem referência',page==='produtos' ? '' : row.category,row.variant].filter(Boolean).join(' · ') : row.address || (row.tax_id ? 'NIF '+row.tax_id : ''); return `<div class="record-row catalog-data-row${priced?page==="produtos"?" is-priced has-category":" is-priced":""}" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${priced ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${priced ? icon(page === 'servicos' ? 'Wrench' : 'Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong>${identification ? `<small>${html(identification)}</small>` : ''}</button>${page==='produtos' ? `<span class="catalog-category">${row.category ? html(row.category) : '<span class="sr-only">Sem categoria</span>'}</span>` : ''}${priced ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`; }, spec.title.toLowerCase(), {symbol: spec.icon, searched: Boolean(current.q), action: current.q ? '' : add.replace('data-testid="', 'data-testid="empty-')}) + pager('catalog-page', current.offset, current.total);
     }
   };
 }
@@ -295,6 +296,7 @@ export default {
         app.orderFilters = {[key]:item.id,q:'',period,sort:'due',offset:0};
         return app.go('encomendas');
       },
+      'catalog-shelf'(app,el) { const list=state(app,app.ui.page); list.archived=el.dataset.value==='yes'; list.offset=0; return app.reload(); },
       'catalog-page': (app, el) => { state(app, app.ui.page).offset = Number(el.dataset.value); return app.reload(); },
       'catalog-export': (app, el) => download(`/export/${specs[el.dataset.value].kind}.csv` + query({q: state(app, el.dataset.value).q, type: specs[el.dataset.value].type}), `${el.dataset.value}.csv`),
       'catalog-delete'(app, el) {
@@ -304,14 +306,14 @@ export default {
     },
     changes: {
       ...entryChanges,
-      'catalog-filter'(app,el) { const list=state(app,app.ui.page); if (el.name==='archived') list.archived=el.value==='yes'; else list.category=el.value; list.offset=0; return app.reload(); },
+      'catalog-filter'(app,el) { const list=state(app,app.ui.page); list.category=el.value; list.offset=0; return app.reload(); },
       'catalog-customer-kind'(app,input) {
         const form=input.closest('#catalog-save'); if (!form || !input.checked) return;
         const company=input.value==='yes', fields=form.querySelector('[data-company-fields]'), group=form.querySelector('[data-company-contacts]');
         if (!fields || !group) return;
         if (!company && group.querySelector('[data-named-contact]')) {
           form.querySelector('input[name="company_type"][value="yes"]').checked=true;
-          app.toast('Remove primeiro os contactos adicionais para mudar o tipo de cliente.'); return;
+          app.toast('Remova primeiro os contactos adicionais para mudar o tipo de cliente.'); return;
         }
         fields.hidden=fields.disabled=!company; group.hidden=group.disabled=!company;
       }

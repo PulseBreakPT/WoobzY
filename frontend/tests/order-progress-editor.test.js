@@ -31,8 +31,8 @@ test('preview distinguishes this receipt or handoff from the stored totals',()=>
   assert.equal(progressPreview(10,base,{received_qty:'5.25',delivered_qty:'3.5'},true),'Levantamento: +1,5.');
   assert.equal(progressPreview(10,base,{received_qty:'4.75',delivered_qty:'2'},false),'Correção de totais. Receção: −0,5.');
   assert.equal(progressPreview(10,base,{received_qty:'5.25',delivered_qty:'2'},false),'Nenhuma alteração às quantidades.');
-  assert.match(progressPreview(10,base,{received_qty:'',delivered_qty:'2'},false),/Confere/);
-  assert.match(progressPreview(10,base,{received_qty:'3',delivered_qty:'4'},false),/Confere/);
+  assert.match(progressPreview(10,base,{received_qty:'',delivered_qty:'2'},false),/Confira/);
+  assert.match(progressPreview(10,base,{received_qty:'3',delivered_qty:'4'},false),/Confira/);
 });
 
 test('preview and form respect quantities already returned while allowing valid corrections',()=>{

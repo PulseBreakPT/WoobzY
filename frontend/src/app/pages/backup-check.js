@@ -40,7 +40,7 @@ export const backupCheckActions={
   'workspace-backup-check'(app) {
     if (!app.can('settings:manage')) return;
     app.pop('Verificar cópia lógica',`<div data-testid="backup-check-dialog">
-      <p>Seleciona o JSON exportado pelo Cais. O ficheiro é lido só neste dispositivo, sem enviar, importar ou alterar nada.</p>
+      <p>Selecione o JSON exportado pelo Cais. O ficheiro é lido só neste dispositivo, sem enviar, importar ou alterar nada.</p>
       <label>Cópia lógica (JSON, até 20 MB)<input type="file" accept=".json,application/json" data-change="backup-check-file" data-testid="backup-check-file"></label>
       <div role="status" aria-live="polite" data-testid="backup-check-result"></div>
       <div class="actions">${button('close','Fechar','','secondary')}</div>

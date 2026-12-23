@@ -95,7 +95,7 @@ function filters(app, selection, total, scoped) {
 const periodIcons = {all:'Layers',open:'Package',today:'CalendarDays',late:'Clock3'};
 
 function situations(selection, counts, scoped) {
-  return `<div class="queue-situations" role="group" aria-label="Filtrar por situação">
+  return `<div class="queue-situations flow-tabs" role="group" aria-label="Filtrar por situação">
     ${tabs.map(([value,title]) => {
       const key=value || 'all';
       const active=selection.period===value;
@@ -165,15 +165,14 @@ export function orderList(app, selection) {
   const financial = selection.period==='unpaid_open' && app.can('payment:manage');
   const today=app.clock?.date;
   const meta=validDate(today) ? `<time datetime="${today}">${icon('CalendarDays',16)}${label(today,{weekday:'long',day:'numeric',month:'long'})}</time>` : '';
-  const heading=pageHeading('Encomendas','',tools(app),{variant:'queue-heading',noContext:true,meta});
+  const heading=pageHeading('Encomendas','',tools(app),{variant:'queue-heading',noContext:true,meta,rail:situations(selection,counts,scoped)});
   const list=items.length ? recordList(items,order=>row(app,order,financial),'encomendas') :
-    filtered ? empty('SearchX','Sem correspondências','Experimenta retirar um filtro ou ver todas as encomendas.',
+    filtered ? empty('SearchX','Sem correspondências','Experimente retirar um filtro ou ver todas as encomendas.',
       button('order-reset','Ver todas as encomendas','RotateCcw','secondary','empty')) :
       empty('Package','Ainda não há encomendas','As encomendas ficam organizadas aqui por prazo.',
         app.can('order:create')?button('order-new','Criar a primeira encomenda','Plus','primary','first-order'):'');
   return heading +
     `<section class="order-controls" aria-label="Consulta e organização">
-      ${situations(selection,counts,scoped)}
       ${filters(app,selection,total,scoped)}
     </section>
     <div class="order-book${app.ui.compactOrders?' is-compact':''}">

@@ -137,20 +137,20 @@ export function inspectBackup(data) {
   const links=missingLinks(data.collections,ids);
   if (links.length) warnings.push('Referências a registos que não constam desta cópia: '+links.join('; ')+'. Os totais contam referências, não registos únicos. Um registo pode ter sido eliminado ou não estar incluído na exportação.');
   const conflicting=inconsistentConversions(data.collections);
-  if (conflicting) warnings.push(conflicting+(conflicting===1?' referência de conversão não coincide':' referências de conversão não coincidem')+' com a ligação registada no outro documento. Revê a origem das encomendas.');
+  if (conflicting) warnings.push(conflicting+(conflicting===1?' referência de conversão não coincide':' referências de conversão não coincidem')+' com a ligação registada no outro documento. Reveja a origem das encomendas.');
   const invalidOrderLists=data.collections.orders.filter(hasInvalidArticleList).length;
   const invalidQuoteLists=data.collections.quotes.filter(hasInvalidArticleList).length;
   if (invalidOrderLists || invalidQuoteLists) {
     warnings.push('Listas de artigos incompatíveis em '+affectedRecords(invalidOrderLists,invalidQuoteLists)+'. Algumas linhas não puderam ser verificadas.');
   }
   const {invalidLines,affectedOrders}=orderQuantityIssues(data.collections.orders);
-  if (invalidLines) warnings.push(`Quantidades incompatíveis: ${invalidLines} ${invalidLines===1?'linha':'linhas'} em ${affectedOrders} ${affectedOrders===1?'encomenda':'encomendas'}. Revê as receções, entregas, reservas e devoluções antes de usar a cópia.`);
+  if (invalidLines) warnings.push(`Quantidades incompatíveis: ${invalidLines} ${invalidLines===1?'linha':'linhas'} em ${affectedOrders} ${affectedOrders===1?'encomenda':'encomendas'}. Reveja as receções, entregas, reservas e devoluções antes de usar a cópia.`);
   const {orderCount,quoteCount}=backupDates(data.collections.orders,data.collections.quotes);
   if (orderCount || quoteCount) {
-    warnings.push('Datas ou horários incompatíveis em '+affectedRecords(orderCount,quoteCount)+'. Revê prazos, janelas horárias e validade das propostas.');
+    warnings.push('Datas ou horários incompatíveis em '+affectedRecords(orderCount,quoteCount)+'. Reveja prazos, janelas horárias e validade das propostas.');
   }
   const ledgerCount=data.collections.orders.filter(hasLedgerIssue).length;
-  if (ledgerCount) warnings.push('Saldos ou movimentos inválidos em '+ledgerCount+(ledgerCount===1?' encomenda.':' encomendas.')+' Revê os valores e os identificadores repetidos.');
+  if (ledgerCount) warnings.push('Saldos ou movimentos inválidos em '+ledgerCount+(ledgerCount===1?' encomenda.':' encomendas.')+' Reveja os valores e os identificadores repetidos.');
   return {readable:true,counts,warnings};
 }
 

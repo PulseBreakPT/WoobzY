@@ -1,0 +1,106 @@
+/* Capa: calha, barra e título formam uma só moldura de grafite; o trabalho assenta numa folha clara encostada a ela.
+   Dentro da moldura as mesmas peças leem-se sobre escuro porque só mudam os valores, nunca as regras. */
+.topbar,.page-heading,.cover-bar,main>.order-toolbar,.modal-head{
+  --paper:var(--deck-2);--inset:var(--deck-2);--hover:var(--deck-3);--edge:var(--deck-3);--rule:var(--deck-3);--field:#8d8587;
+  --ink:#fff;--second:#e6e0e2;--muted:var(--on-carbon-muted);--faint:#a39b9d;--red-ink:#ffb3bd;--warm:#4a2831;--focus:#ffda08;
+  --warning:#ffd579;--warning-bg:#3d2f19;--success:#86dfb4;--positive-bg:#17352a;--info:#a5c9f7;--info-bg:#1c2d44;--lift:none;
+  --signal-danger-ink:#ffb7c5;--signal-danger-bg:#43242d;--signal-warning-ink:#ffda8a;--signal-warning-bg:#402f1d;--signal-success-ink:#a4e5bf;--signal-success-bg:#203a2b;
+  color:#fff}
+.page-heading{--sheet:22px;position:relative;isolation:isolate;display:grid;grid-template:"title actions" auto "rail rail" auto/minmax(0,1fr) auto;align-items:center;gap:0 24px;padding-bottom:20px}
+.page-heading:has(>.flow-tabs){padding-bottom:0}
+.page-heading::before,.page-heading::after,.cover-bar::before{
+  content:"";position:absolute;z-index:-1;inset:-240px calc(50% - 50cqw) calc(-1*var(--sheet));background:var(--deck)}
+.page-heading::before{background:var(--scene,none) no-repeat right calc(max(50cqw - 740px,0px) + var(--page-pad)) bottom var(--art-y,8px)/auto var(--art,206px),var(--deck)}
+.page-heading::after{inset-block:100% auto;height:var(--sheet);border-radius:var(--sheet) var(--sheet) 0 0;background:var(--wash)}
+.page-title{grid-area:title;display:grid;gap:8px;min-width:0}
+.page-title h1{font-size:clamp(1.75rem,1.2rem + 1.7vw,2.5rem);font-weight:800;letter-spacing:-.04em}
+.page-title :is(p,time){display:flex;align-items:center;gap:8px;max-width:58ch;color:var(--muted);font-size:var(--t-base);text-wrap:pretty}
+.page-title :is(p,time) .icon{color:var(--yellow)}
+.page-title time{white-space:nowrap}
+.page-title time::first-letter{text-transform:uppercase}
+.page-title h1>b{font-weight:inherit}
+.page-title h1>:is(span[aria-hidden],b){color:var(--yellow)}
+.expedition-kicker{display:none}
+.page-heading>.heading-actions{grid-area:actions;justify-content:flex-end}
+.create-record .icon{margin-left:-2px}
+
+.page-heading:not(:has(>:is(.flow-tabs,.operations-strip))){--art:160px;--art-y:26px;min-height:132px}
+.page-heading:is(:has(>.quote-states),[data-scene=entregas]){--art:148px;--art-y:72px}
+
+/* Ilustração de cada módulo */
+main:has([data-scene=painel]){--scene:url(./scenes/painel.svg)}
+main:has([data-scene=encomendas]){--scene:url(./scenes/encomendas.svg)}
+main:has([data-scene=orcamentos]){--scene:url(./scenes/orcamentos.svg)}
+main:has([data-scene=entregas]){--scene:url(./scenes/entregas.svg)}
+main:has([data-scene=compras]){--scene:url(./scenes/compras.svg)}
+main:has([data-scene=clientes]){--scene:url(./scenes/clientes.svg)}
+main:has([data-scene=fornecedores]){--scene:url(./scenes/fornecedores.svg)}
+main:has([data-scene=produtos]){--scene:url(./scenes/produtos.svg)}
+main:has([data-scene=servicos]){--scene:url(./scenes/servicos.svg)}
+main:has([data-scene=stock]){--scene:url(./scenes/stock.svg)}
+main:has([data-scene=equipa]){--scene:url(./scenes/equipa.svg)}
+main:has([data-scene=definicoes]){--scene:url(./scenes/definicoes.svg)}
+
+/* Separadores: o atual pertence à folha de baixo. */
+.flow-tabs{grid-area:rail;display:flex;gap:2px;min-width:0;margin:24px -12px 0;padding:0 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.flow-tabs::-webkit-scrollbar{display:none}
+.flow-tabs>*{position:relative;flex:none;display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 16px;border-radius:12px 12px 0 0;color:var(--on-carbon-muted);font-size:var(--t-md);font-weight:600;white-space:nowrap}
+.flow-tabs>:hover{color:#fff;background:var(--deck-2)}
+.flow-tabs>:focus-visible{outline-offset:-3px}
+.flow-tabs>:is([aria-current=page],[aria-pressed=true]){z-index:1;background:var(--wash);color:var(--sheet-ink);font-weight:700}
+.flow-tabs>:is([aria-current=page],[aria-pressed=true])::before,.flow-tabs>:is([aria-current=page],[aria-pressed=true])::after{content:"";position:absolute;bottom:0;right:100%;width:10px;height:10px;background:radial-gradient(circle at 0 0,transparent 9.5px,var(--wash) 10px)}
+.flow-tabs>:is([aria-current=page],[aria-pressed=true])::after{right:auto;left:100%;background:radial-gradient(circle at 100% 0,transparent 9.5px,var(--wash) 10px)}
+.flow-tabs>:is([aria-current=page],[aria-pressed=true]):focus-visible{outline-color:var(--red)}
+.flow-tabs .icon{width:18px;height:18px}
+.flow-tabs :is(b,strong){min-width:24px;padding:3px 7px 2px;border-radius:20px;background:var(--deck-3);color:#fff;font:600 1.0625rem/1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
+.flow-tabs :is(b[data-ink=red],[data-value=late]:not([data-empty])>strong){background:var(--red);color:#fff}
+.flow-tabs :is(b[data-ink=amber],[data-value=today]:not([data-empty])>strong){background:var(--yellow);color:#1f1b1c}
+.flow-tabs>:is([aria-current=page],[aria-pressed=true])>:is(b:not([data-ink]),strong){background:var(--deck);color:#fff}
+.situation-title{display:flex;align-items:center;gap:9px}
+.situation-mark{display:none}
+
+/* À espera: a moldura já está no sítio quando os dados chegam. */
+main>.loading-card>.bone-head{--bone:var(--deck-3);position:relative;isolation:isolate;min-height:124px;padding-bottom:8px;margin-bottom:-6px}
+main>.loading-card>.bone-head::before,main>.loading-card>.bone-head::after{content:"";position:absolute;z-index:-1;inset:-240px calc(50% - 50cqw) -22px;background:var(--deck)}
+main>.loading-card>.bone-head::after{inset-block:100% auto;height:22px;border-radius:22px 22px 0 0;background:var(--wash)}
+
+/* Fichas: a barra fica na moldura e a capa do documento pousa entre ela e a folha. */
+:is(.cover-bar,main>.order-toolbar){position:relative;isolation:isolate}
+.cover-bar::before{inset:-240px calc(50% - 50cqw) -132px}
+.topbar .avatar{background:var(--deck-3)}
+main>.order-toolbar{z-index:1}
+.dossier-cover{position:relative;z-index:1}
+.record-actions>.text-btn:first-child{color:#fff}
+.order-neighbours .btn:disabled{opacity:.35}
+
+@container workspace (max-width:62rem){.page-heading:has(>.flow-tabs){--art:124px;--art-y:74px}}
+@container workspace (min-width:46rem){
+  .page-heading>.heading-actions{margin-right:calc(var(--art,206px)*1.38)}
+  .page-heading:not(:has(.heading-actions))>.page-title{max-width:60%}
+}
+@container workspace (max-width:46rem){
+  main>.record-actions .tools-trigger{width:var(--tap);padding:0;gap:0;font-size:0}
+  .page-heading{--sheet:14px;--art:124px;--art-y:44px;gap:0 12px}
+  .page-heading:has(>.flow-tabs){--art:124px;--art-y:60px}
+  .page-heading:not(:has(>:is(.flow-tabs,.operations-strip))){min-height:0}
+  .flow-tabs>:first-child::before{content:none!important}
+  .page-heading:has(>.heading-actions)::before,.page-heading.detail-heading::before{background:var(--deck)}
+  .page-heading:not(:has(.heading-actions))>.page-title{padding-right:150px;align-content:center;min-height:84px}
+  .flow-tabs{margin:16px calc(-1*var(--page-pad)) 0;padding:0 var(--page-pad)}
+  .flow-tabs>*{padding:0 13px;gap:7px}
+}
+@media (max-width:640px){
+  .page-title{gap:4px}
+  .page-title :is(p,time){font-size:var(--t-md)}
+  .page-heading:has(>.heading-actions) .page-title>p{display:none}
+  .page-title time{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .page-title time .icon,.create-noun{display:none}
+  .page-heading>.heading-actions{flex-wrap:nowrap}
+  .page-heading .tools-trigger{width:var(--tap);padding:0;gap:0;font-size:0}
+}
+@media (max-width:360px){
+  .page-heading .create-record{width:var(--tap);padding:0;gap:0}.page-heading .create-record span{display:none}
+  .page-heading:not(:has(.heading-actions))>.page-title{padding-right:136px}.page-heading{--art:100px}
+}
+@media (forced-colors:active){.flow-tabs>[aria-current=page],.flow-tabs>[aria-pressed=true]{border:2px solid Highlight}}
+@media print{.page-heading,.page-title :is(h1,p,time){color:#000}.page-heading::before,.page-heading::after,.flow-tabs{display:none}}

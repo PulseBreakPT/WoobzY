@@ -153,11 +153,10 @@ export default {
       moreActions(button('shift-summary','Passagem de turno','FileText') +
         (app.can('order:export') ? button('dashboard-export','Exportar em aberto','Download') : ''), 'Ações do painel');
     const expanded=app.ui.dashboardOverview===true;
-    const queue=guidance(app,data) || '<section class="attention operations-quiet" data-testid="daily-guidance"><h2>Sem outras pendências</h2><p>Consulta a agenda para preparar as próximas entregas e levantamentos.</p></section>';
+    const queue=guidance(app,data) || '<section class="attention operations-quiet" data-testid="daily-guidance"><h2>Sem outras pendências</h2><p>Consulte a agenda para preparar as próximas entregas e levantamentos.</p></section>';
     const dateMeta=`<time datetime="${data.today}" data-testid="dashboard-date">${icon('CalendarDays',16)}${label(data.today,{weekday:'long',day:'numeric',month:'long'})}</time>`;
-    return `${pageHeading('Painel','',actions,{variant:'operations-heading',accent:'Hoje',noContext:true,meta:dateMeta})}
+    return `${pageHeading('Painel','',actions,{variant:'operations-heading',accent:'Hoje',noContext:true,meta:dateMeta,rail:metrics(data)})}
       ${!app.demo && app.session.tenant.has_demo ? '<div class="demo-indicator" data-testid="demo-data-indicator">'+icon('Layers',14)+'Este espaço inclui dados de demonstração.</div>' : ''}
-      ${metrics(data)}
       ${alertStrip(app)}
       <div class="operations-today" data-testid="operations-today">
         ${queue}

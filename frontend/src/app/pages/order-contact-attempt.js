@@ -13,7 +13,7 @@ export function contactAttemptNote(channel, observation='', outcome='no_answer')
   const match=channels.find(([id])=>id===channel);
   if (!match) throw new Error('Escolha o canal usado na tentativa.');
   const result=outcomes.find(([id])=>id===outcome);
-  if (!result) throw new Error('Escolhe o resultado do contacto.');
+  if (!result) throw new Error('Escolha o resultado do contacto.');
   const detail=String(observation ?? '').trim();
   if (detail.length>400) throw new Error('A observação não pode ultrapassar 400 caracteres.');
   return 'Tentativa de contacto com o cliente · '+match[1]+' · '+result[1]+(detail?'\n'+detail:'');
@@ -29,7 +29,7 @@ export const orderContactActions={
     if (!allowed(app,id)) return;
     app.pop('Registar contacto',form('order-contact-attempt-save',
       '<input type="hidden" name="order_id" value="'+html(id)+'">'+
-      '<p>Regista uma chamada, mensagem ou outro contacto já feito. Guarda uma nota interna no histórico; não envia nada ao cliente.</p>'+
+      '<p>Registe uma chamada, mensagem ou outro contacto já feito. Fica uma nota interna no histórico; não envia nada ao cliente.</p>'+
       select('channel','Canal utilizado',[['','Escolher canal'],...channels],'','required')+
       select('outcome','Resultado do contacto',[['','Escolher resultado'],...outcomes],'','required')+
       textarea('observation','Observação (opcional)','',400)+

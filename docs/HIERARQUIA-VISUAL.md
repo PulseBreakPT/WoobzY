@@ -20,12 +20,19 @@ e [tamanho mínimo dos alvos](https://www.w3.org/WAI/WCAG22/Understanding/target
 
 ## Sistema visual
 
-Os estilos vivem em doze ficheiros de `frontend/src/styles`, importados por
+Os estilos vivem em catorze ficheiros de `frontend/src/styles`, importados por
 `main.jsx` nesta ordem: `tokens` (cores, tipos, medidas), `base`, `controls`,
-`action-colors`, `shell`, `dashboard`, `orders`, `dossier`, `records`,
-`dialogs`, `wizard` e `public`. Cada componente tem uma única definição: altere-a
+`action-colors`, `shell`, `masthead`, `dashboard`, `orders`, `dossier`, `records`,
+`dialogs`, `wizard`, `operations` e `public`. Cada componente tem uma única definição: altere-a
 no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
 
+- **Moldura.** Calha, barra superior e capa da página são uma só peça de grafite
+  (`--deck`), em tema claro e escuro; o trabalho assenta numa folha encostada a ela.
+  `pageHeading` recebe os separadores ou os números da página em `rail`, e a
+  ilustração do módulo vem de `styles/scenes` através de `data-scene`.
+- **Separadores e consulta.** Há um só tipo de separador (`.flow-tabs`) e uma só barra
+  de consulta: pesquisa, filtros e contagem na mesma linha.
+- **Tratamento.** Os textos dirigem-se à pessoa por «você» implícito: «Escolha», «Indique».
 - **Cor.** Grafite dá estrutura (navegação, «Próxima ação», totais). O vermelho
   fica para a ação principal e para o atraso real; o amarelo assinala o que está
   ativo ou a seguir, sobre grafite. Os tons dos estados vêm de `--mark`, `--tint` e `--dot`.

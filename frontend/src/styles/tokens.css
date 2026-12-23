@@ -8,6 +8,8 @@
   /* Marca: o vermelho age, o amarelo sinaliza sobre grafite, o grafite estrutura. */
   --brand:#e21f26; --red:#c7102e; --red-ink:#b50926; --yellow:#ffda08;
   --carbon:#1f1b1c; --carbon-2:#2d2829; --carbon-3:#433c3e; --on-carbon:#f6f4f4; --on-carbon-muted:#bdb5b7;
+  /* Moldura: calha, barra e capa. */
+  --deck:#1f1b1c; --deck-2:#2f292b; --deck-3:#473f42;
   /* Superfícies e texto. */
   --wash:#f3f4f5; --paper:#fff; --inset:#f7f7f8; --hover:#eeeff1;
   --edge:#e0e1e4; --rule:#ebecee; --field:#8d898c;
@@ -15,6 +17,7 @@
   --warm:#fdeef0; --focus:#ab0023;
   --success:#0b6846; --positive-bg:#e4f4ec; --warning:#7a4b00; --warning-bg:#fff3d1;
   --info:#1c559c; --info-bg:#e9f1fb;
+  --sheet-ink:var(--ink);
   /* Tipografia: títulos, leitura e números de etiqueta. */
   --body:"DM Sans",system-ui,sans-serif;
   --big:Manrope,var(--body);
@@ -33,6 +36,7 @@
 }
 :root[data-theme=dark] {
   color-scheme:dark;
+  --deck:#1b1819; --deck-2:#2a2526; --deck-3:#433b3d;
   --carbon:#2a2526; --carbon-2:#363031; --carbon-3:#4d4547;
   --wash:#131112; --paper:#1d1a1b; --inset:#242021; --hover:#2d2829;
   --edge:#383233; --rule:#2c2728; --field:#8d8587;

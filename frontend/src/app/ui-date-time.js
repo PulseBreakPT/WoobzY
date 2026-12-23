@@ -122,7 +122,7 @@ function apply(picker,value) {
   const valid=value!==null&&(value!==''||!input.required)&&
     (value===''||(kind==='date'?allowedDate(value,input.min,input.max):parseTimeText(value)===value));
   if(!valid) {
-    panel.querySelector('.picker-error').textContent=kind==='date'?'Indica uma data válida dentro do intervalo permitido.':'Indica uma hora válida entre 00:00 e 23:59.';
+    panel.querySelector('.picker-error').textContent=kind==='date'?'Indique uma data válida dentro do intervalo permitido.':'Indique uma hora válida entre 00:00 e 23:59.';
     focusPickerControl(panel,panel.querySelector('[data-typed]'));
     return;
   }

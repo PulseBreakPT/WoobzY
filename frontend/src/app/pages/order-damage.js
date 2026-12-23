@@ -29,7 +29,7 @@ export const orderDamageForms={
   async 'order-damage-save'(app,_el,data) {
     const edit=app.damageEdit, order=app.orderDetail?.order, qty=Number(data.damage_qty), reason=(data.damage_reason||'').trim();
     if (!edit || edit.id!==app.ui.params[0] || !canReportDamage(app,order,order?.items?.[edit.index])) return;
-    if (!Number.isFinite(qty) || qty<=0 || qty>edit.max) throw new Error('Indica uma quantidade danificada válida.');
+    if (!Number.isFinite(qty) || qty<=0 || qty>edit.max) throw new Error('Indique uma quantidade danificada válida.');
     if (!reason) throw new Error('Descreve o dano.');
     await api('/orders/'+encodeURIComponent(edit.id)+'/block',{method:'POST',
       body:{blocked:true,reason,damage:{index:edit.index,quantity:qty},expected_updated_at:edit.version}});

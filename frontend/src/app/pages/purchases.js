@@ -44,7 +44,7 @@ function detailView(app) {
   const more = can && ['draft','sent','confirmed','partial'].includes(r.state) ? step('reschedule','Mudar data prevista','CalendarDays') + step('cancel',r.state === 'partial' ? 'Cancelar o que falta' : 'Cancelar compra','X') : '';
   const open = r.claims.filter(c => c.state === 'open'), closed = r.claims.filter(c => c.state !== 'open');
   return `<div class="record-actions order-toolbar">${button('go','Compras','ArrowLeft','text-btn','compras')}${can ? button('purchase-copy','Copiar pedido','Copy','secondary') : ''}${main}${moreActions(more,'Ações da compra')}</div>
-    ${pageHeading(r.supplier_name,'',badge(r.state_name,TONES[r.state]),{noContext:true,meta:`<p class="muted"><b>${html(r.number)}</b> · criada por ${html(r.created_by_name)}</p>`})}
+    ${pageHeading(r.supplier_name,'',badge(r.state_name,TONES[r.state]),{noContext:true,section:'Compras',variant:'detail-heading',meta:`<p class="muted"><b>${html(r.number)}</b> · criada por ${html(r.created_by_name)}</p>`})}
     ${facts([['Chegada prevista',html(day(r.expected_on) || 'Por definir')],place(app,r.location_id) && ['Estabelecimento',html(place(app,r.location_id))],r.total_cents !== undefined && ['Total ao custo',euro(r.total_cents)],r.cancel_reason && ['Motivo do cancelamento',html(r.cancel_reason)]])}
     ${r.notes ? `<p class="preserve-lines">${html(r.notes)}</p>` : ''}
     ${open.length ? `<section class="page-section"><h2>Diferenças por resolver</h2>${recordList(open,c => `<div class="record-row" data-testid="claim-${html(c.id)}"><span class="record-main"><strong>${html(KINDS[c.kind])}: ${quantity(c.qty)} × ${html(c.name)}</strong><small>${html(c.note || '')} ${dateTime(c.at)}</small></span>${can ? button('purchase-claim','Resolver','Check','secondary',c.id) : ''}</div>`,'diferenças')}</section>` : ''}
@@ -68,7 +68,7 @@ const actions = {
     app.purchaseAction = action;
     if (action === 'cancel') return app.pop('Cancelar compra',form('purchase-act',textarea('reason','Motivo','',300) + '<p class="field-help">O que faltava volta à lista de faltas.</p>','Cancelar compra'));
     app.pop({send:'Marcar como enviada',confirm:'Confirmação do fornecedor',reschedule:'Mudar data prevista'}[action],form('purchase-act',field('expected_on','Chegada prevista',r.expected_on || '',`type="date" ${action === 'reschedule' ? 'required' : ''}`) +
-      `<p class="field-help">${action === 'send' ? 'O Cais não envia o pedido por ti. Usa «Copiar pedido» para o enviares.' : 'A data passa para as encomendas que dependem desta compra e avisa quem as trata.'}</p>`));
+      `<p class="field-help">${action === 'send' ? 'O Cais não envia o pedido por si. Use «Copiar pedido» para o enviar.' : 'A data passa para as encomendas que dependem desta compra e avisa quem as trata.'}</p>`));
   },
   'purchase-receive'(app) {
     const r = row(app);
@@ -152,8 +152,7 @@ export default {
   view(app) {
     const which = mode(app);
     if (which === 'detail') return detailView(app);
-    return pageHeading('Compras','O que falta comprar, o que vem a caminho e o que chegou com diferenças.',writable(app) ? button('purchase-new','Nova compra','Plus','primary') : '') +
-      tabs('Vistas de compras','compras' + (which ? '/' + which : ''),[['compras','Em curso'],writable(app) && ['compras/faltas','Faltas'],['compras/reclamacoes','Reclamações'],['compras/recebidas','Recebidas'],['compras/canceladas','Canceladas']]) + (which === 'faltas' ? needsView(app) : listView(app));
+    return pageHeading('Compras','O que falta comprar, o que vem a caminho e as diferenças a resolver.',writable(app) ? button('purchase-new','Nova compra','Plus','primary') : '',{rail:tabs('Vistas de compras','compras' + (which ? '/' + which : ''),[['compras','Em curso'],writable(app) && ['compras/faltas','Faltas'],['compras/reclamacoes','Reclamações'],['compras/recebidas','Recebidas'],['compras/canceladas','Canceladas']])}) + (which === 'faltas' ? needsView(app) : listView(app));
   },
   actions, forms,
   inputs: {'purchase-line'(app,el) { const [key,index] = el.name.split('_'); app.purchaseDraft.lines[Number(index)][key] = el.value; }},

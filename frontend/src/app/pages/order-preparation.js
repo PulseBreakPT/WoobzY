@@ -65,7 +65,7 @@ export function preparationDialog(order, lines=preparationLines(order), today=''
   return `<div data-preparation data-testid="order-preparation-dialog">
     <p class="state-caption"><b>${html(order.number)}</b> · ${order.delivery_required===false?'Levantamento':order.delivery_required===true?'Entrega':'Preparação'}</p>
     <p>As marcas duram até fechar esta lista. Não alteram stock, quantidades nem estado da encomenda.</p>
-    ${order.blocked?'<p data-testid="prep-blocked"><strong>Encomenda bloqueada.</strong> Confirma o motivo com o responsável antes de avançar.</p>':''}
+    ${order.blocked?'<p data-testid="prep-blocked"><strong>Encomenda bloqueada.</strong> Confirme o motivo com o responsável antes de avançar.</p>':''}
     <h3>Disponível para preparar</h3>
     ${available.length ? `<p role="status" data-preparation-count data-testid="preparation-count">0 / ${available.length} linhas conferidas</p>
     ${available.length>1 && available.some(row=>positionLabel(row))?'<p class="muted">Ordenado pela localização registada. Artigos sem localização no fim.</p>':''}

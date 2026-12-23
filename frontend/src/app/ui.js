@@ -28,7 +28,8 @@ const headingContext = {
 export function pageHeading(title, note='', actions='', options={}) {
   const section=options.section || title;
   const context=options.noContext ? null : Object.hasOwn(headingContext,section) ? headingContext[section] : null;
-  return `<header class="page-heading editorial-heading hierarchy-heading ${html(options.variant || '')}">
+  const scene=section.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return `<header class="page-heading editorial-heading hierarchy-heading ${html(options.variant || '')}"${options.plain?'':` data-scene="${html(scene)}"`}>
     <div class="page-title">
       ${context?`<span class="expedition-kicker" data-testid="page-eyebrow">${icon(context[0],14)}${context[1]}</span>`:''}
       <h1 data-testid="page-title">${html(title)}${options.accent ? ` <span aria-hidden="true">·</span> <b>${html(options.accent)}</b>` : ''}</h1>
@@ -36,6 +37,7 @@ export function pageHeading(title, note='', actions='', options={}) {
       ${options.meta || ''}
     </div>
     ${actions?`<div class="heading-actions">${actions}</div>`:''}
+    ${options.rail || ''}
   </header>`;
 }
 export const segments = (label,act,current,items) =>
