@@ -8,7 +8,7 @@ let timer;
 // A barra do telemóvel acompanha o ecrã escuro e volta depois à cor do tema.
 const restoreBar = () => {
   const bar = document.querySelector?.('meta[name=theme-color]');
-  if (bar) bar.content = document.documentElement.dataset.theme === 'dark' ? '#232122' : '#ffffff';
+  if (bar) bar.content = document.documentElement.dataset.theme === 'dark' ? '#1b1819' : '#1f1b1c';
 };
 
 export function bootStep(step) {

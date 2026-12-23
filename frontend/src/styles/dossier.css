@@ -106,12 +106,12 @@
 #order-note .actions{margin-top:10px}
 #order-note .btn.primary{background:var(--carbon)}
 #order-note .btn.primary:hover{background:var(--carbon-3)}
-#history .record-list{border:0;border-radius:0;box-shadow:none;overflow:visible;background:none}
-#history .record-row{position:relative;padding:0 0 20px 26px;border:0;background:none!important}
-#history .record-row::before{content:"";position:absolute;left:0;top:6px;width:9px;height:9px;border-radius:50%;background:var(--faint);box-shadow:0 0 0 4px var(--hover)}
-#history .record-row:first-child::before{background:var(--red)}
-#history .record-row:not(:last-child)::after{content:"";position:absolute;left:4px;top:22px;bottom:-2px;width:1px;background:var(--edge)}
-#history .record-row strong{font-weight:550}
+.page-section.trail .record-list{border:0;border-radius:0;box-shadow:none;overflow:visible;background:none}
+.page-section.trail .record-list>.record-row.record-row{position:relative;padding:0 0 20px 26px;border:0;background:none!important}
+.page-section.trail .record-row::before{content:"";position:absolute;left:0;top:6px;width:9px;height:9px;border-radius:50%;background:var(--faint);box-shadow:0 0 0 4px var(--hover)}
+.page-section.trail .record-row:first-child::before{background:var(--red)}
+.page-section.trail .record-row:not(:last-child)::after{content:"";position:absolute;left:4px;top:22px;bottom:-2px;width:1px;background:var(--edge)}
+.page-section.trail .record-row strong{font-weight:550}
 .dossier-note p{font-size:var(--t-base)}
 
 @container workspace (max-width:72rem){.dossier-masthead{grid-template:"id" "keys" "focus"/minmax(0,1fr)}.order-identity{padding-bottom:18px}.order-identity h1{max-width:none}.dossier-keys{padding:0 32px 24px}.dossier-body{--rail:300px}.item-progress{grid-template-columns:minmax(0,1fr)}.item-balances>div:first-child{padding-left:0;border:0}}
@@ -145,3 +145,4 @@
   .order-toolbar .btn:not(.text-btn,.primary){padding-inline:12px}
 }
 @container workspace (max-width:23rem){.decision-states,.item-counts{grid-template-columns:minmax(0,1fr)}.decision-states>div:nth-child(n){border-left:0;border-top:var(--hair)}.item-balances dt{font-size:var(--t-xs)}}
+.page-section.trail:not(.dossier-section) .record-list.record-list{border:0;padding-top:4px}

@@ -21,7 +21,8 @@ export function quoteList(app) {
       <form id="quote-search" class="catalog-lookup">${searchBox('Pesquisar orçamento',f.q,'N.º, cliente, telefone ou email','form-submit')}<span role="status">${d.total} ${d.total===1?'orçamento':'orçamentos'}</span></form>
       ${filters?button('quote-reset','Limpar filtros','','text-btn'):''}
     </section>` +
-    recordList(d.items,q=>`<button class="record-row quote-row" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
+    (d.items.length?`<div class="list-head quote-grid" aria-hidden="true"><span>Número</span><span>Orçamento e cliente</span><span>${active==='expiring'?'Válido até':'Prazo'}</span><span>Estado</span><span class="is-number">Total</span></div>`:'')+
+    recordList(d.items,q=>`<button class="record-row quote-row quote-grid" data-act="go" data-value="encomendas/orcamentos/${html(q.id)}">
       <span class="quote-key">${icon('FileText',16)}${html(q.number)}</span>
       <span class="record-main"><strong>${html(q.title)}</strong><small>${html(q.customer_name || 'Sem cliente')}</small></span>
       <span class="quote-date">${icon('CalendarDays',15)}${active==='expiring'&&q.valid_until?'Válido até '+html(localDate(q.valid_until)):q.due_date?'Prazo '+html(localDate(q.due_date)):'Sem prazo'}</span>

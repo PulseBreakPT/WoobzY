@@ -12,7 +12,7 @@ export default function AuthLayout({ children }) {
   return (
     <div className="auth" data-testid="auth-page">
       <aside className="auth-brand" aria-label="Sobre o Cais">
-        <p className="auth-logo"><img src="/assets/icone.svg" width="44" height="44" alt="" /><span>Cais<span className="auth-wordmark-caption">Gestão de encomendas</span></span></p>
+        <p className="auth-logo"><img src="/assets/icone.svg" width="52" height="52" alt="" /><span><img className="wordmark" src="/assets/nome-claro.svg" width="78" height="33" alt="Cais" /><span className="auth-wordmark-caption">Gestão de encomendas</span></span></p>
         <div className="auth-message">
           <p className="auth-statement">Do primeiro pedido <b>à última entrega.</b></p>
           <p>Prazos, artigos, pagamentos e equipa na mesma ficha, para decidir depressa o que sai a seguir.</p>

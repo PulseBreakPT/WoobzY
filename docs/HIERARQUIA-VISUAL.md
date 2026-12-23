@@ -30,6 +30,11 @@ no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
   (`--deck`), em tema claro e escuro; o trabalho assenta numa folha encostada a ela.
   `pageHeading` recebe os separadores ou os números da página em `rail`, e a
   ilustração do módulo vem de `styles/scenes` através de `data-scene`.
+- **Marca.** O símbolo é um «C» isométrico, o cais, com uma encomenda amarela atracada;
+  o ponto do «i» repete o cubo. `icone.svg` é o símbolo, `nome-claro.svg` e
+  `nome-escuro.svg` o nome sobre fundo escuro e claro. Não se recolorem nem se deformam.
+- **Tabelas.** Listas com colunas comparáveis usam `.list-head` com a mesma grelha das
+  linhas; abaixo de 62rem o cabeçalho sai e cada linha passa a cartão.
 - **Separadores e consulta.** Há um só tipo de separador (`.flow-tabs`) e uma só barra
   de consulta: pesquisa, filtros e contagem na mesma linha.
 - **Tratamento.** Os textos dirigem-se à pessoa por «você» implícito: «Escolha», «Indique».

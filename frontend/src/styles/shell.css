@@ -6,10 +6,9 @@ main>*{min-width:0}
 
 .sidebar{position:fixed;inset:0 auto 0 0;z-index:6;display:flex;flex-direction:column;width:var(--side);overflow-y:auto;scrollbar-width:none;background:var(--deck);color:var(--on-carbon)}
 .brand{flex:none;display:flex;align-items:center;gap:12px;min-height:var(--top);padding:14px 20px}
-.brand img:not(.brand-logo){width:34px;height:34px;border-radius:9px}
+.brand img:not(.brand-logo,.wordmark){width:36px;height:36px}
 .brand .brand-logo{max-width:150px;max-height:40px;padding:4px;border-radius:var(--r-sm);background:#fff}
-.demo-wordmark{font:800 1.5rem/1 var(--big);letter-spacing:-.055em;color:inherit}
-.brand-mark{border-radius:var(--r-md);background:var(--red);color:#fff}
+.wordmark{display:block;width:auto;height:26px;margin-top:-5px}
 .brand-name{min-width:0;font:700 var(--t-base)/1.25 var(--big);letter-spacing:-.015em}
 .brand-name small{display:block;font:400 var(--t-xs)/1.4 var(--body);letter-spacing:0;color:var(--on-carbon-muted)}
 .links{flex:1;display:flex;flex-direction:column;gap:22px;padding:14px 12px calc(16px + env(safe-area-inset-bottom))}
@@ -70,7 +69,7 @@ main>*{min-width:0}
 
 @media (min-width:1001px){
   .collapsed.workspace{--side:72px}
-  .collapsed .sidebar :is(.nav-link span,.nav-link b,.section-label,.brand-name,.demo-wordmark),.collapsed .theme-toggle::after{display:none}
+  .collapsed .sidebar :is(.nav-link span,.nav-link b,.section-label,.brand-name,.wordmark),.collapsed .theme-toggle::after{display:none}
   .collapsed .brand,.collapsed .btn.nav-link,.collapsed .nav-link{justify-content:center;padding-inline:0}
   .collapsed .nav-link{font-size:0;gap:0}
   .collapsed .group+.group:not(.utility){padding-top:14px;border-top:1px solid var(--carbon-3)}
@@ -82,7 +81,7 @@ main>*{min-width:0}
   .workspace-main{margin-left:0}
   main{padding-top:14px}
   .mobile-home{display:flex;align-items:center;gap:10px;min-width:0;min-height:var(--tap)}
-  .mobile-home img:not(.brand-logo){width:32px;height:32px;border-radius:8px}
+  .mobile-home img:not(.brand-logo,.wordmark){width:32px;height:32px}
   .mobile-home .brand-logo{max-width:120px;max-height:34px}
   .mobile-home .brand-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .mobile-home .brand-name small{display:none}
@@ -108,7 +107,7 @@ main>*{min-width:0}
   .profile{padding:4px}
   .profile .avatar{width:34px;height:34px}
 }
-@media (max-width:420px){.reading-toggle{min-width:36px}.mobile-home .demo-wordmark{display:none}.demo-badge{max-width:92px;white-space:normal;line-height:1.15}}
+@media (max-width:420px){.reading-toggle{min-width:36px}.mobile-home .wordmark{display:none}.demo-badge{max-width:92px;white-space:normal;line-height:1.15}}
 @media (max-width:340px){.demo-badge .icon{display:none}.tools :is(.reading-toggle,.search){min-width:34px;width:34px}}
 @media (max-height:480px){.topbar{position:static}:root{--top:52px}}
 @container workspace (max-width:23rem){

@@ -1,3 +1,4 @@
+import {settleDossier} from './dossier-layout.js';
 import {discardGuard} from './discard-guard.js';
 import {parseWorkspaceHash} from './workspace-route.js';
 // Controlador: sessão, rotas, diálogo partilhado, avisos e encaminhamento de eventos para as páginas.
@@ -85,6 +86,7 @@ export function mountApp(host, bridge) {
       const body = app.ui.error ? `<section class="card">${empty('TriangleAlert','Não foi possível carregar',app.ui.error,button('retry','Tentar novamente','RotateCcw','secondary'))}</section>` :
         app.ui.loading && !page.ready?.(app) ? loading() : page.view(app);
       host.innerHTML = shell(app, body);
+      settleDossier(host.querySelector('.dossier-body'));
       // Em ecrãs estreitos os separadores deslizam: o atual fica sempre à vista.
       const rail = host.querySelector('.flow-tabs'), tab = rail?.querySelector('[aria-current=page],[aria-pressed=true]');
       if (tab && tab.offsetLeft + tab.offsetWidth > rail.clientWidth) rail.scrollLeft = tab.offsetLeft - (rail.clientWidth - tab.offsetWidth) / 2;
@@ -225,7 +227,7 @@ export function mountApp(host, bridge) {
   function setTheme(theme) {
     app.ui.theme = theme;
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name=theme-color]').content = theme==='dark' ? '#232122' : '#ffffff';
+    document.querySelector('meta[name=theme-color]').content = theme==='dark' ? '#1b1819' : '#1f1b1c';
     store(THEME_KEY, theme);
   }
 
@@ -382,7 +384,7 @@ export function mountApp(host, bridge) {
     } catch (error) {
       if (!alive) return;
       bootClose();
-      host.innerHTML = `<div class="boot-error" role="alert" data-testid="boot-error"><img src="/assets/icone.svg" width="56" height="56" alt=""><h1>Não foi possível abrir o Cais</h1><p>${html(error.message || 'Verifique a ligação à internet e tente de novo.')}</p>
+      host.innerHTML = `<div class="boot-error" role="alert" data-testid="boot-error"><p class="lockup"><img src="/assets/icone.svg" width="52" height="52" alt=""><img src="/assets/nome-claro.svg" width="90" height="38" alt=""></p><h1>Não foi possível abrir o Cais</h1><p>${html(error.message || 'Verifique a ligação à internet e tente de novo.')}</p>
         <div>${app.demo && error.status === 401 ? button('demo-reset','Repor exemplos','RotateCcw','primary') : ''}
         <button type="button" class="btn secondary" data-testid="boot-retry" onclick="location.reload()">Tentar novamente</button></div></div>`;
     }

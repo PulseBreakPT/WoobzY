@@ -40,10 +40,10 @@ function sideMenu(app) {
     </nav>`;
 }
 function brand(app) {
-  if (app.demo) return '<img src="/assets/icone.svg" width="36" height="36" alt=""><b class="demo-wordmark">Cais</b>';
+  if (app.demo) return '<img src="/assets/icone.svg" width="36" height="36" alt=""><img class="wordmark" src="/assets/nome-claro.svg" width="62" height="26" alt="Cais">';
   const name = app.session.tenant.name;
   return app.logo ? `<img class="brand-logo" src="${app.logo}" alt="${html(name)}">` :
-    `<span class="brand-mark" aria-hidden="true">${html(initials(name))}</span><span class="brand-name">${html(name)}<small>Cais · Gestão de encomendas</small></span>`;
+    `<img src="/assets/icone.svg" width="36" height="36" alt=""><span class="brand-name">${html(name)}<small>Cais · Gestão de encomendas</small></span>`;
 }
 export function mobileBar(app) {
   const items = [['inicio','Painel','LayoutGrid'],['encomendas','Encomendas','Package'],['add'],['clientes','Clientes','Contact'],['menu','Menu','Menu']];

@@ -27,7 +27,7 @@
 .order-book{overflow:hidden;border:var(--line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--lift)}
 .order-book:has(>.empty){box-shadow:none}
 .book-head,.order-line{--cols:172px minmax(0,1.4fr) minmax(176px,.7fr) minmax(170px,.8fr) 92px 16px;display:grid;grid-template-columns:var(--cols);column-gap:20px;padding-inline:var(--pad)}
-.book-head,.directory-table-head,.stock-head{padding-block:13px;border-bottom:var(--line);background:var(--inset);font:700 var(--t-sm)/1.4 var(--big);letter-spacing:-.005em;color:var(--muted)}
+.book-head,.directory-table-head,.stock-head,.list-head{padding-block:13px;border-bottom:var(--line);background:var(--inset);font:700 var(--t-sm)/1.4 var(--big);letter-spacing:-.005em;color:var(--muted)}
 .book-head>:nth-child(5){text-align:right}
 .order-book .record-list{border:0;border-radius:0;box-shadow:none}
 .order-entry{border-bottom:var(--hair)}

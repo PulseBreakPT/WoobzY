@@ -222,7 +222,7 @@ export function orderDetail(app) {
   const context = advanced || decision || notes || tasks || values || moves ? `<div class="dossier-side" id="context" tabindex="-1">${advanced}${decision}${values}${tasks}${moves}${notes}</div>` : '';
   const stages = {
     items:articles, shipments:shipmentSection(app), payments:paymentSection(app,{showSummary:false,compactLedger:true}), context, attachments,
-    history:`<section class="page-section dossier-section" tabindex="-1" id="history">
+    history:`<section class="page-section dossier-section trail" tabindex="-1" id="history">
       <div class="section-heading"><h2>Histórico</h2><span class="dossier-section-count">${events.length} ${events.length===1?'registo':'registos'}</span>${attemptButton || ''}</div>
       ${order.can_edit && app.can('order:note') ? form('order-note', textarea('text', 'Nova nota', '', 600).replace('rows="3"','rows="2" placeholder="O que aconteceu, com quem falou, o que ficou combinado…"') + ((app.members || []).length>1 ? select('mention','Avisar alguém',[['','Só quem acompanha'],...app.members.filter(m=>m.user_id!==app.session.user?.user_id).map(m=>[m.user_id,m.name])],'') : ''), 'Adicionar nota') : ''}
       ${recordList(events, event => `<div class="record-row" data-testid="order-event-${html(event.id)}"><span><strong class="preserve-lines">${html(event.text)}</strong><small>${html(event.user_name)} · ${dateTime(event.at)}</small></span></div>`, 'alterações')}
