@@ -4,7 +4,7 @@ import {badge, button, field, html, icon, select} from '../ui.js';
 import {dateTime, orderClient, quantity} from '../model.js';
 import {contactLinks} from '../contact.js';
 import {cameraAvailable, openScanner} from '../scanner.js';
-import {productByCode, searchProducts} from './order-item-table.js';
+import {findByCode, productByCode, searchProducts} from './order-item-table.js';
 import {form, textarea, textField} from './shared.js';
 import {cents, day, decimal, euro, facts, note, readRepeat, repeat} from './kit.js';
 import {shrinkPhoto} from './shipments.js';
@@ -58,7 +58,7 @@ export const detailList = item => (item.details || []).length ? `<dl class="made
 export function checkState(lines, counted) {
   return lines.map(l => { const got = counted[l.line_id]?.qty || 0; return {...l,got,left:Math.round((l.qty - got) * 1000) / 1000}; });
 }
-const checkable = (s, items) => { return s.lines.filter(l => { const i = items.find(x => x.line_id === l.line_id); return !(l.service || l.shipping || i?.service || i?.shipping); }).map(l => ({...l,ean13:l.ean13 || items.find(x => x.line_id === l.line_id)?.ean13 || ''})); };
+const checkable = (s, items) => { return s.lines.filter(l => { const i = items.find(x => x.line_id === l.line_id); return !(l.service || l.shipping || i?.service || i?.shipping); }).map(l => { const i = items.find(x => x.line_id === l.line_id); return {...l,ean13:l.ean13 || i?.ean13 || '',product_id:l.product_id || i?.product_id || ''}; }); };
 function drawCheck(app) {
   const c = app.shipCheck, rows = checkState(c.lines,c.counted), left = rows.filter(r => r.left).length;
   const box = document.getElementById('check-lines');
@@ -66,15 +66,21 @@ function drawCheck(app) {
   const save = document.querySelector('[data-testid=check-save-submit]');
   if (save) save.disabled = Boolean(left);
 }
-function countOne(app, code) {
-  const c = app.shipCheck, value = String(code).replace(/\s/g,''), hits = c.lines.filter(l => l.ean13 && l.ean13 === value || l.sku && l.sku.toLowerCase() === value.toLowerCase());
+async function countOne(app, code) {
+  const c = app.shipCheck, value = String(code).replace(/\s/g,'');
+  let hits = c.lines.filter(l => l.ean13 && l.ean13 === value || l.sku && l.sku.toLowerCase() === value.toLowerCase());
+  // Pode ser outro EAN do mesmo artigo: a embalagem mudou, o artigo é o mesmo.
+  if (!hits.length && app.can('catalog:read')) {
+    const same = await app.lookup('products').then(all => findByCode(all,value)).catch(() => []);
+    hits = c.lines.filter(l => l.product_id && same.some(p => p.id === l.product_id));
+  }
   if (!hits.length) return {ok:false,title:'Não pertence a esta entrega',detail:value};
   const line = hits.find(l => (c.counted[l.line_id]?.qty || 0) < l.qty);
   if (!line) return {ok:false,title:`${hits[0].name}: já está completo`,detail:'Há uma unidade a mais.'};
   const row = c.counted[line.line_id] ||= {qty:0,manual:false};
   row.qty = Math.min(line.qty,Math.round((row.qty + 1) * 1000) / 1000);
   drawCheck(app);
-  return {ok:true,title:line.name,detail:`${quantity(row.qty)} de ${quantity(line.qty)}`};
+  return {ok:true,title:line.name,detail:`${quantity(row.qty)} de ${quantity(line.qty)}${new Set(hits.map(l => l.product_id || l.name)).size > 1 ? '. Há outro artigo com este código: confirme qual é.' : ''}`};
 }
 export async function openCheck(app, shipment) {
   const {order:source} = await api('/orders/' + encodeURIComponent(shipment.order_id)), lines = checkable(shipment,source.items);
@@ -141,7 +147,7 @@ export const clientOrderActions = {
   },
   'plan-remove': async app => { await send(app,'plan',{parts:[]},'PUT'); await done(app,'A encomenda volta ao prazo normal de pagamento.'); },
   'order-voucher'(app) { app.pop('Usar vale',form('order-voucher-save',facts([['Falta pagar',euro(order(app).payment.outstanding_cents),'amber']]) + field('code','Código do vale','','required maxlength="12" minlength="8" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345"') + '<p class="field-help">Usa o saldo até ao valor em falta. O que sobrar fica no vale.</p>','Usar vale')); },
-  'check-camera': app => openScanner({title:'Conferir artigos',onClose:() => drawCheck(app),onCode:code => { const r = countOne(app,code); mark(app,r); return r; }}),
+  'check-camera': app => openScanner({title:'Conferir artigos',onClose:() => drawCheck(app),onCode:async code => { const r = await countOne(app,code); mark(app,r); return r; }}),
   'check-manual'(app,el) { const c = app.shipCheck, line = c.lines.find(l => l.line_id === el.dataset.id); c.counted[line.line_id] = {qty:line.qty,manual:true}; drawCheck(app); mark(app,{ok:true},`${line.name}: contado à mão.`); document.getElementById('check-q')?.focus(); }
 };
 const planRows = rows => repeat('parts','Prestações',[{key:'due',label:'Data',type:'date'},{key:'amount_cents',label:'Valor (€)',type:'money'}],rows,{add:'Adicionar prestação',limit:36,help:'A soma tem de dar o valor em falta. O que o cliente pagar abate primeiro a prestação mais antiga.'});
@@ -188,7 +194,7 @@ export const clientOrderForms = {
     await send(app,'plan',{parts},'PUT'); await done(app,'Prestações combinadas.');
   },
   async 'order-voucher-save'(app,el,data) { const r = await send(app,'voucher',{code:data.code}); await done(app,`Vale usado: ${euro(r.amount_cents)}.`); },
-  'check-code'(app,el,data) { if (data.q.trim()) mark(app,countOne(app,data.q)); el.elements.q.value = ''; el.elements.q.focus(); },
+  async 'check-code'(app,el,data) { el.elements.q.value = ''; el.elements.q.focus(); if (data.q.trim()) mark(app,await countOne(app,data.q)); },
   async 'check-save'(app) {
     const {shipment,counted} = app.shipCheck;
     await api(`/shipments/${encodeURIComponent(shipment.id)}/check`,{method:'POST',body:{scans:Object.entries(counted).map(([line_id,r]) => ({line_id,qty:r.qty,manual:r.manual})),expected_updated_at:shipment.updated_at}});

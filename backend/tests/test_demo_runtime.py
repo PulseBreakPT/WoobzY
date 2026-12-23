@@ -675,6 +675,26 @@ def run(root):
     assert a.send("/customers/batch","POST",{"request_id":"lote-de-teste-0003","items":[{"name":"Ana Sousa","first_name":"Ana","last_name":"Sousa","is_company":False,"tax_id":"PT 123 456 789"}]})["created"]==1
     same=a.send("/customers/batch","POST",{"request_id":"lote-de-teste-0004","items":[{"name":"A. Sousa","tax_id":"123456789"}]})
     assert same["duplicates"][0]["field"]=="NIF"
+    # O mesmo EAN em dois artigos só quando a pessoa o escolhe; um artigo pode ter vários EAN.
+    twin={"name":"Verniz mate","ean13":"4006381333931","share_ean":True,"codes":["5601234567892","4006381333931"]}
+    assert a.send("/products/batch","POST",{"request_id":"lote-de-teste-0003","items":[twin]})=={"created":1,"duplicates":[]}
+    found=a.send("/product-lookup?ean13=4006381333931")["matches"]
+    assert {row["name"] for row in found}=={"Verniz","Verniz mate"}
+    mate=next(row for row in found if row["name"]=="Verniz mate")
+    assert mate["codes"]==["5601234567892"], "the main code is not repeated"
+    varnish=next(row for row in found if row["name"]=="Verniz")
+    a.send(f"/products/{varnish['id']}/codes","POST",{"code":"5601234567893"},error=422)
+    for _ in range(2):
+        assert a.send(f"/products/{varnish['id']}/codes","POST",{"code":"3571211524373"})["codes"]==["3571211524373"]
+    assert [row["name"] for row in a.send("/product-lookup?ean13=3571211524373")["matches"]]==["Verniz"]
+    assert a.send("/products?q=3571211524373")["total"]==1
+    clash=a.send("/products/batch","POST",{"request_id":"lote-de-teste-0004","items":[{"name":"Novo","ean13":"3571211524373"}]})
+    assert clash["duplicates"][0]["field"]=="EAN" and clash["duplicates"][0]["name"]=="Verniz"
+    kept=a.send("/products/"+varnish["id"],"PUT",{"name":"Verniz brilhante","price":9.5,"check_duplicates":True})
+    assert kept["codes"]==["3571211524373"] and "3571211524373" in str(a.send("/products?q=3571211524373")["items"])
+    assert a.send("/products/"+varnish["id"],"PUT",{"name":"Verniz","price":9.5,"codes":[]})["codes"]==[]
+    assert not a.send("/products?q=3571211524373")["items"]
+    a.send("/products/"+mate["id"],"DELETE")
     service=a.send("/products?type=service")["items"]
     assert [row["name"] for row in service]==["Impressão personalizada em caixas","Montagem"]
     code=service[1]["ean13"]

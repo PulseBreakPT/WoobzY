@@ -1,7 +1,9 @@
 import {api, ApiError} from '../api.js';
 import {blankChoice, errorBox} from './shared.js';
 import {validEan13} from './order-ean-reader.js';
-import {numberText, parseDecimal} from './order-item-table.js';
+import {codesOf, findByCode, numberText, parseDecimal, productsByCode} from './order-item-table.js';
+import {linkCode, productFacts} from './ean-link.js';
+import {cameraAvailable, openScanner} from '../scanner.js';
 import {fold} from '../model.js';
 import {button, glyph, html, icon, select, submit} from '../ui.js';
 
@@ -21,7 +23,7 @@ const NAME_ALIAS = /^(nome|designacao|descricao|artigo|produto|servico|empresa|c
 
 // O que muda entre registos: as colunas. O comportamento da tabela é sempre o mesmo.
 export const TABLES = {
-  produtos: {kind:'products',one:'produto',many:'produtos',hint:'Leia o EAN ou escreva a designação. Sem EAN, é criado um código interno. Também pode colar linhas do Excel.',supplier:true,
+  produtos: {kind:'products',one:'produto',many:'produtos',hint:'Leia o EAN ou escreva a designação. Sem EAN, é criado um código interno.',supplier:true,
     columns:[text('ean13','EAN',13,{width:164,mode:'numeric',placeholder:'EAN',alias:/^(ean|ean ?13|codigo|codigo de barras)$/}),name('Designação','Nome do artigo'),sku,unit('un'),price]},
   servicos: {kind:'products',type:'service',one:'serviço',many:'serviços',hint:'Cada serviço também tem um EAN: se ficar em branco, é criado um código interno. Também pode colar linhas do Excel.',
     columns:[text('ean13','EAN',13,{width:164,mode:'numeric',placeholder:'Automático',alias:/^(ean|ean ?13|codigo|codigo de barras)$/}),name('Designação','Nome do serviço'),sku,unit('hora'),price]},
@@ -58,13 +60,14 @@ export function entryIssue(page,row) {
   return null;
 }
 function identity(page,row) {
-  const type = TABLES[page].kind === 'products' ? [['EAN',validEan13(row.ean13 || '') ? row.ean13 : ''],['referência',fold(row.sku)],['designação',(row.type || TABLES[page].type || 'product') + ':' + fold(row.name)]]
+  const type = TABLES[page].kind === 'products' ? [...codesOf(row).filter(validEan13).map(code => ['EAN',code]),['referência',fold(row.sku)],['designação',(row.type || TABLES[page].type || 'product') + ':' + fold(row.name)]]
     : [['NIF',taxId(row.tax_id)],['email',fold(row.email)],['telefone',digits(row.phone).length >= 9 ? digits(row.phone).slice(-9) : ''],['nome',fold(row.name)]];
   return type.filter(([,value]) => value && !value.endsWith(':')).map(entry => entry.join('|'));
 }
 // Reconhece o mesmo registo apesar de diferenças de escrita, no que já existe e nas linhas acima.
 export function duplicateOf(page,row,rows,existing) {
-  const keys = identity(page,row);
+  // Depois de escolher «mesmo EAN», o código deixa de contar como repetição nesta linha.
+  const keys = identity(page,row).filter(key => !(row.share_ean && key.startsWith('EAN|')));
   if (!keys.length) return null;
   const above = rows.slice(0,rows.indexOf(row));
   for (const key of keys) {
@@ -81,7 +84,7 @@ export function entryPayload(page,row,supplier = '') {
   const body = Object.fromEntries(table.columns.map(column => [column.key,value(column.key)]));
   body.notes = value('notes');
   if (table.kind === 'products') for (const key of ['category','cost','duration_min','min_stock']) if (value(key)) body[key] = value(key);
-  if (table.kind === 'products') return {...body,type:table.type || 'product',price:Number(row.price || 0),supplier_id:table.supplier ? row.supplier_id || supplier || null : null};
+  if (table.kind === 'products') return {...body,type:table.type || 'product',price:Number(row.price || 0),supplier_id:table.supplier ? row.supplier_id || supplier || null : null,...(row.share_ean ? {share_ean:true} : {})};
   body.address = value('address');
   body.name = body.name.replace(/\s+/g,' ');
   if (page === 'clientes') {
@@ -118,7 +121,7 @@ export function parseEntries(page,source) {
 }
 
 const cell = (column,row) => `<td class="${column.main ? 'cell-name' : `cell-field is-${column.key}`}${column.number ? ' cell-number' : ''}" data-label="${column.label}"><input name="entry_${row.key}_${column.key}" value="${html(column.number ? numberText(row[column.key] ?? '',true) : row[column.key] ?? '')}"
-  aria-label="${column.label}" data-cell="${column.key}" data-testid="entry-${row.key}-${column.key}" maxlength="${column.max}" autocomplete="off" ${column.mode ? `inputmode="${column.mode}"` : ''} placeholder="${html(column.placeholder || '')}">${column.main ? '<div class="row-note" data-row-note></div>' : ''}</td>`;
+  aria-label="${column.label}" data-cell="${column.key}" data-testid="entry-${row.key}-${column.key}" maxlength="${column.max}" autocomplete="off" ${column.mode ? `inputmode="${column.mode}"` : ''} placeholder="${html(column.placeholder || '')}">${column.main ? '<div class="row-note" data-row-note></div><div class="row-choices" data-row-choices></div>' : ''}</td>`;
 export function entryRow(page,row) {
   return `<tbody class="order-row" data-item="${row.key}" data-testid="entry-${row.key}"><tr>${TABLES[page].columns.map(column => cell(column,row)).join('')}
     <td class="cell-actions">${glyph('entry-more','Mais dados','ChevronDown','','',row.key)}${glyph('entry-remove','Remover linha','Trash2','','',row.key)}</td></tr></tbody>`;
@@ -149,7 +152,7 @@ export function entriesView(w) {
   const table = TABLES[w.page];
   return `<form id="catalog-batch" data-guard novalidate data-testid="catalog-batch"><div class="order-sheet">
       ${table.supplier && w.suppliers.length ? `<div class="entry-common">${select('entry_supplier','Fornecedor destes produtos',blankChoice(w.suppliers,'Sem fornecedor'),w.supplier,'data-change="entry-supplier"')}</div>` : ''}
-      <section class="order-lines" aria-label="${table.many}"><div class="order-lines-head"><p>${table.hint}</p></div>
+      <section class="order-lines" aria-label="${table.many}"><div class="order-lines-head${table.kind === 'products' ? ' has-camera' : ''}"><p>${table.hint}</p>${table.kind === 'products' && cameraAvailable() ? button('entry-scan','Ler EAN com a câmara','ScanBarcode','secondary') : ''}</div>
         <div class="order-table-frame"><table class="order-table entry-table is-${w.page}" id="entry-table" style="--fields:${table.columns.length - 1}"><thead><tr>${table.columns.map(column => `<th scope="col" ${column.width ? `style="width:${column.width}px"` : ''} ${column.number ? 'class="cell-number"' : ''}>${column.label}</th>`).join('')}<th scope="col" style="width:92px"><span class="sr-only">Ações</span></th></tr></thead>
           ${w.rows.map(row => entryRow(w.page,row)).join('')}</table></div></section>
       <div class="order-notices" id="entry-notices" aria-live="polite">${entryNotice(w)}</div>
@@ -165,6 +168,14 @@ function focusCell(row,key) {
   if (!input) return;
   input.focus({preventScroll:true}); input.scrollIntoView({block:'nearest'}); input.select?.();
 }
+// O que se pode fazer com um EAN: já existe (ver, repetir de propósito) ou é novo (pode ser outro código de um artigo antigo).
+function codeChoices(w,row,found) {
+  if (TABLES[w.page].kind !== 'products' || !validEan13(row.ean13 || '')) return '';
+  const link = !w.canLink ? '' : button('entry-link','Associar a outro artigo','Link','text-btn',row.key), same = productsByCode(w.existing,row.ean13);
+  if (row.share_ean) return `<span class="shared-code">${icon('Copy',16)}Mesmo EAN de ${html(same.map(p => p.name).join(', ') || 'outro artigo')}</span>`;
+  if (found?.field === 'EAN') return (same.length && w.canLink ? button('entry-open','Abrir ficha','ArrowUpRight','text-btn',row.key) : '') + button('entry-share','Criar com o mesmo EAN','Copy','text-btn',row.key) + (same.length ? link : '');
+  return found || row.name?.trim() ? '' : link.replace('Associar a outro artigo','Associar a um artigo que já existe');
+}
 function paint(w,row) {
   const body = bodyOf(row);
   if (!body) return;
@@ -177,6 +188,8 @@ function paint(w,row) {
   body.classList.toggle('has-duplicate',Boolean(found));
   body.classList.toggle('is-blank',!filled);
   body.querySelectorAll('[data-cell]').forEach(input => { if (issue?.field === input.dataset.cell) input.setAttribute('aria-invalid','true'); else input.removeAttribute('aria-invalid'); });
+  const choices = body.querySelector('[data-row-choices]'), offered = codeChoices(w,row,found);
+  if (choices.dataset.shown !== offered) { choices.dataset.shown = offered; choices.innerHTML = offered; }
   const target = body.querySelector('[data-row-note]');
   if (target.textContent !== note) target.textContent = note;
 }
@@ -205,9 +218,11 @@ function mount(app) {
   table.addEventListener('input',event => {
     const row = rowOf(w,event.target), key = event.target.dataset?.cell;
     if (!row || !key) return;
+    if (key === 'ean13') row.share_ean = false;
     row[key] = isNumber(key) ? parseDecimal(event.target.value,{price:true}) : key === 'ean13' ? event.target.value.replace(/\s/g,'') : event.target.value;
     if (isEntry(w.page,row)) ensureBlank(w);
     paint(w,row); changed(app);
+    if (key === 'ean13') checkCode(app,row);
   });
   table.addEventListener('change',event => {
     const row = rowOf(w,event.target), key = event.target.dataset?.cell;
@@ -261,12 +276,70 @@ function mount(app) {
     app.toast(`${added} ${added === 1 ? 'linha colada' : 'linhas coladas'}.${left ? ` ${left} não couberam no limite de ${MAX_ROWS}.` : ''}`);
   });
 }
+// Num catálogo grande, o servidor confirma se o código já existe antes de a pessoa preencher o resto.
+async function checkCode(app,row) {
+  const w = app.entries, code = row.ean13;
+  if (w.existing.length < 500 || !validEan13(code || '')) return;
+  const found = await findByCode(w.existing,code).catch(() => []);
+  if (app.entries !== w || row.ean13 !== code) return;
+  found.forEach(p => { if (!w.existing.some(x => x.id === p.id)) w.existing.push(p); });
+  if (found.length) paint(w,row);
+}
+function redraw(app,row) {
+  bodyOf(row).outerHTML = entryRow(app.entries.page,row);
+  paint(app.entries,row);
+}
+function clearRow(app,row) {
+  const w = app.entries;
+  bodyOf(row)?.remove(); w.rows.splice(w.rows.indexOf(row),1);
+  const blank = ensureBlank(w);
+  w.rows.forEach(item => paint(w,item)); changed(app);
+  return blank;
+}
+async function associate(app,code) {
+  const w = app.entries, product = await linkCode({code,products:w.existing});
+  if (!product) return null;
+  app.invalidate('products');
+  const at = w.existing.findIndex(p => p.id === product.id);
+  if (at < 0) w.existing.push(product); else w.existing[at] = product;
+  await app.reload();
+  app.toast(`${code} associado a ${product.name}.`);
+  return product;
+}
+function scanEntries(app) {
+  const w = app.entries, put = (code,values = {}) => {
+    const row = ensureBlank(w);
+    if (!row) return {ok:false,title:'A tabela está cheia',detail:`São ${MAX_ROWS} linhas no máximo.`};
+    Object.assign(row,{ean13:code,touched:false,...values});
+    redraw(app,row); ensureBlank(w); changed(app);
+    return {ok:true,title:values.share_ean ? 'Novo artigo com o mesmo EAN' : 'EAN novo',detail:`${code} · linha ${w.rows.indexOf(row) + 1}. Falta a designação.`};
+  };
+  return openScanner({title:'Ler EAN para criar',hint:'Aponte para o código de barras. Cada código novo abre uma linha.',
+    onClose:() => {
+      if (app.entries !== w || !root()) return;
+      const next = w.rows.find(row => row.ean13 && !row.name?.trim());
+      if (next) focusCell(next,'name');
+    },
+    onCode:async code => {
+      const line = w.rows.findIndex(row => row.ean13 === code), same = await findByCode(w.existing,code).catch(() => []);
+      same.forEach(p => { if (!w.existing.some(x => x.id === p.id)) w.existing.push(p); });
+      if (line >= 0) return {ok:false,title:'Já está nesta lista',detail:`${code} · linha ${line + 1}${w.rows[line].name?.trim() ? ` · ${w.rows[line].name.trim()}` : ''}`,
+        choices:[{label:'Criar outro artigo com este EAN',run:() => put(code,{share_ean:true})}]};
+      const link = !w.canLink ? [] : [{label:same.length ? 'Associar também a outro artigo' : 'Associar a um artigo que já existe',detail:'O artigo passa a ter mais este EAN',run:async () => {
+        const product = await associate(app,code);
+        return product && {ok:true,title:'EAN associado',detail:`${code} · ${product.name}`};
+      }}];
+      if (same.length) return {ok:false,title:`Já existe: ${same.map(p => p.name).join(', ')}`,detail:`${code} · ${productFacts(same[0])}`,
+        choices:[{label:'Criar outro artigo com este EAN',detail:'Ficam dois artigos com o mesmo código',run:() => put(code,{share_ean:true})},...link]};
+      return put(code);
+    }});
+}
 export async function openEntries(app,page) {
   const table = TABLES[page];
   // Quem só pode criar clientes não consulta o catálogo; o servidor confirma os repetidos ao guardar.
   const known = kind => app.can('catalog:read') ? app.lookup(kind) : [];
   const [existing,suppliers] = await Promise.all([known(table.kind),table.supplier ? known('suppliers') : []]);
-  app.entries = {page,existing,suppliers,supplier:'',rows:[newEntry()],duplicates:[],requestId:crypto.randomUUID()};
+  app.entries = {page,existing,suppliers,supplier:'',rows:[newEntry()],duplicates:[],requestId:crypto.randomUUID(),canLink:app.can('catalog:write') && app.can('catalog:read')};
   app.pop(`Novo ${table.one}`,entriesView(app.entries),'order-editor');
   mount(app);
   focusCell(app.entries.rows[0],table.columns[0].key);
@@ -278,6 +351,18 @@ export const entryActions = {
     if (!body) return;
     if (open) open.remove(); else body.insertAdjacentHTML('beforeend',moreRow(app,row));
     el.setAttribute('aria-expanded',String(!open));
+  },
+  'entry-scan': app => scanEntries(app),
+  'entry-share'(app,el) {
+    const row = rowFrom(app,el);
+    if (!row) return;
+    row.share_ean = true; paint(app.entries,row); changed(app); focusCell(row,'name');
+  },
+  async 'entry-link'(app,el) {
+    const row = rowFrom(app,el), w = app.entries;
+    if (!row || !await associate(app,row.ean13) || app.entries !== w || !w.rows.includes(row)) return;
+    if (row.name?.trim()) { paint(w,row); return; }
+    focusCell(clearRow(app,row),'ean13');
   },
   'entry-remove'(app,el) {
     const row = rowFrom(app,el), w = app.entries;

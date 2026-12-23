@@ -144,7 +144,7 @@ class ReadIn(BaseModel):
 
 @router.post("/requests/read")
 async def read_request(body: ReadIn, p: Principal = Depends(require("order:create"))):
-    products = await p.repo("products").find({"discontinued": {"$ne": True}}, projection={"id": 1, "name": 1, "sku": 1, "ean13": 1, "price": 1}, limit=5000)
+    products = await p.repo("products").find({"discontinued": {"$ne": True}}, projection={"id": 1, "name": 1, "sku": 1, "ean13": 1, "codes": 1, "price": 1}, limit=5000)
     habits = set()
     if body.customer_id:
         for order in await p.repo("orders").find({"$and": [p.order_scope(), {"customer_id": body.customer_id}]}, projection={"items.product_id": 1}, limit=200, sort=[("created_at", -1)]):

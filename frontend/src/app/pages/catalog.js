@@ -3,9 +3,12 @@ import {api, download, query} from '../api.js';
 import {button, field, glyph, html, icon, select, createButton, searchBox, pageHeading} from '../ui.js';
 import {changeContactHistoryView,customerContactHistory} from './customer-contact-history.js';
 import {dateTime, fold, initials, money} from '../model.js';
+import {findByCode} from './order-item-table.js';
+import {productFacts} from './ean-link.js';
+import {cameraAvailable, openScanner} from '../scanner.js';
 import {entryActions, entryChanges, openEntries, saveEntries} from './catalog-table.js';
 import {customerSummary, extraFields, extraPayload, mergeForm, priceHistory} from './catalog-fields.js';
-import {buyTabs, cents, moneyField} from './kit.js';
+import {buyTabs, cents, moneyField, repeat, readRepeat} from './kit.js';
 import {customerTools} from './customer-tools.js';
 import {openOrderEditor} from './order-editor.js';
 import {blankChoice, checkbox, form, pager, recordList, textarea, textField} from './shared.js';
@@ -83,6 +86,8 @@ async function editor(app, page, id = '') {
     if (page==='fornecedores') content += `<fieldset><legend>Contacto geral</legend>${textField('contact_person','Nome da pessoa de contacto',row.contact_person,80)}${contactFields(row)}</fieldset>${namedContacts(row,writable,true)}`;
     content += `<div class="form-grid">${textField('tax_id','NIF',row.tax_id,20)}${page==='clientes'&&(row.addresses?.length||row.address) ? '' : textField('address','Morada',row.address,200)}</div>`;
   }
+  if (spec.kind === 'products') content += repeat('x_codes','Outros EAN deste artigo',[{key:'code',label:'EAN',max:13,placeholder:'13 algarismos'}],(row.codes || []).map(code => ({code})),{add:'Adicionar EAN',limit:20,help:'Quando a embalagem muda ou o fornecedor usa outro código. Qualquer um deles encontra este artigo.'})
+    .replace('</fieldset>',(cameraAvailable() && writable ? button('catalog-scan','Ler com a câmara','ScanBarcode','secondary') : '') + '</fieldset>');
   content += extraFields(app,page,row,{suppliers,customers:page==='clientes'?await app.lookup('customers'):[],products:products.filter(p=>p.type!=='service'),categories}) + textarea('notes', 'Notas', row.notes, 1000);
   app.catalogEditor = {page, id,row,version:row.updated_at ?? null};
   if (summary) content = customerSummary(app,row,summary,customerTools(app,row)) + content;
@@ -215,7 +220,7 @@ function makePage(page) {
           ${current.categories?.length ? select('category','<span class="sr-only">Categoria</span>',[['','Todas as categorias'],...current.categories.map(c=>[c,c])],current.category||'','data-change="catalog-filter" aria-label="Categoria"') : ''}
           <span data-testid="catalog-total" role="status">${current.total} ${current.total===1 ? spec.singular : spec.title.toLowerCase()}</span>
         </form>` + (current.items.length ? `<div class="directory-table-head${priced?page==="produtos"?" is-priced has-category":" is-priced":""}" data-testid="catalog-table-heading"><span data-testid="catalog-name-heading">${priced?(page==='servicos'?'Serviço e EAN':'Artigo e EAN'):'Nome e identificação'}</span>${page==='produtos' ? '<span>Categoria</span>' : ''}<span data-testid="catalog-contact-heading">${priced?'Preço por unidade':'Contactos'}</span><span data-testid="catalog-actions-heading">Ações</span></div>` : '') +
-        recordList(current.items, row => { const identification = priced ? [row.ean13,row.sku,page==='produtos' ? '' : row.category,row.variant].filter(Boolean).join(' · ') : row.address || (row.tax_id ? 'NIF '+row.tax_id : ''); return `<div class="record-row catalog-data-row${priced?page==="produtos"?" is-priced has-category":" is-priced":""}" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${priced ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${priced ? icon(page === 'servicos' ? 'Wrench' : 'Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong>${identification ? `<small>${html(identification)}</small>` : ''}</button>${page==='produtos' ? `<span class="catalog-category">${row.category ? html(row.category) : '<span class="sr-only">Sem categoria</span>'}</span>` : ''}${priced ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`; }, spec.title.toLowerCase(), {symbol: spec.icon, searched: Boolean(current.q), action: current.q ? '' : add.replace('data-testid="', 'data-testid="empty-')}) + pager('catalog-page', current.offset, current.total);
+        recordList(current.items, row => { const identification = priced ? [row.ean13 && row.codes?.length ? `${row.ean13} +${row.codes.length} EAN` : row.ean13,row.sku,page==='produtos' ? '' : row.category,row.variant].filter(Boolean).join(' · ') : row.address || (row.tax_id ? 'NIF '+row.tax_id : ''); return `<div class="record-row catalog-data-row${priced?page==="produtos"?" is-priced has-category":" is-priced":""}" data-testid="catalog-row-${html(row.id)}"><span class="record-symbol ${priced ? 'amber' : page === 'fornecedores' ? 'blue' : 'neutral'}">${priced ? icon(page === 'servicos' ? 'Wrench' : 'Box',22) : html(initials(row.name))}</span><button class="record-main" data-act="catalog-edit" data-value="${page}" data-id="${html(row.id)}" data-testid="catalog-edit-${html(row.id)}"><strong>${html(row.name)}</strong>${identification ? `<small>${html(identification)}</small>` : ''}</button>${page==='produtos' ? `<span class="catalog-category">${row.category ? html(row.category) : '<span class="sr-only">Sem categoria</span>'}</span>` : ''}${priced ? `<span class="product-price" data-testid="product-price-${html(row.id)}"><strong>${money(row.price)}</strong><small>por ${html(row.unit || 'unidade')}</small></span>` : `<span class="catalog-contacts">${row.email ? `<a href="mailto:${encodeURIComponent(row.email)}" data-testid="catalog-email-${html(row.id)}">${icon('Mail',14)}<span title="${html(row.email)}">${html(row.email)}</span></a>` : ''}${row.phone ? `<a href="tel:${encodeURIComponent(row.phone)}" data-testid="catalog-phone-${html(row.id)}">${icon('Phone',14)}<span>${html(row.phone)}</span></a>` : ''}</span>`}${rowActions(app,page,row)}</div>`; }, spec.title.toLowerCase(), {symbol: spec.icon, searched: Boolean(current.q), action: current.q ? '' : add.replace('data-testid="', 'data-testid="empty-')}) + pager('catalog-page', current.offset, current.total);
     }
   };
 }
@@ -285,6 +290,36 @@ export default {
         app.pop('Histórico de preços',priceHistory(row,items),'state-dialog');
       },
       'catalog-new': (app, el) => openEntries(app, el.dataset.value),
+      // Na ficha, o código lido entra no EAN principal se estiver vazio; senão, junta-se aos outros.
+      'catalog-scan'(app) {
+        const editing=app.catalogEditor, sheet=document.getElementById('catalog-save');
+        return openScanner({title:'Ler EAN deste artigo',hint:'Aponte para o código de barras da embalagem.',onCode:async code => {
+          const box=sheet.querySelector('[data-repeat="x_codes"]'), inputs=()=>[sheet.elements.ean13,...box.querySelectorAll('[data-repeat-row] input')];
+          if (inputs().some(input=>input.value.trim()===code)) return {ok:false,title:'Este artigo já tem este EAN',detail:code};
+          const put=async () => {
+            let input=inputs().find(item=>!item.value.trim());
+            if (!input) { box.querySelector('[data-act="repeat-add"]').click(); await new Promise(done=>setTimeout(done,30)); input=inputs().at(-1); }
+            if (input.value.trim()) return {ok:false,title:'São 20 EAN no máximo',detail:code};
+            input.value=code; input.dispatchEvent(new Event('input',{bubbles:true}));
+            return {ok:true,title:'EAN lido',detail:`${code}. Guarde a ficha para ficar associado.`,close:true};
+          };
+          const others=(await findByCode(await app.lookup('products'),code)).filter(p=>p.id!==editing.id);
+          if (!others.length) return put();
+          return {ok:false,title:`Já existe: ${others.map(p=>p.name).join(', ')}`,detail:`${code} · ${productFacts(others[0])}`,
+            choices:[{label:'Usar também neste artigo',detail:'Os dois ficam com o mesmo EAN',run:() => { editing.shareEan=true; return put(); }}]};
+        }});
+      },
+      // Do aviso «já existe» na criação para a ficha do artigo.
+      async 'entry-open'(app,el) {
+        const w=app.entries, row=w?.rows.find(item=>String(item.key)===el.dataset.value), found=row && w.existing.find(p=>[p.ean13,...(p.codes||[])].includes(row.ean13));
+        if (!found) return;
+        if (w.rows.some(item=>item!==row && item.name?.trim())) return app.toast('Crie primeiro as outras linhas. A ficha fecha esta tabela.');
+        const page=found.type==='service' ? 'servicos' : 'produtos';
+        app.dismiss();
+        Object.assign(state(app,page),{q:row.ean13,offset:0,archived:false,category:''});
+        await app.go(page); await app.reload();
+        await editor(app,page,found.id);
+      },
       'catalog-edit': (app, el) => editor(app, el.dataset.value, el.dataset.id),
       // Abre a ficha de um artigo a partir de outra página, já com a promoção à vista.
       async 'idle-promo'(app, el) {
@@ -352,6 +387,8 @@ export default {
         const plain=Object.fromEntries(Object.entries(data).filter(([key])=>!key.startsWith('x_')));
         const body=kind==='products' ? {...plain,price:Number(data.price),supplier_id:data.supplier_id||null,type:specs[page].type} : catalogueContactPayload(el,data,kind);
         Object.assign(body,extraPayload(el,data,page));
+        if (kind==='products') body.codes=readRepeat(el,'x_codes',data).map(r=>r.code.replace(/\s/g,'')).filter(Boolean);
+        if (app.catalogEditor.shareEan) body.share_ean=true;
         if (id) body.expected_updated_at=version;
         if (!app.catalogEditor.confirmed) body.check_duplicates=true;
         try {

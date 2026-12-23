@@ -4,7 +4,7 @@ import {badge, button, createButton, empty, field, html, icon, moreActions, page
 import {dateTime, money, quantity} from '../model.js';
 import {checkbox, errorBox, form, recordList, textarea, textField} from './shared.js';
 import {decimal, cents, day, euro, facts, moneyField, note, uid, buyTabs} from './kit.js';
-import {numberText} from './order-item-table.js';
+import {numberText, productsByCode} from './order-item-table.js';
 
 const TONES = {draft:'neutral',sent:'blue',confirmed:'blue',partial:'amber',received:'green',cancelled:'neutral'};
 const KINDS = {damaged:'Danificado',wrong:'Artigo errado',surplus:'A mais',short:'Em falta'};
@@ -160,7 +160,9 @@ export default {
   changes: {'purchase-product'(app,el) {
     const text = el.value.trim().toLowerCase(), d = app.purchaseDraft;
     if (!text) return;
-    const found = d.products.find(p => [p.name,p.sku,p.ean13].some(v => v && v.toLowerCase() === text)) || (list => list.length === 1 ? list[0] : null)(d.products.filter(p => p.name.toLowerCase().includes(text)));
+    const coded = productsByCode(d.products,text);
+    if (coded.length > 1) return app.toast('Vários artigos têm este código. Escreva a designação.');
+    const found = coded[0] || d.products.find(p => p.name.toLowerCase() === text) || (list => list.length === 1 ? list[0] : null)(d.products.filter(p => p.name.toLowerCase().includes(text)));
     if (!found) return app.toast('Artigo não encontrado. Crie-o primeiro no catálogo.');
     el.value = '';
     if (d.lines.some(l => l.id === found.id)) return app.toast('Esse artigo já está na lista.');

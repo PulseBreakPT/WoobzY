@@ -76,23 +76,37 @@ const searchText = text => /^[\d\s]+$/.test(text) ? String(text).replace(/\s/g,'
 export function searchProducts(products, text, limit = 6) {
   const words = searchText(text).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  return products.map(product => ({product,name:fold(product.name),all:fold([product.name,product.sku,product.ean13].filter(Boolean).join(' '))}))
+  return products.map(product => ({product,name:fold(product.name),all:fold([product.name,product.sku,product.ean13,...(product.codes || [])].filter(Boolean).join(' '))}))
     .filter(entry => words.every(word => entry.all.includes(word)))
     .sort((a,b) => (b.product.ean13 || '').startsWith(words[0]) - (a.product.ean13 || '').startsWith(words[0]) || b.name.startsWith(words[0]) - a.name.startsWith(words[0]) || a.name.localeCompare(b.name,'pt'))
     .slice(0,limit).map(entry => entry.product);
 }
-export function productByCode(products, code) {
+export const codesOf = product => [product.ean13,...(product.codes || [])].filter(Boolean);
+// Dois artigos podem ter o mesmo EAN: quem procura recebe todos e, havendo vários, a pessoa escolhe.
+export function productsByCode(products, code) {
   const value = String(code || '').trim();
-  if (!value) return null;
-  const same = validEan13(value) ? products.filter(p => p.ean13 === value) : products.filter(p => p.sku && fold(p.sku) === fold(value));
+  if (!value) return [];
+  return validEan13(value) ? products.filter(p => codesOf(p).includes(value)) : products.filter(p => p.sku && fold(p.sku) === fold(value));
+}
+export function productByCode(products, code) {
+  const same = productsByCode(products,code);
   return same.length === 1 ? same[0] : null;
 }
+// Num catálogo grande só parte está carregada: o servidor diz quem mais tem este EAN.
+export async function findByCode(products, code) {
+  const known = productsByCode(products,code);
+  if (products.length < CATALOG_PAGE || !validEan13(code)) return known;
+  const {matches} = await api('/product-lookup' + query({ean13:code})).catch(error => { if (known.length) return {matches:[]}; throw error; });
+  return [...known,...matches.filter(p => !known.some(k => k.id === p.id))];
+}
+export const sharedCode = (products, run) => ({ok:false,title:'Vários artigos com este EAN',detail:'Escolha o que tem na mão.',
+  choices:products.slice(0,8).map(p => ({label:p.name,detail:[p.sku,p.variant,money(p.price)].filter(Boolean).join(' · '),run:() => run(p)}))});
 // O mesmo artigo lido duas vezes soma na linha que já existe.
 export function matchingRow(rows, row, product) {
   // Dois artigos por medida raramente são iguais: cada um fica na sua linha.
   if (product.questions?.length) return null;
   return rows.find(other => other !== row && isFilled(other) &&
-    (product.id && other.product_id === product.id || product.ean13 && other.ean13 === product.ean13) &&
+    (product.id && other.product_id ? other.product_id === product.id : product.ean13 && codesOf(product).includes(other.ean13)) &&
     (!product.supplier_id || !other.supplier_id || other.supplier_id === product.supplier_id)) || null;
 }
 
@@ -312,7 +326,7 @@ function marked(value, words) {
 function productOptions(app, products, typed, id) {
   const words = (/^[\d\s]+$/.test(typed) ? typed.replace(/\s/g,'') : typed.toLowerCase().trim()).split(/\s+/);
   return products.map((p,index) => `<div class="ui-select-option" role="option" id="${id}-${index}" data-product="${index}" data-testid="${id}-${index}" aria-selected="false">
-    <span><strong>${marked(p.name,words)}</strong><small>${[p.ean13,p.sku].filter(Boolean).map(value => marked(value,words)).join(' · ')}</small></span><b>${money(priced(app,p,1).price)}</b></div>`).join('');
+    <span><strong>${marked(p.name,words)}</strong><small>${[p.ean13,...(p.codes || []).filter(code => words[0].length > 3 && code.includes(words[0])),p.sku].filter(Boolean).map(value => marked(value,words)).join(' · ')}</small></span><b>${money(priced(app,p,1).price)}</b></div>`).join('');
 }
 let menu = null;
 function closeMenu() {
@@ -419,16 +433,25 @@ export function mountTable(app, changed) {
   async function resolveCode(row) {
     const code = row.ean13;
     if (!code || row.product_id && w.products.find(p => p.id === row.product_id)?.ean13 === code) return false;
-    const known = productByCode(w.products,code);
-    if (known) { pick(row,known); return true; }
+    const local = productsByCode(w.products,code), large = w.products.length >= CATALOG_PAGE;
+    const several = products => {
+      products.forEach(p => { if (!w.products.some(x => x.id === p.id)) w.products.push(p); });
+      row.note = `${products.length} artigos com este EAN. Escolha o certo.`; paint(app,row);
+      const input = inputOf(row,'ean13');
+      if (input) openMenu(app,input,products);
+      return true;
+    };
+    if (!large && local.length === 1) { pick(row,local[0]); return true; }
+    if (!large && local.length) return several(local);
     if (!validEan13(code)) return false;
-    if (w.products.length >= CATALOG_PAGE) {
+    if (large) {
       row.pending = true; row.note = 'A procurar no catálogo…'; paint(app,row);
       try {
-        const {matches} = await api('/product-lookup' + query({ean13:code}));
+        const matches = await findByCode(w.products,code);
         if (!live(row) || row.ean13 !== code) return true;
         row.note = '';
         if (matches.length === 1) { pick(row,matches[0],row.advance); return true; }
+        if (matches.length) return several(matches);
       } catch { if (!live(row)) return true; }
       finally { row.pending = false; row.advance = false; }
     }
@@ -504,8 +527,10 @@ export function mountTable(app, changed) {
       if (menu?.active >= 0) return pick(row,menu.products[menu.active]);
       if (row.pending) { row.advance = true; return; }
       if (!row.ean13) return;
-      const known = productByCode(w.products,row.ean13);
+      const same = productsByCode(w.products,row.ean13), known = same.length === 1 ? same[0] : null;
       if (known && row.product_id !== known.id) return pick(row,known);
+      // Um leitor envia Enter logo a seguir ao código: com vários artigos, a escolha é da pessoa.
+      if (same.length > 1 && !row.product_id) { if (!menu) openMenu(app,input,same); return; }
       if (menu?.products.length === 1) return pick(row,menu.products[0]);
       if (!validEan13(row.ean13)) { row.touched = true; paint(app,row); input.select(); return; }
       return focusCell(row,row.name.trim() ? 'qty' : 'name');

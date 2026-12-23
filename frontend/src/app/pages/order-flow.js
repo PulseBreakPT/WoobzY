@@ -4,6 +4,7 @@ import {badge, button, field, glyph, html, icon, select} from '../ui.js';
 import {dateTime, quantity, orderClient, orderGoods} from '../model.js';
 import {checkbox, form, recordList, textarea, textField} from './shared.js';
 import {clientNotices} from './order-client.js';
+import {productsByCode} from './order-item-table.js';
 import {cents, day, euro, facts, moneyField, note, quantityLines, readQuantities, uid} from './kit.js';
 
 export const DESTINATIONS = [['stock','Ficam em stock'],['supplier','Voltam ao fornecedor'],['loss','São perda']];
@@ -117,7 +118,9 @@ export const flowChanges = {
   'flow-exchange'(app,el) {
     const text = el.value.trim().toLowerCase(), all = app.flow.products, near = text ? all.filter(p => p.name.toLowerCase().includes(text)) : [];
     if (!text) return;
-    const found = all.find(p => [p.name,p.sku,p.ean13].some(v => v && v.toLowerCase() === text)) || (near.length === 1 ? near[0] : null);
+    const coded = productsByCode(all,text);
+    if (coded.length > 1) return app.toast('Vários artigos têm este código. Escreva a designação.');
+    const found = coded[0] || all.find(p => p.name.toLowerCase() === text) || (near.length === 1 ? near[0] : null);
     if (!found) return app.toast('Artigo não encontrado no catálogo.');
     el.value = '';
     if (!app.flow.exchange.some(l => l.id === found.id)) app.flow.exchange.push({id:found.id,name:found.name,price:Number(found.price) || 0,sku:found.sku || '',ean13:found.ean13 || '',supplier_id:found.supplier_id || null,qty:'1'});

@@ -36,19 +36,21 @@ function beep(good) {
     tone.connect(gain).connect(beep.audio.destination); tone.start(at); tone.stop(at + .15);
   } catch { /* sem som */ }
 }
-// `onCode(código)` devolve {ok, title, detail}. Fecha ao carregar em Concluir.
-export async function openScanner({title = 'Ler códigos', onCode, onClose}) {
+// `onCode(código)` devolve {ok, title, detail, choices, close}. Fecha ao carregar em Concluir.
+// Com `choices` ([{label, detail, run}]) a leitura espera pela resposta; `run` devolve o resultado a mostrar.
+export async function openScanner({title = 'Ler códigos', hint:help = 'Aponte para o código. Cada leitura junta uma unidade.', onCode, onClose}) {
   if (!cameraAvailable()) throw new Error('Este navegador não dá acesso à câmara. Escreva o EAN ou use um leitor.');
   const box = document.createElement('dialog');
   box.className = 'scanner';
   box.setAttribute('aria-label',title);
   box.innerHTML = `<div class="scanner-view"><video playsinline muted></video><span class="scanner-frame" aria-hidden="true"></span><p class="scanner-hint">A abrir a câmara…</p></div>
-    <div class="scanner-sheet"><p class="scanner-last" role="status" aria-live="polite"><strong>${html(title)}</strong><small>Aponte para o código. Cada leitura junta uma unidade.</small></p>
+    <div class="scanner-sheet"><p class="scanner-last" role="status" aria-live="polite"><strong>${html(title)}</strong><small>${html(help)}</small></p><div class="scanner-choices" hidden></div>
       <div class="actions"><button type="button" class="btn secondary" data-light hidden>${icon('Lightbulb')}Luz</button><button type="button" class="btn primary" data-done data-testid="scanner-done">${icon('Check')}Concluir</button></div></div>`;
   document.body.append(box);
   box.showModal();
   const video = box.querySelector('video'), hint = box.querySelector('.scanner-hint'), last = box.querySelector('.scanner-last'), light = box.querySelector('[data-light]');
-  let stream, open = true, total = 0;
+  const options = box.querySelector('.scanner-choices');
+  let stream, open = true, total = 0, asking = false;
   const close = () => {
     if (!open) return;
     open = false;
@@ -57,6 +59,29 @@ export async function openScanner({title = 'Ler códigos', onCode, onClose}) {
     window.removeEventListener('popstate',close);
     onClose?.(total);
   };
+  function show(result, code) {
+    if (!open) return;
+    beep(result.ok);
+    if (result.ok) total++;
+    last.innerHTML = `<strong>${html(result.title)}</strong><small>${html(result.detail || code)}</small>`;
+    last.dataset.tone = result.ok ? 'green' : 'amber';
+    box.classList.remove('is-read'); void box.offsetWidth; box.classList.add('is-read');
+    if (result.close) return close();
+    asking = Boolean(result.choices?.length);
+    options.hidden = !asking;
+    options.innerHTML = asking ? [...result.choices,{label:'Ignorar e continuar a ler'}].map((choice,index) => `<button type="button" data-choice="${index}" data-testid="scanner-choice-${index}"><span><strong>${html(choice.label)}</strong>${choice.detail ? `<small>${html(choice.detail)}</small>` : ''}</span>${icon('ChevronRight',18)}</button>`).join('') : '';
+    options.querySelectorAll('button').forEach((el,index) => { el.onclick = async () => {
+      const choice = result.choices[index];
+      options.hidden = true; options.innerHTML = '';
+      const next = choice ? await Promise.resolve(choice.run()).catch(error => ({ok:false,title:'Não foi possível concluir',detail:error.message})) : null;
+      if (!open) return;
+      if (next) return show(next,code);
+      asking = false; delete last.dataset.tone;
+      last.innerHTML = `<strong>${html(title)}</strong><small>${html(help)}</small>`;
+      box.querySelector('[data-done]').focus();
+    }; });
+    options.querySelector('button')?.focus();
+  }
   box.querySelector('[data-done]').onclick = close;
   box.addEventListener('cancel',event => { event.preventDefault(); close(); });
   window.addEventListener('popstate',close);
@@ -79,7 +104,7 @@ export async function openScanner({title = 'Ler códigos', onCode, onClose}) {
   const read = await reader(), gate = scanGate(), canvas = document.createElement('canvas'), context = canvas.getContext('2d',{willReadFrequently:true});
   const loop = async () => {
     if (!open) return;
-    if (video.videoWidth) {
+    if (video.videoWidth && !asking) {
       // Só a faixa central, que é a da mira.
       const width = video.videoWidth, height = Math.round(video.videoHeight * .5);
       canvas.width = Math.min(1280,width); canvas.height = Math.round(height * canvas.width / width);
@@ -87,12 +112,8 @@ export async function openScanner({title = 'Ler códigos', onCode, onClose}) {
       let code = null;
       try { code = gate(await read(canvas,context),performance.now()); } catch { /* imagem ainda não pronta */ }
       if (code && open) {
-        const result = await onCode(code);
-        beep(result.ok);
-        if (result.ok) total++;
-        last.innerHTML = `<strong>${html(result.title)}</strong><small>${html(result.detail || code)}</small>`;
-        last.dataset.tone = result.ok ? 'green' : 'amber';
-        box.classList.remove('is-read'); void box.offsetWidth; box.classList.add('is-read');
+        const result = await Promise.resolve(onCode(code)).catch(error => ({ok:false,title:'Não foi possível ler',detail:error.message}));
+        show(result,code);
       }
     }
     setTimeout(loop,90);

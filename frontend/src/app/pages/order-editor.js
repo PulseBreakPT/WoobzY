@@ -2,7 +2,7 @@ import {openScanner} from '../scanner.js';
 import {deliveryWindowError} from './order-delivery-window.js';
 import {catalogContactCopy} from './order-customer-contact.js';
 import {openEanPhoto,scanEanPhoto,useScannedEan} from './order-ean-reader.js';
-import {addProduct, focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, repriceRows, restorePrice, rowFromAction, rowIssue, toggleMore, wizardRows} from './order-item-table.js';
+import {addProduct, findByCode, focusCell, giveCode, markIssue, openFinder, mountTable, newRow, numberText, removeRow, repriceRows, restorePrice, rowFromAction, rowIssue, sharedCode, toggleMore, wizardRows} from './order-item-table.js';
 import {api, ApiError, query} from '../api.js';
 import {html, loading} from '../ui.js';
 import {shift} from '../model.js';
@@ -240,11 +240,12 @@ export const editorActions = {
   async 'order-related'(app,el) { const product = await productById(app,el.dataset.value); if (product) { const row = addProduct(app,product,() => sync(app)); if (row) focusCell(row,'qty'); } },
   'order-scan': app => openScanner({title:'Ler artigos da encomenda',onCode:async code => {
     const w = app.orderWizard;
-    let product = w.products.find(p => p.ean13 === code);
-    if (!product && w.products.length >= 500) product = await api('/product-lookup' + query({ean13:code})).then(d => d.matches[0],() => null);
-    if (!product) return {ok:false,title:'Artigo desconhecido',detail:`${code} não está no catálogo`};
-    const row = addProduct(app,product,() => sync(app));
-    return row ? {ok:true,title:product.name,detail:`Quantidade ${numberText(row.qty)}`} : {ok:false,title:'A encomenda está cheia',detail:'São 100 linhas no máximo'};
+    const found = await findByCode(w.products,code), add = product => {
+      const row = addProduct(app,product,() => sync(app));
+      return row ? {ok:true,title:product.name,detail:`Quantidade ${numberText(row.qty)}`} : {ok:false,title:'A encomenda está cheia',detail:'São 100 linhas no máximo'};
+    };
+    if (!found.length) return {ok:false,title:'Artigo desconhecido',detail:`${code} não está no catálogo`};
+    return found.length > 1 ? sharedCode(found,add) : add(found[0]);
   }}),
   'order-item-code'(app,el) { giveCode(app,rowFromAction(app,el),() => sync(app)); },
   'order-item-remove'(app,el) { removeRow(app,rowFromAction(app,el)); sync(app); },

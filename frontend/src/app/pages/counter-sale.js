@@ -6,8 +6,7 @@ import {dealFor, priceFor} from '../pricing.js';
 import {cameraAvailable, openScanner} from '../scanner.js';
 import {printSheet} from '../print.js';
 import {decimal, euro, cents, note, uid} from './kit.js';
-import {numberText, productByCode, searchProducts} from './order-item-table.js';
-import {validEan13} from './order-ean-reader.js';
+import {findByCode, numberText, searchProducts, sharedCode} from './order-item-table.js';
 
 const METHODS = [['cash','Numerário','Banknote'],['card','Cartão','CreditCard'],['mbway','MB Way','Smartphone'],['transfer','Transferência','Send']];
 const fresh = () => ({lines:[],customer:'',method:'cash',discount:0,received:'',voucher:'',request:uid(),related:[],force:false,done:null,problem:''});
@@ -43,12 +42,8 @@ function findRelated(app) {
 const relatedHtml = s => s.related.length ? `<h3>Costuma ir junto</h3><div class="chip-row">${s.related.map(r => button('sale-add',`${r.name} · ${money(r.price)}`,'Plus','chip',r.id)).join('')}</div>` : '';
 function paintRelated(app) { const box = document.getElementById('sale-related'); if (box) box.innerHTML = relatedHtml(sale(app)); }
 
-async function byCode(app, code) {
-  const known = productByCode(products(app),code);
-  if (known || !validEan13(code) || products(app).length < 500) return known && !known.discontinued ? known : null;
-  const {items} = await api('/products' + query({q:code,limit:2}));
-  return items.find(p => p.ean13 === code) || null;
-}
+const byCode = async (app, code) => (await findByCode(products(app),code)).filter(p => !p.discontinued);
+const foundRows = (app, rows) => rows.map(p => `<button type="button" role="option" data-act="sale-add" data-value="${html(p.id)}" data-testid="sale-found-${html(p.id)}"><span><strong>${html(p.name)}</strong><small>${html([p.ean13,p.sku].filter(Boolean).join(' · '))}</small></span><b>${money(priceFor(p,1,app.clock.date,saleDeal(app)).price)}</b></button>`).join('');
 
 function lineRow(app, line) {
   const p = priced(app,line), id = html(line.product.id);
@@ -130,17 +125,19 @@ export default {
     'sale-force'(app) { const s = sale(app); s.force = true; s.problem = ''; app.render(); document.getElementById('sale-finish').requestSubmit(); },
     'sale-receipt'(app) { printSheet(receipt(app,sale(app).done.order),{width:'receipt'}); },
     'sale-camera': app => openScanner({title:'Ler artigos',onClose:() => { app.render(); },onCode:async code => {
-      const product = await byCode(app,code).catch(() => null);
-      if (!product) return {ok:false,title:'Artigo desconhecido',detail:code};
-      add(app,product);
-      const line = sale(app).lines.find(x => x.product.id === product.id);
-      return {ok:true,title:product.name,detail:`${quantity(line.qty)} × ${money(priced(app,line).price)} · total ${euro(totals(app).total)}`};
+      const found = await byCode(app,code).catch(() => []), put = product => {
+        add(app,product);
+        const line = sale(app).lines.find(x => x.product.id === product.id);
+        return {ok:true,title:product.name,detail:`${quantity(line.qty)} × ${money(priced(app,line).price)} · total ${euro(totals(app).total)}`};
+      };
+      if (!found.length) return {ok:false,title:'Artigo desconhecido',detail:code};
+      return found.length > 1 ? sharedCode(found,put) : put(found[0]);
     }})
   },
   inputs: {
     'sale-find'(app,el) {
       const s = sale(app), text = el.value.trim(), box = document.getElementById('sale-results');
-      const paint = rows => { s.found = rows; box.innerHTML = rows.map(p => `<button type="button" role="option" data-act="sale-add" data-value="${html(p.id)}" data-testid="sale-found-${html(p.id)}"><span><strong>${html(p.name)}</strong><small>${html([p.ean13,p.sku].filter(Boolean).join(' · '))}</small></span><b>${money(priceFor(p,1,app.clock.date,saleDeal(app)).price)}</b></button>`).join('') || (text.length > 1 && !/^\d+$/.test(text) ? '<p role="status">Nenhum artigo com este nome.</p>' : ''); };
+      const paint = rows => { s.found = rows; box.innerHTML = foundRows(app,rows) || (text.length > 1 && !/^\d+$/.test(text) ? '<p role="status">Nenhum artigo com este nome.</p>' : ''); };
       paint(text.length > 1 ? searchProducts(products(app),text,6) : []);
       clearTimeout(s.search);
       if (text.length > 2 && products(app).length >= 500) s.search = setTimeout(async () => { try { const {items} = await api('/products' + query({q:text,limit:6})); if (el.isConnected && el.value.trim() === text) paint(items); } catch { /* fica o que já está à vista */ } },220);
@@ -171,7 +168,14 @@ export default {
     async 'sale-code'(app,el,data) {
       const text = data.q.trim();
       if (!text) return;
-      const s = sale(app), found = await byCode(app,text.replace(/\s/g,'')) || (s.found?.length === 1 ? s.found[0] : null);
+      const s = sale(app), same = await byCode(app,text.replace(/\s/g,''));
+      if (same.length > 1) {
+        clearTimeout(s.search); s.found = same;
+        const box = document.getElementById('sale-results');
+        box.innerHTML = `<p role="status">${same.length} artigos com este EAN. Escolha o certo.</p>${foundRows(app,same)}`;
+        return box.querySelector('button').focus();
+      }
+      const found = same[0] || (s.found?.length === 1 ? s.found[0] : null);
       if (!found) { app.toast(/^\d{8,}$/.test(text) ? 'Este código não está no catálogo.' : 'Escolha um dos artigos da lista.'); return el.elements.q.select(); }
       s.found = []; el.elements.q.value = '';
       add(app,found); app.render(); focusReader();

@@ -117,12 +117,16 @@ def matches(rest, rows, seen, habits=()):
 
 def read_text(text, products, today, habits=()):
     rows, seen = index_products(products)
-    codes, lines, left = {p.get("ean13"): p for p in products if p.get("ean13")}, [], []
+    codes, lines, left = {}, [], []
+    for product in products:
+        for value in (product.get("ean13"), *(product.get("codes") or [])):
+            if value and product not in codes.setdefault(value, []):
+                codes[value].append(product)
     clean = MONEY_OR_PHONE.sub(" ", text)
     for piece in pieces(clean):
         code = next((c for c in re.findall(r"\b\d{13}\b", piece) if c in codes), None)
         qty, rest = quantity_in(re.sub(r"\b\d{13}\b", " ", piece) if code else piece)
-        found = [(2.0, codes[code])] if code else matches(rest, rows, seen, habits)
+        found = [(2.0, product) for product in codes[code][:4]] if code else matches(rest, rows, seen, habits)
         if not found:
             # «caixas de cartão, 15 unidades»: a quantidade veio à parte.
             if qty and lines and lines[-1]["guessed_qty"] and not set(tokens(rest)) - {stem(u) for u in UNITS}:

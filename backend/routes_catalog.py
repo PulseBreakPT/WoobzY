@@ -14,7 +14,7 @@ from core import fold, new_id, now_iso
 from fulfil import today
 from contact_search import catalog_query
 from contact_attempts import ATTEMPT_FILTER, contact_attempt
-from catalog_codes import assign_ean, ensure_eans, validate_ean13
+from catalog_codes import assign_ean, clean_codes, codes_of, ensure_eans, validate_ean13
 from catalog_rules import customer_fields, product_fields, supplier_fields
 
 router = APIRouter(prefix="/api")
@@ -135,6 +135,8 @@ async def _clean(p: Principal, kind: str, body: dict, own_id=None) -> dict:
             raise HTTPException(422, "Indique se é um produto ou um serviço.")
         doc["type"] = service
         doc["ean13"] = validate_ean13(doc["ean13"])
+        if "codes" in body:
+            doc["codes"] = clean_codes(body["codes"] or [], doc["ean13"])
         try:
             price = round(float(body.get("price") or 0), 2)
         except (TypeError, ValueError):
@@ -159,7 +161,7 @@ async def _clean(p: Principal, kind: str, body: dict, own_id=None) -> dict:
         supplier_fields(body, doc)
     doc["search"] = fold(*(doc[k] for k in spec["text"] if k != "notes"),
                          *(doc.get(key) for key in ("first_name", "last_name", "company_name")),
-                         doc.get("category"), doc.get("variant"),
+                         doc.get("category"), doc.get("variant"), *(doc.get("codes") or []),
                          *(value for row in doc.get("contacts", []) for value in row.values() if isinstance(value, str)))
     return doc
 
@@ -185,7 +187,7 @@ def _digits(value) -> str:
 def _identity(kind: str, doc: dict) -> list[tuple]:
     """O que identifica um registo, já sem diferenças de escrita: (campo, valor)."""
     if kind == "products":
-        values = [("EAN", doc.get("ean13")), ("referência", fold(doc.get("sku"))),
+        values = [*(("EAN", code) for code in codes_of(doc)), ("referência", fold(doc.get("sku"))),
                   ("designação", f"{doc.get('type') or 'product'}:{fold(doc['name'])}")]
     else:
         phone = _digits(doc.get("phone"))
@@ -194,14 +196,15 @@ def _identity(kind: str, doc: dict) -> list[tuple]:
     return [(label, value) for label, value in values if value]
 
 
-def _duplicates(kind: str, docs: list[dict], existing: list[dict]) -> list[dict]:
+def _duplicates(kind: str, docs: list[dict], existing: list[dict], shared=()) -> list[dict]:
+    """`shared`: linhas em que a pessoa já escolheu ter o mesmo EAN de outro artigo."""
     seen, found = {}, []
     for row in existing:
         for key in _identity(kind, row):
             seen.setdefault(key, {"name": row["name"], "line": None})
     for index, doc in enumerate(docs):
         keys = _identity(kind, doc)
-        match = next((key for key in keys if key in seen), None)
+        match = next((key for key in keys if key in seen and not (key[0] == "EAN" and index in shared)), None)
         if match:
             found.append({"index": index, "field": match[0], **seen[match]})
         for key in keys:
@@ -222,13 +225,13 @@ def shown(p, kind, doc):
     return view
 
 
-async def clash(p, kind, doc, own_id, before=None):
+async def clash(p, kind, doc, own_id, before=None, share_ean=False):
     """Um registo repetido é avisado, nunca escondido: quem grava decide."""
-    fields = {key: 1 for key in ("id", "name", "ean13", "sku", "type", "tax_id", "email", "phone")}
+    fields = {key: 1 for key in ("id", "name", "ean13", "codes", "sku", "type", "tax_id", "email", "phone")}
     existing = await p.repo(kind).find({"id": {"$ne": own_id}, "archived": {"$ne": True}}, projection=fields, limit=20000)
     known = set(_identity(kind, before)) if before else set()
     for row in existing:
-        same = next((k for k in _identity(kind, row) if k in _identity(kind, doc) and k not in known), None)
+        same = next((k for k in _identity(kind, row) if k in _identity(kind, doc) and k not in known and not (share_ean and k[0] == "EAN")), None)
         if same:
             raise HTTPException(409, f"Já existe «{row['name']}» com o mesmo {same[0]}. Confirme se quer guardar mesmo assim.")
 
@@ -272,7 +275,7 @@ def register(kind: str):
         if kind == "products":
             await assign_ean(p, doc)
         if body.get("check_duplicates") is True:
-            await clash(p, kind, doc, doc["id"])
+            await clash(p, kind, doc, doc["id"], share_ean=body.get("share_ean") is True)
         await p.repo(kind).insert(doc)
         return _view(doc)
 
@@ -293,9 +296,9 @@ def register(kind: str):
         saved = {row["id"] for row in await p.repo(kind).find({"id": {"$in": ids}}, projection={"id": 1}, limit=100)}
         fresh = [doc for doc in docs if doc["id"] not in saved]
         if fresh and not body.confirm_duplicates:
-            fields = {key: 1 for key in ("id", "name", "ean13", "sku", "type", "tax_id", "email", "phone")}
+            fields = {key: 1 for key in ("id", "name", "ean13", "codes", "sku", "type", "tax_id", "email", "phone")}
             existing = await p.repo(kind).find({"id": {"$nin": ids}}, projection=fields, limit=20000)
-            duplicates = _duplicates(kind, docs, existing)
+            duplicates = _duplicates(kind, docs, existing, {i for i, item in enumerate(body.items) if item.get("share_ean") is True})
             if duplicates:
                 return {"created": 0, "duplicates": duplicates}
         now = now_iso()
@@ -324,14 +327,15 @@ def register(kind: str):
             if "expected_updated_at" in body and body["expected_updated_at"] != current.get("updated_at"):
                 raise HTTPException(409, "Outra alteração foi guardada. Fecha e reabre a ficha para rever a versão mais recente.")
             match["updated_at"] = current.get("updated_at")
-            body = {**body, "type": current.get("type", "product"), "ean13": body.get("ean13") or current.get("ean13") or ""}
+            body = {**body, "type": current.get("type", "product"), "ean13": body.get("ean13") or current.get("ean13") or "",
+                    "codes": body.get("codes", current.get("codes") or [])}
         changes = {**await _clean(p, kind, body, item_id), "updated_at": now_iso()}
         if kind == "products":
             coded = {**changes, "id": item_id}
             await assign_ean(p, coded)
             changes.update(ean13=coded["ean13"], search=coded["search"])
         if body.get("check_duplicates") is True:
-            await clash(p, kind, changes, item_id, previous or current)
+            await clash(p, kind, changes, item_id, previous or current, body.get("share_ean") is True)
         update = {"$set": changes}
         if kind == "products":
             log = [{"at": changes["updated_at"], "by": p.name, "field": key, "before": current.get(key), "after": changes[key]}
@@ -367,6 +371,27 @@ def register(kind: str):
             await p.repo("products").update_many({"supplier_id": item_id}, {"$set": {"supplier_id": None}})
             await p.repo("products").update_many({"sources.supplier_id": item_id}, {"$pull": {"sources": {"supplier_id": item_id}}})
         return {"ok": True}
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=13, max_length=13)
+
+
+@router.post("/products/{item_id}/codes")
+async def add_code(item_id: str, body: CodeIn, p: Principal = Depends(require("catalog:write"))):
+    """Junta mais um EAN a um artigo. Outro artigo pode já ter o mesmo código: quem associa decide."""
+    repo, code = p.repo("products"), validate_ean13(body.code)
+    current = await repo.find_one({"id": item_id})
+    if not current:
+        not_found("Produto")
+    if code in codes_of(current):
+        return shown(p, "products", current)
+    codes = clean_codes([*(current.get("codes") or []), code], current.get("ean13") or "")
+    changes = {"codes": codes, "search": f"{current.get('search') or ''} {code}".strip(), "updated_at": now_iso()}
+    result = await repo.update_one({"id": item_id, "updated_at": current.get("updated_at")}, {"$set": changes})
+    if not result.matched_count:
+        raise HTTPException(409, "O artigo mudou entretanto. Tente associar outra vez.")
+    return shown(p, "products", {**current, **changes})
 
 
 for _kind in SPECS:

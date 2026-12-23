@@ -308,7 +308,7 @@ EXPORTS = {
     "suppliers": ("fornecedores", [("Nome", "name"), ("Contacto", "contact_person"), ("Email", "email"),
                                    ("Telefone", "phone"), ("NIF", "tax_id"), ("Morada", "address"),
                                    ("Notas", "notes")]),
-    "products": ("produtos", [("Nome", "name"), ("SKU", "sku"), ("EAN13", "ean13"), ("Unidade", "unit"), ("Preço (EUR)", "price"),
+    "products": ("produtos", [("Nome", "name"), ("SKU", "sku"), ("EAN13", "ean13"), ("Outros EAN13", "codes"), ("Unidade", "unit"), ("Preço (EUR)", "price"),
                               ("Notas", "notes")]),
 }
 
@@ -324,5 +324,5 @@ async def export_catalog(kind: str, q: Optional[str] = Query("", max_length=120)
         await ensure_eans(p)
         name = "servicos" if type == "service" else name
     rows = await p.repo(kind).find(typed(catalog_query(kind, q), kind, type), sort=[("name", 1)], limit=5000)
-    data = [[_number(r.get(key)) if key == "price" else r.get(key, "") for _, key in columns] for r in rows]
+    data = [[_number(r.get(key)) if key == "price" else " ".join(r.get(key) or []) if key == "codes" else r.get(key, "") for _, key in columns] for r in rows]
     return _csv(f"{name}-{day(_tz(p))}.csv", [label for label, _ in columns], data)

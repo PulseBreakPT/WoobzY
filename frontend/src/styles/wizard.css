@@ -239,3 +239,10 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 }
 @media (max-height:480px){.order-footer{position:static}}
 @media (prefers-reduced-motion:reduce){.is-merged{animation:none;background:var(--positive-bg)}}
+.order-lines-head.has-camera{align-items:center;justify-content:space-between}
+.row-choices{display:flex;flex-wrap:wrap;gap:2px 4px;padding:0 6px 8px;margin-top:-6px}
+.row-choices:empty{display:none}
+.row-choices .btn{min-height:32px;padding:4px 6px;font-size:var(--t-sm)}
+.shared-code{display:flex;align-items:center;gap:6px;padding:2px 6px;font-size:var(--t-sm);color:var(--muted)}
+.row-choices .btn{text-align:left}
+@media (max-width:760px){.row-choices{margin-top:4px;padding:0;gap:0}.row-choices .btn{min-height:40px;padding-inline:0;margin-right:14px}.row-choices .shared-code{padding-inline:0}}

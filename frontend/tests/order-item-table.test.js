@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {internalEan} from '../src/app/pages/order-ean-reader.js';
-import {matchingRow, newRow, numberText, parseDecimal, parsePasted, productByCode, rowHint, rowIssue, searchProducts, wizardRows} from '../src/app/pages/order-item-table.js';
+import {matchingRow, newRow, numberText, parseDecimal, parsePasted, productByCode, productsByCode, rowHint, rowIssue, searchProducts, wizardRows} from '../src/app/pages/order-item-table.js';
 import {capture, customerIssue, effectiveTitle, isFilled, totals} from '../src/app/pages/order-wizard-model.js';
 import {wizardView} from '../src/app/pages/order-wizard-views.js';
 
@@ -104,4 +104,14 @@ test('guardar ignora a linha em branco e mantém a ligação às linhas existent
   assert.equal(items[0].line_id,'l1');
   assert.equal(items[0].name,'Caixa');
   assert.equal(totals(app.orderWizard.draft).value,2.55);
+});
+test('um artigo responde a todos os seus EAN e um EAN partilhado pede escolha',()=>{
+  const first={id:'a',name:'Broca',ean13:'4006381333931',codes:['3571211524373']}, second={id:'b',name:'Broca nova',ean13:'3571211524373'};
+  assert.equal(productByCode([first],'3571211524373').id,'a');
+  assert.deepEqual(productsByCode([first,second],'3571211524373').map(p=>p.id),['a','b']);
+  assert.equal(productByCode([first,second],'3571211524373'),null);
+  assert.deepEqual(searchProducts([first],'35712115').map(p=>p.id),['a']);
+  const row={...newRow(),product_id:'a',name:'Broca',ean13:'3571211524373',qty:'1'}, blank=newRow();
+  assert.equal(matchingRow([row,blank],blank,second),null,'o mesmo EAN não junta artigos diferentes');
+  assert.equal(matchingRow([row,blank],blank,first),row);
 });

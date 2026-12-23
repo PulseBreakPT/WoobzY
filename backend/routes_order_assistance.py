@@ -4,7 +4,7 @@ import re
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from authz import Principal, require, tenant_members
-from catalog_codes import ensure_eans, validate_ean13
+from catalog_codes import code_query, ensure_eans, validate_ean13
 from routes_orders import ItemIn
 from core import day
 from operational import similar, workload
@@ -41,6 +41,8 @@ class ProductMatch(BaseModel):
     name: str
     sku: str = ""
     ean13: str = ""
+    codes: list[str] = Field(default_factory=list)
+    questions: list[dict] = Field(default_factory=list)
     supplier_id: str | None = None
     price: float = 0
     vat_rate: int | None = None
@@ -66,13 +68,13 @@ async def product_lookup(ean13: str = Query("", max_length=13), sku: str = Query
     conditions = []
     await ensure_eans(p)
     if ean13.strip():
-        conditions.append({"ean13": validate_ean13(ean13)})
+        conditions.append(code_query(validate_ean13(ean13)))
     if sku.strip():
         conditions.append({"sku": {"$regex": "^" + re.escape(sku.strip()) + "$", "$options": "i"}})
     if not conditions:
         return ProductMatches(matches=[])
     rows = await p.repo("products").find({"$and": [*conditions, {"discontinued": {"$ne": True}}]}, projection={"id": 1, "name": 1, "sku": 1,
-        "ean13": 1, "supplier_id": 1, "price": 1, "vat_rate": 1}, limit=10)
+        "ean13": 1, "codes": 1, "supplier_id": 1, "price": 1, "vat_rate": 1, "type": 1, "price_tiers": 1, "promotions": 1, "questions": 1}, limit=10)
     return ProductMatches(matches=[ProductMatch(**row) for row in rows])
 
 

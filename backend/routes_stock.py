@@ -104,7 +104,7 @@ async def overview(location_id: str = Query("", max_length=64), q: str = Query("
     stocks = {s["product_id"]: s for s in await p.repo("inventory").find({"location_id": chosen}, limit=5000, projection={"movements": 0})}
     query = {"type": {"$ne": "service"}, "components": {"$in": [None, []]}}
     if q.strip():
-        query["$or"] = [{"name": {"$regex": re.escape(q.strip()), "$options": "i"}}, {"sku": {"$regex": re.escape(q.strip()), "$options": "i"}}, {"ean13": q.strip()}]
+        query["$or"] = [{"name": {"$regex": re.escape(q.strip()), "$options": "i"}}, {"sku": {"$regex": re.escape(q.strip()), "$options": "i"}}, {"ean13": q.strip()}, {"codes": q.strip()}]
     rows, soon = [], today(p, 30)
     for product in await p.repo("products").find(query, sort=[("name", 1)], limit=5000):
         stock = stocks.get(product["id"])

@@ -51,3 +51,6 @@ no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
 - **Criação.** Quatro etapas: Cliente, Artigos, Entrega e Rever. Só se avança com cliente,
   telemóvel ou email do contacto, e um EAN válido em cada artigo. Produtos e serviços sem
   EAN recebem um código interno com o prefixo 29.
+- **EAN lido pela câmara**: ao criar, cada código novo abre uma linha; se já existir, o leitor
+  diz de que artigo é e deixa criar outro com o mesmo EAN ou associá-lo a um artigo. Um artigo
+  pode ter até 20 EAN além do principal. Com vários artigos no mesmo EAN, a pessoa escolhe.

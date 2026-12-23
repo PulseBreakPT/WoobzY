@@ -427,3 +427,24 @@ dialog.scanner{display:grid;grid-template-rows:minmax(0,1fr) auto;width:100vw;ma
   .flow-card>footer:has(.tools-trigger)>.btn:not(.tools-trigger,.icon-btn){flex:1 1 auto}
   .flow-card>footer:has(.tools-trigger)>.btn.secondary:not(.tools-trigger,.icon-btn){order:2;flex-basis:100%}
 }
+/* Escolhas dentro do leitor e associação de EAN */
+.scanner-choices{display:grid;gap:8px;order:3;flex:1 1 100%;max-height:44dvh;overflow:auto}
+.scanner-choices[hidden]{display:none}
+.scanner-choices button{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:9px 16px;border:var(--shell);border-radius:var(--r-md);background:var(--inset);color:var(--ink);text-align:left}
+.scanner-choices button:is(:hover,:focus-visible){background:var(--hover)}
+.scanner-choices span,.link-results span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.scanner-choices small,.link-results small{color:var(--muted);font-variant-numeric:tabular-nums}
+.link-dialog{width:min(34rem,calc(100vw - 24px));max-height:min(40rem,calc(100dvh - 24px));margin:auto;padding:22px;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);color:var(--ink);box-shadow:var(--deep);overflow:auto}
+.link-dialog::backdrop{background:#0009}
+.link-dialog header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.link-dialog h2{font-size:var(--t-xl)}
+.link-dialog header p{margin-top:6px;color:var(--muted);line-height:1.5}
+.link-search{position:relative;display:block;margin:18px 0 8px}
+.link-search .icon{position:absolute;left:14px;top:50%;translate:0 -50%;color:var(--muted)}
+.link-search input{padding-left:44px}
+.link-results button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:56px;padding:10px 12px;border-bottom:var(--hair);text-align:left}
+.link-results button:last-child{border-bottom:0}
+.link-results button:is(:hover,:focus-visible){background:var(--hover)}
+.link-results p{padding:18px 12px;color:var(--muted)}
+[data-repeat=x_codes]{grid-template-columns:auto minmax(0,1fr)}
+[data-repeat=x_codes]>:not(.btn){grid-column:1/-1}

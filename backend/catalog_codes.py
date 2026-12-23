@@ -35,3 +35,24 @@ async def ensure_eans(p) -> None:
     for row in rows:
         await assign_ean(p, row)
         await p.repo("products").update_one({"id": row["id"], "ean13": {"$in": [None, ""]}}, {"$set": {"ean13": row["ean13"], "search": row["search"]}})
+
+
+MAX_CODES = 20
+
+
+def clean_codes(value, main: str = "") -> list[str]:
+    """Outros EAN do mesmo artigo: embalagem antiga, outra cor da caixa, outro fornecedor. O principal fica de fora."""
+    if not isinstance(value, list) or not all(isinstance(code, str) for code in value):
+        raise HTTPException(422, "Os outros EAN deste artigo não são válidos.")
+    codes = [code for code in dict.fromkeys(validate_ean13(code) for code in value) if code and code != main]
+    if len(codes) > MAX_CODES:
+        raise HTTPException(422, f"Um artigo pode ter até {MAX_CODES} EAN adicionais.")
+    return codes
+
+
+def codes_of(product: dict) -> list[str]:
+    return [code for code in (product.get("ean13"), *(product.get("codes") or [])) if code]
+
+
+def code_query(code: str) -> dict:
+    return {"$or": [{"ean13": code}, {"codes": code}]}

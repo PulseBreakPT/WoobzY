@@ -16,6 +16,15 @@ def test_a_message_becomes_lines():
     assert found["due_date"] == "2026-12-25"
 
 
+
+def test_a_shared_code_asks_which_article():
+    twins = [{"id": "a", "name": "Broca 6", "ean13": "4006381333931"}, {"id": "b", "name": "Broca 6 novo lote", "ean13": "5601234567892", "codes": ["4006381333931"]}]
+    line = read_text("4006381333931 3 unidades", twins, "2026-12-23")["lines"][0]
+    assert [o["id"] for o in line["options"]] == ["a", "b"] and not line["sure"]
+    line = read_text("5601234567892 3 unidades", twins, "2026-12-23")["lines"][0]
+    assert [o["id"] for o in line["options"]] == ["b"] and line["sure"]
+
+
 def test_a_customer_price_never_raises_what_is_paid():
     groups = [{"id": "g", "name": "Revenda", "discount_pct": 10, "prices": [{"product_id": "b", "price": 20}]}]
     deal = deal_for({"price_group": "g"}, groups)

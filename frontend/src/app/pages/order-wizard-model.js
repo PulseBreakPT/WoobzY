@@ -139,7 +139,8 @@ export function suggestedPriority(app) {
 export function duplicateItems(draft) {
   const seen = new Set(), repeated = [];
   for (const item of draft.items) {
-    const key = [item.ean13 || item.sku?.toLowerCase() || item.product_id,item.supplier_id || ''].join('|');
+    // Dois artigos do catálogo podem partilhar o EAN sem serem o mesmo.
+    const key = [item.product_id || item.ean13 || item.sku?.toLowerCase(),item.supplier_id || ''].join('|');
     if (key === '|') continue;
     if (seen.has(key)) repeated.push(item.name);
     seen.add(key);

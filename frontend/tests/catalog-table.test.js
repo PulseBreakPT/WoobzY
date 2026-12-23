@@ -50,3 +50,12 @@ test('linhas do Excel entram com ou sem cabeçalho',()=>{
   assert.deepEqual(parseEntries('clientes','Ana Sousa\tana@x.pt\t912345678'),[{email:'ana@x.pt',name:'Ana Sousa',phone:'912345678'}]);
   assert.deepEqual(parseEntries('clientes','Ana\nRui'),[{name:'Ana'},{name:'Rui'}]);
 });
+test('o mesmo EAN noutro artigo avisa, e deixa de avisar quando é de propósito',()=>{
+  const row={name:'Novo',ean13:EAN}, existing=[{name:'Antigo',ean13:'4006381333931',codes:[EAN]}];
+  assert.deepEqual(duplicateOf('produtos',row,[row],existing),{field:'EAN',name:'Antigo'});
+  row.share_ean=true;
+  assert.equal(duplicateOf('produtos',row,[row],existing),null);
+  assert.equal(entryPayload('produtos',row).share_ean,true);
+  row.name='Antigo';
+  assert.equal(duplicateOf('produtos',row,[row],existing).field,'designação');
+});
