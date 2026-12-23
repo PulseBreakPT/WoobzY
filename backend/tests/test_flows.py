@@ -126,11 +126,106 @@ def live():
     loop.run_until_complete(client.drop_database(db.name))
 
 
+def cargo():
+    """O Cais Carga avisa: saiu, entregue, falhou. As regras das Entregas mantêm-se."""
+    import httpx
+    from mongomock_motor import AsyncMongoMockClient
+    from advanced import make_token
+    from cargo import router
+    from core import now_iso
+    from demo_store import store
+    from sandbox import business_routes, seed
+    from tests.flow_scenarios import World
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    store.current.set(AsyncMongoMockClient()["cargo"])
+    loop.run_until_complete(seed())
+    app = business_routes()
+    app.include_router(router)
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+    def send(path, method="GET", body=None, error=None):
+        response = loop.run_until_complete(http.request(method, "/api" + path, json=body))
+        assert response.status_code == error if error else response.status_code < 300, (path, response.status_code, response.text)
+        return None if error else response.json()
+    w = World(send)
+    (token, digest), (reader, other) = make_token(), make_token()
+    base = {"tenant_id": w.tenant["id"], "env": "preview", "expires_at": "2999-01-01"}
+    loop.run_until_complete(store.integration_keys.insert_many([{**base, "id": "k1", "token_hash": digest, "cargo": True}, {**base, "id": "k2", "token_hash": other, "cargo": False}]))
+
+    def call(method, secret, body=None):
+        return loop.run_until_complete(http.request(method, "/api/integration/cargo", json=body, headers={"Authorization": "Bearer " + secret}))
+    # Desligado na empresa, chave só de leitura, chave errada: ninguém entra.
+    assert call("GET", token).status_code == 404
+    loop.run_until_complete(store.tenants.update_one({"id": w.tenant["id"]}, {"$set": {"module_flags.integration": True}}))
+    assert call("GET", token).json()["service"] == "woobzy"
+    assert call("GET", reader).status_code == call("GET", "x" * 43).status_code == 404
+    count = iter(range(1000))
+
+    def tell(kind, order, items=(), error=None, **more):
+        body = {"id": f"{'c' * 36}-{'s' * 36}-{next(count)}-{kind}", "order": order["number"], "type": kind, "at": now_iso(), "vehicle": "Furgão, AA-00-AA", "driver": "Rita",
+                "items": [{"code": c, "name": n, "qty": q} for c, n, q in items], **more}
+        answer = call("POST", token, body)
+        assert answer.status_code == (error or 200), answer.text
+        return answer.json(), body
+
+    mesa, cadeira = w.product("Mesa"), w.product("Cadeira")
+
+    def order(received=True):
+        made = w.order([{**w.line(mesa, 2), "ean13": "2000000000053"}, w.line(cadeira, 4)], delivery_required=True, delivery_address="Rua A, Porto")
+        if received:
+            w.receive(made["id"], 0, 2)
+            w.receive(made["id"], 1, 4)
+        return made
+
+    def ships(o):
+        return w.get(o["id"])["shipments"]
+
+    def lines(o):
+        return [i["delivered_qty"] for i in w.get(o["id"])["order"]["items"]]
+    both = [("2000000000053", "Outro nome", 2), ("", "cadeira", 4)]
+    # Sai com tudo, entrega com uma cadeira a menos: essa fica por entregar. Repetir o aviso não conta duas vezes.
+    a = order()
+    assert tell("out", a, both)[0] == {"result": "done"} and [s["state"] for s in ships(a)] == ["out"]
+    assert tell("out", a, both)[0]["result"] == "same"
+    answer, body = tell("delivered", a, [both[0], ("", "Cadeira", 3)], receiver="Ana", signature="1,2 3,4;5,6", damaged="1 × Mesa", note="Deixado na loja")
+    assert answer == {"result": "done"} and lines(a) == [2, 3]
+    assert call("POST", token, body).json() == {"result": "same"} and lines(a) == [2, 3]
+    proof = ships(a)[0]["proof"]
+    assert (proof["name"], proof["by"], proof["signature"]) == ("Ana", "Cais Carga", "1,2 3,4;5,6")
+    texts = " | ".join(e["text"] for e in w.get(a["id"])["events"])
+    assert "danificado: 1 × Mesa" in texts and "fica por entregar: 1 × Cadeira" in texts and "Deixado na loja" in texts
+    # O resto segue noutra volta e fecha a entrega.
+    assert tell("delivered", a, [("", "Cadeira", 1)], receiver="Ana")[0] == {"result": "done"} and lines(a) == [2, 4]
+    assert w.get(a["id"])["order"]["delivery_completed"]
+    # Falhou: conta como tentativa e volta a ficar por marcar.
+    b = order()
+    tell("out", b, both)
+    assert tell("failed", b, note="Fechado")[0] == {"result": "done"}
+    assert (ships(b)[0]["state"], ships(b)[0]["attempts"][0]["reason"]) == ("scheduled", "Fechado")
+    # O que não bate certo não se adivinha: fica escrito para uma pessoa acabar.
+    c = order(received=False)
+    assert "recebidas" in tell("delivered", c, both, receiver="Ana")[0]["reason"] and lines(c) == [0, 0]
+    d = order()
+    for items, word in (([("", "Sofá", 1)], "Sofá"), ([("", "Cadeira", 9)], "mais 5"), ([("", "Cadeira", 0)], "Nenhum artigo")):
+        answer = tell("delivered", d, items, receiver="Ana")[0]
+        assert answer["result"] == "review" and word in answer["reason"], answer
+    assert lines(d) == [0, 0] and not ships(d)
+    assert sum("Falta acabar aqui" in e["text"] for e in w.get(d["id"])["events"]) == 3
+    assert tell("out", {"number": "NADA-1"}, both)[0]["result"] == "review"
+    tell("delivered", d, both, error=422, signature="<svg>")
+
+
 def child(which, env, tmp_path):
     clean = {k: v for k, v in os.environ.items() if k not in (*LIVE, "MONGO_URL", "CAIS_DEMO_KEY")}
     result = subprocess.run([sys.executable, __file__, which], cwd=ROOT, capture_output=True, text=True, timeout=180,
                             env={**clean, **env, "FLOW_ROOT": str(tmp_path), "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"})
     assert result.returncode == 0, result.stdout[-1500:] + result.stderr[-6000:]
+
+
+def test_cargo_notices(tmp_path):
+    from cryptography.fernet import Fernet
+    child("cargo", {"CAIS_DEMO_KEY": Fernet.generate_key().decode()}, tmp_path)
 
 
 def test_flows_in_demo(tmp_path):
@@ -144,4 +239,4 @@ def test_flows_on_mongodb(tmp_path):
 
 
 if __name__ == "__main__":
-    {"demo": demo, "live": live}[sys.argv[1]]()
+    {"demo": demo, "live": live, "cargo": cargo}[sys.argv[1]]()

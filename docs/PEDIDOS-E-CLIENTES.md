@@ -22,3 +22,14 @@ O Cais é usado só pela equipa da empresa. Quando é preciso uma resposta do cl
 
 ## Privacidade
 Na ficha do cliente: cronologia, consentimentos, exportação e «Apagar dados pessoais» (só quem gere as definições, e sem encomendas abertas). As encomendas ficam apenas com os valores.
+
+## Resposta do Cais Carga
+
+O Cais Carga pode atualizar a encomenda quando o camião sai e quando a entrega é feita ou falha.
+
+1. No WoobzY: **Definições → Módulos → Gerir integrações**, criar uma chave com «Pode atualizar encomendas (Cais Carga)». Vale no máximo 90 dias.
+2. No Cais Carga: **Definições → Resposta ao WoobzY**, colar o endereço e a chave.
+
+As regras são as das Entregas: aprovação, sinal, artigos recebidos, conferência por EAN. Fica a prova (nome, assinatura e fotografia) e o que não foi entregue continua por entregar. Quando alguma regra impede, nada é alterado: o motivo fica no histórico da encomenda e quem a tem recebe um aviso. O mesmo aviso repetido conta uma vez.
+
+Técnico: `GET` e `POST /api/integration/cargo` (`backend/cargo.py`), com `Authorization: Bearer <chave>`. Uma chave sem a opção continua a servir só para ler acontecimentos.

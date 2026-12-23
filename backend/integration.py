@@ -1,4 +1,6 @@
-"""Read-only event API and opt-in outbound webhooks. No personal data in payloads."""
+"""Read-only event API and opt-in outbound webhooks. No personal data in payloads.
+
+Keys only read, unless created to update orders from Cais Carga (cargo.py)."""
 import asyncio
 import hashlib
 import hmac
@@ -38,10 +40,11 @@ async def update_modules(body:ModuleFlags,p:Principal=Depends(require("settings:
 class KeyIn(BaseModel):
     name: str=Field(min_length=1,max_length=80)
     days: int=Field(30,ge=1,le=90)
+    cargo: bool=False
 
 @router.get("/integration/keys")
 async def keys(p:Principal=Depends(require("settings:manage"))):
-    rows=await p.repo("integration_keys").find({},projection={"id":1,"name":1,"expires_at":1,"created_at":1},limit=50)
+    rows=await p.repo("integration_keys").find({},projection={"id":1,"name":1,"cargo":1,"expires_at":1,"created_at":1},limit=50)
     return {"items":rows}
 
 @router.post("/integration/keys",status_code=201)
@@ -51,9 +54,9 @@ async def key_create(body:KeyIn,p:Principal=Depends(require("settings:manage")))
         raise HTTPException(409,"Limite de 10 chaves ativas.")
     token,digest=make_token()
     expiry=(datetime.now(timezone.utc)+timedelta(days=body.days)).isoformat()
-    key={"id":new_id(),"token_hash":digest,"name":body.name.strip(),"expires_at":expiry,"created_at":now_iso(),"env":env_name()}
+    key={"id":new_id(),"token_hash":digest,"name":body.name.strip(),"cargo":body.cargo,"expires_at":expiry,"created_at":now_iso(),"env":env_name()}
     await p.repo("integration_keys").insert(key)
-    await audit(p,"integration","Chave de integração criada")
+    await audit(p,"integration","Chave de integração criada"+(" para atualizar encomendas" if body.cargo else ""))
     return {"token":token,"expires_at":expiry}
 
 @router.delete("/integration/keys/{key_id}")

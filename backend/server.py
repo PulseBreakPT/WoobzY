@@ -14,6 +14,7 @@ from routes_order_assistance import router as order_assistance_router
 from routes_workspace import router as workspace_router
 from routes_commercial import router as commercial_router
 from routes_advanced import router as advanced_router, run_recurrences
+from cargo import router as cargo_router
 from integration import router as integration_router, run_webhooks
 from plans import router as plans_router
 from routes_inventory import router as inventory_router
@@ -47,6 +48,7 @@ app.include_router(insights_router)
 app.include_router(commercial_router)
 app.include_router(advanced_router)
 app.include_router(integration_router)
+app.include_router(cargo_router)
 app.include_router(plans_router)
 for extra in (inventory_router, flow_router, shipments_router, purchasing_router, stock_router, people_router, messages_router,
               sales_router, care_router, planning_router, finance_router, analysis_router, automation_router,
