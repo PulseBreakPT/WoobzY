@@ -114,11 +114,27 @@ kbd{padding:2px 6px;border:var(--line);border-radius:5px;background:var(--paper)
 .compact-empty strong{color:var(--ink)}
 .compact-empty>.icon{color:var(--faint)}
 .card{background:var(--paper);border:var(--line);border-radius:var(--r-lg)}
-.loading-card{display:grid;gap:18px;color:var(--muted);font-size:var(--t-md)}
-.loading-card div{display:grid;gap:12px}
-.loading-card i{height:96px;border-radius:var(--r-lg);background:var(--paper);border:var(--line);animation:pulse 1.5s ease-in-out infinite}
-.loading-card i:first-child{height:140px}
-.loading{padding:48px;text-align:center;color:var(--muted)}
+/* Esqueleto com a forma das páginas: título, ação e lista. Só surge se a espera se notar. */
+.loading-card{display:grid;gap:28px;animation:fade-in .2s .15s backwards}
+.loading-card i{display:block;border-radius:var(--r-sm);background:var(--bone,var(--edge));animation:pulse 1.6s ease-in-out infinite}
+.bone-head{display:grid;grid-template-columns:minmax(0,1fr) 9.5rem;gap:12px;align-items:center}
+.bone-head i:nth-child(1){width:min(15rem,70%);height:30px}
+.bone-head i:nth-child(2){grid-row:span 2;height:44px;border-radius:var(--r-md)}
+.bone-head i:nth-child(3){width:min(24rem,90%);height:14px}
+.bone-list{border:var(--line);border-radius:var(--r-lg);background:var(--paper);overflow:hidden}
+.bone-list>div{display:grid;grid-template-columns:40px minmax(0,1fr) 5.5rem;gap:16px;align-items:center;padding:18px 20px;border-top:var(--hair)}
+.bone-list>div:first-child{border-top:0}
+.bone-list>div>i{height:40px;border-radius:var(--r-md)}
+.bone-list>div>i:last-child{height:22px}
+.bone-list span{display:grid;gap:9px}
+.bone-list span i{height:12px;width:min(20rem,75%)}
+.bone-list span i:last-child{width:min(12rem,48%);opacity:.7}
+.bone-list>div:nth-child(2) i{animation-delay:.1s}
+.bone-list>div:nth-child(3) i{animation-delay:.2s}
+.bone-list>div:nth-child(4) i{animation-delay:.3s}
+.bone-list>div:nth-child(5) i{animation-delay:.4s}
+dialog .bone-head{display:none}
+@keyframes fade-in{from{opacity:0}}
 
 /* Alternadores: a mesma peça filtra artigos, propostas e contactos. */
 .period-switch{display:flex;gap:4px;max-width:100%;padding:4px;overflow-x:auto;scrollbar-width:none;border-radius:var(--r-md);background:var(--hover)}

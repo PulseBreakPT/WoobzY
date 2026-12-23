@@ -4,6 +4,7 @@ import {parseWorkspaceHash} from './workspace-route.js';
 import {installSiteSelects} from './ui-select.js';
 import {installSiteDateTime} from './ui-date-time.js';
 import {api, blob, setBridge} from './api.js';
+import {bootClose, bootDone, bootStep} from '../boot.js';
 import {button, html, loading, empty} from './ui.js';
 import {brandCss, now} from './model.js';
 import {accountBody, bell, dialogFrame, helpBody, menuBody, nav, quickBody, shell, canPage, firstPage} from './shell.js';
@@ -85,6 +86,7 @@ export function mountApp(host, bridge) {
         app.ui.loading && !page.ready?.(app) ? loading() : page.view(app);
       host.innerHTML = shell(app, body);
     }
+    if (!app.session.tenant || !app.ui.loading) bootDone();
     restoreFocus(keep);
   }
   async function load() {
@@ -371,12 +373,15 @@ export function mountApp(host, bridge) {
   (async () => {
     try {
       await refreshSession();
+      if (alive) bootStep(3);
       if (app.session.tenant) { await refreshWorkspace(); refreshNotifications(); }
       route();
     } catch (error) {
-      host.innerHTML = `<div class="boot" role="alert" data-testid="boot-error"><span>${html(error.message || 'Não foi possível abrir o Cais.')}</span>
-        ${app.demo && error.status === 401 ? button('demo-reset','Repor exemplos','RotateCcw','primary') : ''}
-        <button type="button" class="btn secondary" data-testid="boot-retry" onclick="location.reload()">Tentar novamente</button></div>`;
+      if (!alive) return;
+      bootClose();
+      host.innerHTML = `<div class="boot-error" role="alert" data-testid="boot-error"><img src="/assets/icone.svg" width="56" height="56" alt=""><h1>Não foi possível abrir o Cais</h1><p>${html(error.message || 'Verifique a ligação à internet e tente de novo.')}</p>
+        <div>${app.demo && error.status === 401 ? button('demo-reset','Repor exemplos','RotateCcw','primary') : ''}
+        <button type="button" class="btn secondary" data-testid="boot-retry" onclick="location.reload()">Tentar novamente</button></div></div>`;
     }
   })();
   app.start = async () => { await refreshSession(); await refreshWorkspace(); refreshNotifications(); history.replaceState(null,'','#inicio'); route(); };

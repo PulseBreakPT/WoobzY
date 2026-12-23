@@ -1,3 +1,4 @@
+import {bootClose} from "./boot.js";
 import {useEffect,useState} from "react";
 import {BACKEND_URL} from "./app/backend-url.js";
 const base=BACKEND_URL+"/api/public/portal";
@@ -5,7 +6,7 @@ const day=value=>/^\d{4}-\d{2}-\d{2}/.test(value||"")?value.slice(0,10).split("-
 export default function Portal({token}) {
   const [data,setData]=useState(null), [error,setError]=useState(""), [busy,setBusy]=useState(false);
   async function load(){try{const r=await fetch(base,{headers:{Authorization:"Bearer "+token},cache:"no-store"});if(!r.ok)throw Error("Este acesso expirou, foi revogado ou não está disponível.");setData(await r.json());setError("");}catch(e){setError(e.message);}}
-  useEffect(()=>{document.getElementById("boot")?.remove();document.title="Acompanhamento · Cais";},[]);
+  useEffect(()=>{bootClose();document.title="Acompanhamento · Cais";},[]);
   useEffect(()=>{load();},[token]);
   async function confirm(e,index){e.preventDefault();setBusy(true);try{const f=new FormData(e.currentTarget);const r=await fetch(base+"/confirmation",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({index,availability:f.get("availability"),eta:f.get("eta")||null,version:data.version})});if(!r.ok)throw Error((await r.json()).detail||"Não foi possível confirmar.");await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
   const labels={available:"Disponível",partial:"Disponibilidade parcial",unavailable:"Indisponível"};

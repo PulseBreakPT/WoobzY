@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import DockScene from "./DockScene.jsx";
+import { bootClose } from "../boot.js";
 
 const Icon = ({ name, size = 20 }) => (
   <svg className="icon" aria-hidden="true" width={size} height={size}><use href={`#i-${name}`} /></svg>
@@ -7,7 +8,7 @@ const Icon = ({ name, size = 20 }) => (
 
 // Página de acesso: o cartão do Clerk fica centrado e o painel da marca só aparece em ecrãs largos.
 export default function AuthLayout({ children }) {
-  useEffect(() => { document.getElementById("boot")?.remove(); document.title = "Entrar · Cais"; }, []);
+  useEffect(() => { bootClose(); document.title = "Entrar · Cais"; }, []);
   return (
     <div className="auth" data-testid="auth-page">
       <aside className="auth-brand" aria-label="Sobre o Cais">

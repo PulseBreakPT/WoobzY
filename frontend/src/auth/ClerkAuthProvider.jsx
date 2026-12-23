@@ -1,5 +1,6 @@
 import AuthLayout from "./AuthLayout.jsx";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { bootStep } from "../boot.js";
 import { BACKEND_URL } from "../app/backend-url.js";
 import { useNavigate } from "react-router-dom";
 import { ClerkProvider } from "@clerk/react";
@@ -74,13 +75,14 @@ export default function ClerkAuthProvider({ children }) {
       try {
         const cfg = await (await fetch(`${BACKEND_URL}/api/clerk/config`)).json();
         if (cfg.maintenance && !cancelled) return setUnavailable(true);
-        if (cfg.enabled || cfg.demo === true) return cancelled || setConfig(cfg);
+        if (cfg.enabled || cfg.demo === true) {
+          if (cancelled) return;
+          bootStep(2);
+          return setConfig(cfg);
+        }
       } catch {}
       if (cancelled) return;
-      if (attempt >= 20) {
-        document.getElementById("boot")?.remove();
-        return setUnavailable(true);
-      }
+      if (attempt >= 20) return setUnavailable(true);
       setTimeout(() => load(attempt + 1), 1500);
     };
     load();

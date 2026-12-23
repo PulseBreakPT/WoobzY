@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/react";
 import { mountApp } from "./app/core.js";
+import { bootOpen } from "./boot.js";
 
 // Liga a sessão do Clerk à aplicação: a interface da plataforma vive dentro deste elemento.
 export default function Workspace() {
@@ -12,7 +13,7 @@ export default function Workspace() {
   session.current = { getToken, signOut, clerk };
 
   useEffect(() => {
-    document.getElementById("boot")?.remove();
+    bootOpen();
     return mountApp(host.current, {
       getToken: () => session.current.getToken(),
       signOut: () => session.current.signOut({ redirectUrl: "/sign-in" }),

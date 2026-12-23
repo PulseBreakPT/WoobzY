@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {mountApp} from './app/core.js';
+import {bootOpen} from './boot.js';
 import {demoRequest, resetDemo} from './app/demo-session.js';
 import AuthLayout from './auth/AuthLayout.jsx';
 
@@ -8,7 +9,7 @@ export default function DemoWorkspace() {
   const [closed, setClosed] = useState(location.pathname.startsWith('/sign-'));
   useEffect(() => {
     if (closed) return;
-    document.getElementById('boot')?.remove();
+    bootOpen();
     const bridge = {
       demoRequest, resetDemo,
       signOut: () => { history.replaceState(null, '', '/sign-in'); setClosed(true); },
