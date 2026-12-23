@@ -13,7 +13,7 @@
 .page-heading::before{background:var(--scene,none) no-repeat right calc(max(50cqw - 740px,0px) + var(--page-pad)) bottom var(--art-y,8px)/auto var(--art,206px),linear-gradient(90deg,var(--deck) 38%,transparent 100%),var(--floor),var(--deck)}
 .page-heading::after{inset-block:100% auto;height:var(--sheet);border-radius:var(--sheet) var(--sheet) 0 0;background:var(--wash)}
 .page-title{grid-area:title;display:grid;gap:8px;min-width:0}
-.page-title h1{font-size:clamp(1.75rem,1.1rem + 2vw,2.75rem);font-weight:800;letter-spacing:-.04em}
+.page-title h1{font-size:2.5rem;font-weight:800;line-height:1.1;letter-spacing:-.035em}
 .page-title :is(p,time){display:flex;align-items:center;gap:8px;max-width:58ch;color:var(--muted);font-size:var(--t-base);text-wrap:pretty}
 .page-title :is(p,time) .icon{color:var(--yellow)}
 .page-title time{white-space:nowrap}
@@ -59,7 +59,7 @@ main:has([data-scene=analise]){--scene:url(./scenes/painel.svg)}
 .flow-tabs>:is([aria-current=page],[aria-pressed=true])::after{right:auto;left:100%;background:radial-gradient(circle at 100% 0,transparent 9.5px,var(--wash) 10px)}
 .flow-tabs>:is([aria-current=page],[aria-pressed=true]):focus-visible{outline-color:var(--red)}
 .flow-tabs .icon{width:18px;height:18px}
-.flow-tabs :is(b,strong){min-width:24px;padding:3px 7px 2px;border-radius:20px;background:var(--deck-3);color:#fff;font:600 1.0625rem/1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
+.flow-tabs :is(b,strong){min-width:24px;padding:3px 7px 2px;border-radius:20px;background:var(--deck-3);color:#fff;font:600 var(--t-lg)/1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
 .flow-tabs :is(b[data-ink=red],[data-value=late]:not([data-empty])>strong){background:var(--red);color:#fff}
 .flow-tabs :is(b[data-ink=amber],[data-value=today]:not([data-empty])>strong){background:var(--yellow);color:#1f1b1c}
 .flow-tabs>:is([aria-current=page],[aria-pressed=true])>:is(b:not([data-ink]),strong){background:var(--deck);color:#fff}
@@ -85,7 +85,10 @@ main>.order-toolbar{z-index:1}
   .page-heading>.heading-actions{margin-right:calc(var(--art,206px)*1.38)}
   .page-heading:not(:has(.heading-actions))>.page-title{max-width:60%}
 }
+@container workspace (max-width:46rem){.order-identity h1{font-size:1.625rem}}
+@container workspace (max-width:62rem){.page-title h1{font-size:2.125rem}}
 @container workspace (max-width:46rem){
+  .page-title h1{font-size:1.75rem;letter-spacing:-.03em}
   main>.record-actions .tools-trigger{width:var(--tap);padding:0;gap:0;font-size:0}
   .page-heading{--sheet:14px;--art:124px;--art-y:44px;gap:0 12px}
   .page-heading:has(>.flow-tabs){--art:124px;--art-y:60px}
@@ -99,7 +102,7 @@ main>.order-toolbar{z-index:1}
 @media (max-width:640px){
   .page-title{gap:4px}
   .page-title :is(p,time){font-size:var(--t-md)}
-  .page-heading:has(>.heading-actions) .page-title>p{display:none}
+  .page-title>p{display:none}
   .page-title time{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .page-title time .icon,.create-noun{display:none}
   .page-heading>.heading-actions{flex-wrap:nowrap}

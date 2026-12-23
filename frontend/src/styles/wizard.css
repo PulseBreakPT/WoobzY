@@ -124,7 +124,7 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .order-steps button:not(:disabled):hover{color:var(--ink)}
 .order-steps [aria-current]{color:var(--ink)}
 .order-steps [aria-current]::after{content:"";position:absolute;inset:auto 12px -1px 0;height:3px;border-radius:3px 3px 0 0;background:var(--red)}
-.step-mark{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--edge);border-radius:50%;font:600 .9375rem/1 var(--display)}
+.step-mark{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--edge);border-radius:50%;font:600 var(--t-lg)/1 var(--display)}
 .order-steps [aria-current] .step-mark{border-color:var(--red);background:var(--red);color:#fff}
 .is-done .step-mark{border-color:transparent;background:var(--positive-bg);color:var(--success)}
 .order-step{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
@@ -154,7 +154,7 @@ dialog.order-editor{width:min(1120px,calc(100% - 32px));max-height:min(94dvh,980
 .review-lines small,.review-lines li>span+span{color:var(--muted);font-size:var(--t-sm)}
 .review-lines b{text-align:right}
 .review-total{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-top:12px;border-top:var(--line)}
-.review-total b{font:600 1.625rem/1 var(--display)}
+.review-total b{font:600 var(--n-md)/1 var(--display)}
 
 /* Total: soma dos artigos, sempre à vista, nunca escrito à mão. */
 .order-footer{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-inline:calc(-1*var(--dx));padding:14px var(--dx) calc(14px + env(safe-area-inset-bottom));background:var(--carbon);color:var(--on-carbon)}

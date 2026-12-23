@@ -2,10 +2,11 @@
 [hidden]{display:none!important}
 html{scroll-padding:calc(var(--top) + 16px) 0 calc(var(--bar) + 16px);-webkit-text-size-adjust:100%}
 html:has(dialog[open]){overflow:hidden}
-body{margin:0;background:var(--wash);color:var(--ink);font:400 1rem/1.5 var(--body);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--wash);color:var(--ink);font:400 1rem/1.5 var(--body);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;caret-color:var(--red-ink);scrollbar-color:var(--field) transparent}
+::selection{background:var(--yellow);color:#1f1b1c}
 body,button,input,textarea,select{font-family:var(--body)}
 button,a{color:inherit;text-decoration:none;background:none;border:0;padding:0;text-align:left;font-size:inherit;line-height:inherit;
-  transition:background-color var(--speed) var(--ease),color var(--speed) var(--ease),border-color var(--speed) var(--ease),box-shadow var(--speed) var(--ease)}
+  transition:background-color var(--speed) var(--ease),color var(--speed) var(--ease),border-color var(--speed) var(--ease),box-shadow var(--speed) var(--ease),scale 100ms var(--ease)}
 button,a,select,summary,label:has([type=checkbox],[type=radio]){cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -13,10 +14,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 h1,h2,h3,p,dl,dd,ul,ol,fieldset{margin:0}
 ul,ol{padding:0}
 h1,h2,h3{font-family:var(--big);color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
-h1{font-size:clamp(1.625rem,1.2rem + 1.3vw,2.125rem);font-weight:750;line-height:1.15;letter-spacing:-.032em}
+h1{font-size:2rem;font-weight:750;line-height:1.15;letter-spacing:-.03em}
 h2{font-size:var(--t-xl);font-weight:750;line-height:1.3;letter-spacing:-.024em}
 h3{font-size:var(--t-base);font-weight:700;line-height:1.35;letter-spacing:-.01em}
 p,dd,strong,small,span{overflow-wrap:anywhere}
+p{text-wrap:pretty}
 strong,b{font-weight:650}
 small{font-size:var(--t-sm)}
 svg{display:block;flex:none}

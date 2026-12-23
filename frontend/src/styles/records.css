@@ -38,10 +38,10 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
 .catalog-contacts .icon{color:var(--faint)}
 .catalog-contacts span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .product-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.product-price strong{font:600 1.5rem/1.1 var(--display)}
+.product-price strong{font:600 var(--n-md)/1.1 var(--display)}
 .catalog-orders:has(.open-count,.open-none){justify-content:flex-start;min-width:8.75rem;margin-right:auto;border-color:transparent;background:none;line-height:1.25}
 .catalog-orders:has(.open-count,.open-none):hover{background:var(--hover)}
-.open-count{font:600 1.625rem/1 var(--display);color:var(--mark)}
+.open-count{font:600 var(--n-md)/1 var(--display);color:var(--mark)}
 .open-count+span{font-weight:550;color:var(--second)}
 .open-count+span small{display:block;font-size:var(--t-xs);font-weight:600;color:var(--red-ink)}
 .open-none{font-weight:450;color:var(--muted)}
@@ -59,7 +59,7 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
 .quote-row>.record-main{order:0}
 .quote-key,.quote-date{display:flex!important;align-items:center;gap:8px!important;font-size:var(--t-sm);color:var(--muted);font-weight:550;white-space:nowrap}
 .quote-row>.badge{justify-self:start}
-.quote-row>strong{text-align:right;font:600 1.375rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.quote-row>strong{text-align:right;font:600 var(--n-sm)/1.1 var(--display);font-variant-numeric:tabular-nums}
 .quote-row>.icon{color:var(--faint)}
 .quote-row:hover .record-main strong{color:var(--red-ink)}
 
@@ -95,6 +95,7 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
 :is(#operational-save,#settings-save,#rules-save){gap:0}
 :is(#operational-save,#settings-save,#rules-save)>fieldset{margin-top:10px;padding-block:14px;border-top:var(--hair)}
 :is(#operational-save,#settings-save,#rules-save)>fieldset:first-child{margin-top:0;padding-top:10px;border-top:0}
+:is(#operational-save,#settings-save,#rules-save)>.field-help+fieldset{margin-top:20px}
 :is(#operational-save,#settings-save,#rules-save) legend{margin:0;padding-right:12px}
 #operational-save>fieldset{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:end}
 #operational-save>fieldset>:is(legend,.field-help){grid-column:1/-1;margin-bottom:0}
@@ -113,7 +114,7 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
 .stock-balances{display:flex;flex-wrap:wrap;gap:1px;overflow:hidden;border:var(--line);border-radius:var(--r-md);background:var(--rule)}
 .stock-balances>div{flex:1 1 8rem;padding:14px 16px;background:var(--paper)}
 .stock-balances dt{font-size:var(--t-sm);color:var(--muted)}
-.stock-balances dd{margin-top:8px;font-size:1.625rem;color:var(--mark)}
+.stock-balances dd{margin-top:8px;font-size:var(--n-md);color:var(--mark)}
 .stock-recent ol{display:grid;gap:8px;padding-left:20px;font-size:var(--t-md)}
 
 .quote-cover .dossier-facts>div:first-child{margin-left:0;padding-left:0;border-left:0}
@@ -125,7 +126,7 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
 .quote-line>span+span{color:var(--muted)}
 .quote-line>:is(span+span,strong){text-align:right;font-variant-numeric:tabular-nums}
 .quote-total{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-top:16px;border-top:var(--line);font-weight:600}
-.quote-total strong{font:600 1.75rem/1 var(--display);font-variant-numeric:tabular-nums}
+.quote-total strong{font:600 var(--n-lg)/1 var(--display);font-variant-numeric:tabular-nums}
 .fact-list>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:12px 0;border-top:var(--hair);font-size:var(--t-md)}
 .fact-list dt{color:var(--muted)}
 .fact-list dd{min-width:0;font-weight:600;overflow-wrap:anywhere}
@@ -157,9 +158,10 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
   .catalog-data-row{grid-template-columns:42px minmax(0,1fr);padding:16px var(--pad)}
   .catalog-data-row>:is(.catalog-contacts,.product-price,.catalog-links){grid-column:1/-1}
   .catalog-data-row{row-gap:4px}
-  .catalog-contacts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}
-  .catalog-contacts a{min-height:40px}
-  .catalog-links{flex-wrap:nowrap;justify-content:flex-start}
+  .catalog-data-row>:is(.catalog-contacts,.catalog-links){grid-column:2/-1}
+  .catalog-data-row>.catalog-links:not(:has(.open-count,.open-none)){grid-column:1/-1}
+  .catalog-contacts a{min-height:var(--tap)}
+  .catalog-links{flex-wrap:nowrap;justify-content:flex-end}
   .catalog-orders:has(.open-count,.open-none){margin-left:-12px;padding-inline:12px}
   .is-priced.catalog-data-row,.is-priced.has-category.catalog-data-row{grid-template-columns:42px minmax(0,1fr) auto}
   .catalog-category{grid-column:2/-1;grid-row:2}
@@ -170,7 +172,6 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
   .catalog-orders:has(.open-count,.open-none){flex-direction:row;align-items:center;gap:8px;font-size:var(--t-sm)}
   .catalog-orders:has(>.icon) span{position:static;width:auto;height:auto;clip-path:none}
   .catalog-orders{min-height:var(--tap);padding-inline:14px}
-  .catalog-links .catalog-remove{margin-left:auto}
   .record-row.team-person{align-items:start}
   .team-load{grid-column:2/-1}
   .team-row-actions{grid-area:3/2/auto/-1;justify-content:flex-start}
@@ -188,6 +189,7 @@ main>.detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1f
   .settings-identity>label:nth-child(-n+2){grid-column:1/-1}
   .settings-task>.btn{width:100%}
 }
+@container workspace (max-width:32rem){.record-row:not(.stock-row,.catalog-data-row,.team-person)>.heading-actions:last-child:has(>.btn.secondary){margin-left:-10px}}
 @container workspace (max-width:22rem){.team-tags{grid-area:3/2/auto/-1;justify-content:flex-start}.team-person>.record-main{grid-column:2/-1}.team-row-actions{grid-area:4/1/auto/-1}}
 @container workspace (max-width:27rem){.catalog-orders{gap:6px;padding-inline:10px}}
 @container workspace (max-width:21rem){.catalog-orders:has(span) .icon{display:none}}

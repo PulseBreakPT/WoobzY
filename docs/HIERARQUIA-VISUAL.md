@@ -43,7 +43,15 @@ no ficheiro respetivo em vez de acrescentar uma folha que a substitua.
   ativo ou a seguir, sobre grafite. Os tons dos estados vêm de `--mark`, `--tint` e `--dot`.
 - **Tipografia.** Manrope nos títulos, em caixa de frase; DM Sans no texto; Barlow
   Condensed apenas em algarismos, datas e valores.
-- **Superfícies.** Um painel por assunto. Dentro dele, linhas finas, nunca outra caixa.
+- **Superfícies.** Um painel por assunto. Dentro dele, linhas finas, nunca outra caixa
+  nem barras coloridas de lado.
+- **Uma ação principal.** Vermelho cheio só na ação da página ou do diálogo. A ação de cada
+  linha ou cartão é vermelha clara e só enche ao passar o rato.
+- **Listas de trabalho.** Pedidos, seguimento e contas usam `.work-list`: quem, o quê e ação
+  em colunas alinhadas; em ecrã estreito cada linha empilha.
+- **Números.** Os tamanhos de Barlow Condensed vêm de `--n-sm` a `--n-2xl`.
+- **Foco e toque.** O foco é grafite no claro e amarelo no escuro; o vermelho num campo quer
+  dizer erro. Em ecrã tátil os alvos de ação têm 44 px.
 - **Espaço.** O conteúdo responde à largura do painel (`@container workspace`), não à
   do ecrã. Até 640 px os diálogos abrem a partir de baixo e o formulário de encomenda ocupa o ecrã todo.
 - **Ficha.** A ordem no DOM é a sequência recebida do servidor; as duas colunas são só CSS.

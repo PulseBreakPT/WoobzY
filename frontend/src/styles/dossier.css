@@ -5,7 +5,7 @@
 .dossier-masthead{display:grid;grid-template:"id keys" auto "focus focus" auto/minmax(0,1fr) auto}
 .order-identity{grid-area:id;display:grid;align-content:start;gap:10px;min-width:0;padding:28px 32px 26px}
 .dossier-id-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.dossier-id-line>:is(strong,p){padding:4px 10px;border:1.5px solid var(--ink);border-radius:var(--r-sm);font:600 1.0625rem/1.2 var(--display);letter-spacing:.02em}
+.dossier-id-line>:is(strong,p){padding:4px 10px;border:1.5px solid var(--ink);border-radius:var(--r-sm);font:600 var(--t-lg)/1.2 var(--display);letter-spacing:.02em}
 .order-identity h1{max-width:26ch}
 .dossier-client{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .dossier-client strong{color:var(--ink)}
@@ -17,7 +17,7 @@
 .dossier-facts>div{margin-left:28px;border-left:var(--line)}
 .dossier-commitment-label,.dossier-facts dt{display:flex;align-items:center;gap:7px;font-size:var(--t-sm);font-weight:500;color:var(--muted)}
 .dossier-commitment-label .icon,.dossier-facts .icon{width:16px;height:16px;color:var(--faint)}
-.dossier-commitment :is(strong,time),.dossier-facts dd{font:600 1.75rem/1.05 var(--display);font-variant-numeric:tabular-nums;color:var(--mark,var(--ink))}
+.dossier-commitment :is(strong,time),.dossier-facts dd{font:600 var(--n-lg)/1.05 var(--display);font-variant-numeric:tabular-nums;color:var(--mark,var(--ink))}
 .dossier-facts [data-ink=neutral] dd{color:var(--ink)}
 .dossier-commitment>time{font:400 var(--t-sm)/1.4 var(--body);color:var(--muted)}
 .dossier-commitment small{color:var(--muted)}
@@ -91,7 +91,7 @@
 .item-totals .flow-facts.flow-facts>div{display:flex;justify-content:space-between;gap:16px;padding:0;border:0;background:none}
 .item-totals dt{color:var(--muted);font-size:var(--t-md)}
 .item-totals dd{margin:0;font-size:var(--t-md);font-weight:600;font-variant-numeric:tabular-nums}
-.item-totals dd b{font:600 1.625rem/1 var(--display)}
+.item-totals dd b{font:600 var(--n-md)/1 var(--display)}
 .item-totals .field-help{margin-top:12px;text-align:right}
 .quiet-form>summary{display:inline-flex;align-items:center;gap:7px;min-height:var(--tap);font-weight:600;font-size:var(--t-md);color:var(--second);cursor:pointer;list-style:none}
 .quiet-form>summary::-webkit-details-marker{display:none}
@@ -136,7 +136,7 @@
 .dossier-data .detail-grid>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:11px 0;border-top:var(--hair)}
 .dossier-data .detail-grid>div:first-child{border:0;padding-top:0}
 .dossier-data .detail-grid dd{margin:0;text-align:right}
-.payment-balance{display:grid;gap:14px;padding:18px 20px;border-radius:var(--r-md);background:var(--inset)}
+.payment-balance{display:grid;gap:14px;padding-block:4px 12px}
 .payment-balance dd{font-size:1.75rem!important;color:var(--mark,var(--ink))}
 .payment-balance [data-ink=neutral] dd{color:var(--ink)}
 #order-note{gap:0}

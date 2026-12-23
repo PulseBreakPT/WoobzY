@@ -2,14 +2,21 @@
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);max-width:100%;padding:9px 16px;border:1px solid transparent;
   border-radius:var(--r-md);font-size:var(--t-md);font-weight:650;line-height:1.25;text-align:center;overflow-wrap:anywhere}
 .btn .icon{width:18px;height:18px}
+.btn:active:not(:disabled){scale:.97}
 .btn.primary{background:var(--red);color:#fff;box-shadow:inset 0 1px #ffffff26,0 1px 2px #1f1b1c33}
 .btn.primary .icon{stroke-width:2.1}
 .btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--red) 84%,#1f1b1c)}
+/* Por escolher: sem cor, para não parecer um aviso nem uma ação disponível. */
+.btn.primary:disabled{background:var(--hover);color:var(--muted);box-shadow:none;opacity:1}
+/* A mesma ação em cada linha de uma lista: o vermelho cheio fica para a ação da página. */
+:is(.flow-card,.ship-card)>footer .btn.primary:not(:disabled){background:var(--warm);color:var(--red-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red-ink) 22%,transparent)}
+:is(.flow-card,.ship-card)>footer .btn.primary:hover:not(:disabled){background:var(--red);color:#fff;box-shadow:none}
 .btn.secondary{background:var(--paper);border-color:var(--edge);color:var(--ink);box-shadow:var(--lift)}
 .btn.secondary .icon{color:var(--muted)}
 .btn.secondary:hover:not(:disabled){background:var(--hover);border-color:color-mix(in srgb,var(--edge) 60%,var(--field))}
-.btn.text-btn{padding-inline:10px;color:var(--red-ink)}
-.btn.text-btn:hover{background:var(--warm)}
+.btn.text-btn{padding-inline:10px;color:var(--ink)}
+.btn.text-btn .icon{color:var(--muted)}
+.btn.text-btn:hover{background:var(--hover)}
 .btn.icon-btn{flex:none;width:var(--tap);padding:0;color:var(--second)}
 .btn.icon-btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
 .btn.icon-btn.secondary{color:var(--second)}
@@ -28,7 +35,9 @@ form>label,fieldset>label,fieldset>div>label{align-content:start}
   font-size:1rem;font-weight:400;line-height:1.4;transition:border-color var(--speed),box-shadow var(--speed)}
 :is(input,textarea,select):hover:not(:disabled,[type=checkbox],[type=radio]),.ui-select-trigger:hover:not(:disabled){border-color:var(--ink)}
 :is(input,textarea):not([type=checkbox],[type=radio]):focus-visible,.ui-select-trigger:focus-visible,.ui-select-trigger[aria-expanded=true]{
-  outline:none;border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 18%,transparent)}
+  outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+/* O vermelho num campo quer dizer sempre erro. */
+:is(input,textarea):user-invalid:not([type=checkbox],[type=radio]){border-color:var(--red-ink);box-shadow:0 0 0 1px var(--red-ink)}
 textarea{min-height:96px;resize:vertical;line-height:1.55}
 textarea[readonly],input[readonly]{background:var(--inset)}
 ::placeholder{color:var(--faint);opacity:1}
@@ -101,7 +110,7 @@ select.ui-select-model,.select:has(.ui-select-model)>.icon,input.site-picker-mod
 .avatar{background:var(--carbon);color:var(--yellow)}
 kbd{padding:2px 6px;border:var(--line);border-radius:5px;background:var(--paper);color:var(--muted);font:500 var(--t-xs)/1.4 var(--body);white-space:nowrap}
 .empty,.compact-empty{display:grid;justify-items:center;gap:8px;padding:48px 24px;text-align:center;color:var(--muted);font-size:var(--t-md)}
-.empty h3{font-size:var(--t-lg);color:var(--ink)}
+.empty h2{font-size:var(--t-lg);color:var(--ink)}
 .empty p,.compact-empty p{max-width:44ch}
 .empty .btn{margin-top:12px}
 .empty-icon{display:grid;place-items:center;width:60px;height:60px;margin-bottom:8px;border-radius:var(--r-lg);background:var(--carbon);color:var(--yellow)}
@@ -111,10 +120,10 @@ kbd{padding:2px 6px;border:var(--line);border-radius:5px;background:var(--paper)
 main>.empty{border:var(--shell);border-radius:var(--r-lg);background:var(--paper)}
 .page-section .empty::before{content:none!important}
 .page-section .empty>.empty-icon{display:grid!important}
-.page-section .empty{grid-template-columns:auto minmax(0,1fr);justify-items:start;gap:2px 14px;padding:14px;border-radius:var(--r-md);background:var(--inset);text-align:left}
+.page-section .empty{grid-template-columns:auto minmax(0,1fr);justify-items:start;gap:2px 14px;padding:4px 0;text-align:left}
 .page-section .empty-icon{grid-row:1/4;align-self:center;width:40px;height:40px;margin:0;border-radius:var(--r-md)}
 .page-section .empty-icon .icon{width:20px;height:20px}
-.page-section .empty h3{font-size:var(--t-base)}
+.page-section .empty h2{font-size:var(--t-base)}
 .compact-empty{padding:36px 20px}
 .compact-empty strong{color:var(--ink)}
 .compact-empty>.icon{color:var(--faint)}
@@ -160,4 +169,5 @@ dialog .bone-head{display:none}
 .segment.btn{min-height:38px;padding:6px 16px;border:0;border-radius:var(--r-md);background:none;color:var(--second);font-size:var(--t-md);font-weight:600;box-shadow:none}
 .segment.btn:hover{background:var(--hover)}
 .segment.btn.active{background:var(--deck);color:var(--yellow)}
+[data-theme=dark] :is(.segment.btn.active,.week-day[aria-pressed=true]){background:var(--carbon-3)}
 @media (pointer:coarse){.segment.btn{min-height:44px}}

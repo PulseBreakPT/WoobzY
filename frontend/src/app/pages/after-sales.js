@@ -20,7 +20,7 @@ const tile = rows => facts(rows);
 function casesView(app, d) {
   const shown = app.caseState || 'open';
   return tile([['Abertos',String(d.open)],['Fora do prazo',String(d.late),d.late ? 'red' : ''],['Tempo médio de resolução',d.average_days === null ? '—' : `${quantity(d.average_days)} dias`],['Custo das resoluções',euro(d.cost_cents)]]) +
-    `<div class="spread"><div class="segments" role="group" aria-label="Mostrar">${[['open','Por resolver'],['closed','Resolvidos']].map(([key,title]) => button('case-state',title,'','segment' + (key === shown ? ' active' : ''),key,'',`aria-pressed="${key === shown}"`)).join('')}</div>${d.causes.length ? `<p class="muted">${d.causes.slice(0,3).map(([name,n]) => `${html(name)} ${n}`).join(' · ')}</p>` : ''}</div>` +
+    `<div class="spread"><div class="segments" role="group" aria-label="Mostrar">${[['open','Por resolver'],['closed','Resolvidos']].map(([key,title]) => button('case-state',title,'','segment' + (key === shown ? ' active' : ''),key,'',`aria-pressed="${key === shown}"`)).join('')}</div>${d.causes.length ? `<p class="muted">Causas: ${d.causes.slice(0,3).map(([name,n]) => `${html(name)} ${n}`).join(' · ')}</p>` : ''}</div>` +
     recordList(d.items,c => caseRow(c),'casos',{symbol:'LifeBuoy',text:shown === 'open' ? 'Nenhuma reclamação por resolver.' : 'Os casos resolvidos ficam aqui.'});
 }
 function reviewsView(app, d) {

@@ -77,7 +77,7 @@ function upcoming(app, data) {
     <span>${selected?'Tipo':'Prazo'}</span><span>Cliente e artigos</span><span>Estado</span><span>Total</span>
   </div>`;
   let contents = columns + rows;
-  if (busy) contents = '<div class="compact-empty"><span class="spinner"></span>A carregar o dia…</div>';
+  if (busy) contents = `<div class="bone-list" role="status"><span class="sr-only">A carregar o dia…</span>${'<div aria-hidden="true"><i></i><span><i></i><i></i></span><i></i></div>'.repeat(3)}</div>`;
   else if (error) contents = `<div class="compact-empty"><p>${html(error)}</p>${button('agenda-date','Tentar novamente','RotateCcw','secondary',selected)}</div>`;
   else if (!rows) contents = `<div class="compact-empty" data-testid="dashboard-deadlines-empty">${icon('CalendarDays',28)}
     <strong>${selected?'Sem entregas ou levantamentos pendentes neste dia':'Nenhum prazo pendente'}</strong>

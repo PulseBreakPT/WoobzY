@@ -19,7 +19,6 @@ main>*{min-width:0}
 .sidebar .nav-link:hover{background:var(--carbon-2);color:#fff}
 .nav-link .icon{width:20px;height:20px}
 .sidebar .nav-link.active{background:var(--deck-2);color:#fff;font-weight:650;box-shadow:inset 0 0 0 1px #ffffff0f}
-.sidebar .group:not(.utility) .nav-link.active::before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:var(--yellow)}
 .sidebar .nav-link.active .icon{color:var(--yellow)}
 .nav-link b{margin-left:auto;min-width:24px;padding:2px 7px;border-radius:20px;background:var(--carbon-3);color:#fff;font-size:var(--t-xs);font-weight:650;text-align:center;font-variant-numeric:tabular-nums}
 .sidebar .nav-link.active b{background:var(--yellow);color:#1f1b1c}
@@ -48,6 +47,8 @@ main>*{min-width:0}
 .demo-indicator{display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--muted)}
 .search{display:flex;align-items:center;gap:10px;width:clamp(210px,22vw,320px);min-height:40px;padding:0 8px 0 13px;border:var(--line);border-radius:var(--r-md);background:var(--inset);color:var(--muted);font-size:var(--t-md)}
 .search>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* O título da página já diz onde se está; o caminho completo só faz falta dentro de uma ficha. */
+.workspace-main:has(.page-heading) .location>:is(strong,.icon){display:none}
 .search:hover{border-color:var(--field);color:var(--ink)}
 .reading-toggle{display:grid;place-items:center;min-width:var(--tap);min-height:var(--tap);border-radius:var(--r-md);font-size:var(--t-base);color:var(--second)}
 .reading-toggle span{display:none}
@@ -55,7 +56,7 @@ main>*{min-width:0}
 .reading-toggle[aria-pressed=true]{color:var(--red-ink)}
 .icon-btn.bell{position:relative;display:grid;place-items:center;width:var(--tap);height:var(--tap);border-radius:var(--r-md);color:var(--second)}
 .icon-btn.bell:hover{background:var(--hover)}
-.bell i{position:absolute;top:3px;right:1px;min-width:19px;height:19px;padding:0 4px;border:2px solid var(--deck);border-radius:20px;background:var(--red);color:#fff;font:700 .6875rem/15px var(--body);text-align:center}
+.bell i{position:absolute;top:3px;right:1px;min-width:19px;height:19px;padding:0 4px;border:2px solid var(--deck);border-radius:20px;background:var(--red);color:#fff;font:700 var(--t-xs)/15px var(--body);text-align:center}
 .profile{flex:none;display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:3px 6px 3px 4px;border-radius:var(--r-md)}
 .profile:hover{background:var(--hover)}
 .profile>.icon{color:var(--faint)}
@@ -114,8 +115,8 @@ main>*{min-width:0}
   .profile{padding:4px}
   .profile .avatar{width:34px;height:34px}
 }
-@media (max-width:420px){.reading-toggle{min-width:36px}.mobile-home .wordmark{display:none}.demo-badge{max-width:92px;white-space:normal;line-height:1.15}}
-@media (max-width:340px){.demo-badge .icon{display:none}.tools :is(.reading-toggle,.search){min-width:34px;width:34px}}
+@media (max-width:420px){.reading-toggle{min-width:36px}.mobile-home .wordmark{display:none}.demo-badge .icon{display:none}}
+@media (max-width:350px){.demo-badge{max-width:76px;white-space:normal;line-height:1.15}.tools :is(.reading-toggle,.search){min-width:34px;width:34px}}
 @media (max-height:480px){.topbar{position:static}:root{--top:52px}}
 @container workspace (max-width:23rem){
   .record-actions :is(.tools-trigger,[data-act=order-pdf]){width:var(--tap);padding:0;gap:0;font-size:0}

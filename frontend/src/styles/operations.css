@@ -4,10 +4,14 @@
 .flow-facts dt{font-size:var(--t-sm);color:var(--muted)}
 .flow-facts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .flow-facts [data-ink] dd{color:var(--mark)}
+/* Dentro de um cartão os factos são só colunas: nunca uma caixa dentro de outra. */
+:is(.page-section,.flow-card) .flow-facts{gap:14px 28px;overflow:visible;border:0;border-radius:0;background:none}
+:is(.page-section,.flow-card) .flow-facts>div{padding:0;background:none}
 .order-plan{display:grid;gap:10px}
 /* Avisos da encomenda: um só cartão, uma linha por assunto, o tom fica na margem. */
 .flow-notices{overflow:hidden;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--rest)}
-.flow-notices>.wizard-notice{align-items:center;padding:12px var(--pad);border-radius:0;background:none;box-shadow:inset 4px 0 var(--dot)}
+.flow-notices>.wizard-notice{align-items:center;padding:12px var(--pad);border-radius:0;background:none}
+.flow-notices>.wizard-notice>.icon:first-child{color:var(--dot)}
 .flow-notices>.wizard-notice+.wizard-notice{border-top:var(--hair)}
 .flow-notices strong{color:var(--ink)}
 .order-plan:empty{display:none}
@@ -30,6 +34,10 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .buy-line{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 7rem 7rem}
 .buy-line:not(:has(.buy-orders)){grid-template-columns:minmax(0,1fr) 7rem 7rem auto}
 .buy-line>.record-main{align-self:center}
+/* Num cartão, as linhas de compra são só linhas; os nomes das colunas leem-se uma vez. */
+.need-group>.buy-lines{border:0;border-radius:0;border-block:var(--hair)}
+.need-group .buy-line{padding-inline:0}
+.need-group .actions{margin-top:0}
 .buy-pick{display:flex!important;align-items:center;gap:12px;align-self:center}
 .buy-pick input{flex:none}
 .buy-orders{display:flex;flex-wrap:wrap;gap:6px;align-self:center;min-width:0}
@@ -53,12 +61,13 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .sheet-body{display:grid;gap:14px;padding:6px 0 16px}
 .sheet-actions{padding-top:16px;border-top:var(--hair);flex-wrap:wrap}
 .customer-summary{display:grid;gap:12px;margin-bottom:18px}
+.customer-summary .flow-facts>div{flex-basis:6.75rem}
 
 /* Entregas e levantamentos: o dia escolhe-se na semana, cada pessoa tem o seu percurso. */
 .day-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
 .week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex:1 1 26rem;max-width:42rem;padding:5px;border:var(--shell);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--rest)}
 .week-day{display:grid;justify-items:center;gap:3px;padding:8px 2px 7px;border-radius:var(--r-md);text-align:center;font-size:var(--t-xs);font-weight:600;color:var(--muted)}
-.week-day b{font:600 1.625rem/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.week-day b{font:600 var(--n-md)/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
 .week-day:hover{background:var(--hover)}
 .week-day.is-today b{color:var(--red-ink)}
 .week-day[aria-pressed=true]{background:var(--deck);color:var(--on-carbon-muted)}
@@ -82,7 +91,7 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .ship-card header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
 .ship-card header>div{display:grid;min-width:0;overflow-wrap:anywhere}
 .ship-card header small{color:var(--muted);font-size:var(--t-sm)}
-.ship-stop{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--carbon);color:var(--yellow);font:600 1.25rem/1 var(--display);font-variant-numeric:tabular-nums}
+.ship-stop{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--carbon);color:var(--yellow);font:600 var(--n-sm)/1 var(--display);font-variant-numeric:tabular-nums}
 .ship-lines{display:grid;align-content:start;gap:6px;margin:0;padding:0;list-style:none;font-size:var(--t-md)}
 .ship-lines li{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .ship-lines small{color:var(--muted)}
@@ -96,7 +105,7 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .ship-card footer{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:flex-end;gap:8px;max-width:24rem}
 .ship-card footer:empty{display:none}
 .counter-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;max-width:44rem}
-.counter-search input{min-height:60px;font-size:1.25rem}
+.counter-search input{min-height:60px;font-size:var(--n-sm)}
 .counter-search .btn{min-height:60px}
 .counter-search .form-error{grid-column:1/-1}
 .sign-box{display:grid;gap:8px;justify-items:start}
@@ -111,6 +120,7 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .message-row{align-items:start;flex-wrap:wrap}
 
 /* Compras e stock */
+@container workspace (min-width:46.01rem){.need-group .buy-line:not(:first-child)>label:not(.buy-pick){gap:0;font-size:0}}
 .purchase-line{gap:18px}
 .purchase-grid{display:grid;grid-template-columns:42px minmax(0,1fr) 9rem 8.5rem 9rem 7rem 16px;gap:4px 18px}
 .purchase-grid.list-head>:first-child{grid-column:1/3}
@@ -119,7 +129,7 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .purchase-progress progress{width:100%}
 .purchase-when{display:grid;flex:0 0 7rem;font-size:var(--t-md)}
 .purchase-when small{color:var(--muted)}
-.purchase-total{text-align:right;font:600 1.375rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.purchase-total{text-align:right;font:600 var(--n-sm)/1.1 var(--display);font-variant-numeric:tabular-nums}
 .purchase-row>.icon{color:var(--faint)}
 @container workspace (min-width:56.01rem){.purchase-when small{display:none}}
 /* Stock: a etiqueta só se repete onde não há cabeçalho de tabela. */
@@ -129,8 +139,8 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .stock-numbers{grid-column:2/6;display:grid;grid-template-columns:subgrid;align-items:center;margin:0}
 .stock-numbers>div{display:grid;justify-items:end;gap:5px}
 .stock-numbers dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.stock-numbers dd{margin:0;font:600 1.375rem/1 var(--display);font-variant-numeric:tabular-nums;color:var(--second)}
-.stock-numbers [data-ink] dd{font-size:1.75rem;color:var(--mark)}
+.stock-numbers dd{margin:0;font:600 var(--n-sm)/1 var(--display);font-variant-numeric:tabular-nums;color:var(--second)}
+.stock-numbers [data-ink] dd{font-size:var(--n-lg);color:var(--mark)}
 .stock-level{display:block;width:100%;height:5px;border-radius:5px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--paper) 0 calc(50% + 1px),transparent 0),linear-gradient(90deg,var(--dot) var(--level),var(--edge) 0)}
 .stock-row .btn{overflow-wrap:normal;white-space:nowrap}
 .stock-row>.heading-actions{justify-content:flex-end;flex-wrap:nowrap}
@@ -161,8 +171,9 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
   .purchase-row>.purchase-when{grid-area:bar;justify-self:end;display:flex;gap:6px;font-size:var(--t-sm)}
   .stock-head+.record-list{border-top:var(--shell);border-radius:var(--r-lg)}
   .record-row.stock-row{grid-template-columns:minmax(0,1fr) auto;row-gap:14px;padding-block:18px}
-  .stock-numbers{grid-column:1/-1;grid-row:2;grid-template-columns:1.6fr repeat(3,1fr);gap:12px 16px}
-  .stock-numbers>div{justify-items:start;align-content:end}
+  .stock-numbers{grid-column:1/-1;grid-row:2;grid-template-columns:1.6fr repeat(3,1fr);gap:12px 16px;align-items:start}
+  .stock-numbers>div{justify-items:start;align-content:start}
+  .stock-numbers dd{min-height:var(--n-lg);display:flex;align-items:flex-end}
   .stock-numbers dt{position:static;width:auto;height:auto;clip-path:none;font-size:var(--t-xs);color:var(--muted)}
 }
 @container workspace (max-width:760px){
@@ -192,7 +203,7 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
   .record-row.stock-row{grid-template-columns:minmax(0,1fr);padding-inline:var(--pad)}
   .stock-numbers{grid-template-columns:1.5fr repeat(3,minmax(0,1fr))}
   .stock-numbers>div{align-content:start}
-  .stock-row>.heading-actions>.btn{flex:1}
+  .stock-row>.heading-actions{justify-content:flex-start;margin-left:-10px}
   .ship-slot{grid-template-columns:minmax(0,1fr);gap:2px}
   .ship-slot:not(:last-child)::after{display:none}
   .ship-order{display:flex;justify-content:flex-end}
@@ -210,3 +221,18 @@ dialog.wide-dialog{width:min(860px,calc(100% - 32px))}
 .near-days small{color:var(--second)}
 .truck-band{margin-bottom:14px}
 .truck-band>.wizard-notice{margin:0}
+
+/* Com o dedo, tudo o que se toca tem altura para isso. */
+@media (pointer:coarse){
+  .chip.btn,.record-row .heading-actions .btn,.catalog-orders{min-height:var(--tap)}
+  .record-row .heading-actions :is(.icon-btn,.tools-trigger),.ship-card .tools-trigger{width:var(--tap)}
+  .ship-info{gap:0}
+  .ship-info>*{align-items:center;min-height:32px}
+  .ship-info>a{min-height:var(--tap)}
+  .ship-info .icon{margin-top:0}
+  .due-lines li{align-items:center}
+  .due-lines a{display:inline-flex;align-items:center;min-height:36px;margin-block:-4px}
+  .buy-orders>a{align-items:center;min-height:36px;padding-inline:12px}
+  .demo-badge,.fulfilment{position:relative}
+  :is(.demo-badge,.fulfilment)::after{content:"";position:absolute;inset:-7px 0}
+}

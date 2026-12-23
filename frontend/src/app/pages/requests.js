@@ -47,7 +47,7 @@ function view(app) {
   const none = waiting ? empty('Clock3','Ninguém à espera','Quando um cliente quiser um artigo esgotado, ponha-o aqui. O Cais avisa quando chegar.',make ? button('wait-new','Pôr em espera','Plus','secondary') : '') :
     which === 'closed' ? empty('History','Ainda sem pedidos tratados','Quando um pedido passa a encomenda, fica aqui com a ligação.') : empty('Inbox',app.requestMine ? 'Nada seu por tratar' : 'Tudo respondido','Registe aqui o que os clientes pedem por telefone, email ou WhatsApp.',make ? button('request-new','Novo pedido','Plus','secondary') : '');
   return pageHeading('Pedidos',NOTES[which],create,{rail:tabs('Vistas de pedidos',path(app),[['pedidos','Por tratar',d.open,d.late ? 'red' : ''],['pedidos/espera','Lista de espera',d.ready,'green'],['pedidos/tratados','Tratados']])}) + filter +
-    (d.items.length ? `<div class="card-list">${d.items.map(r => waiting ? waitCard(app,r) : requestCard(app,r)).join('')}</div>` : none);
+    (d.items.length ? `<div class="work-list">${d.items.map(r => waiting ? waitCard(app,r) : requestCard(app,r)).join('')}</div>` : none);
 }
 
 // Formulários --------------------------------------------------------------------------------------------------

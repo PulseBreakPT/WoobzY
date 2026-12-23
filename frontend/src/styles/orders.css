@@ -30,7 +30,7 @@
 .order-group{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .order-group>h2{display:flex;align-items:center;gap:10px;padding-left:4px;font-size:var(--t-lg)}
 .order-group>h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--field)}
-.order-group>h2>b{font:600 1.25rem/1 var(--display);color:var(--muted)}
+.order-group>h2>b{font:600 var(--n-sm)/1 var(--display);color:var(--muted)}
 [data-group=late]>h2::before{background:var(--red)}
 [data-group=late]>h2,[data-group=late]>h2>b{color:var(--red-ink)}
 [data-group=today]>h2::before{background:var(--yellow);box-shadow:inset 0 0 0 1px #1f1b1c33}
@@ -47,8 +47,8 @@
 .order-entry:hover{background:var(--inset)}
 .order-line{position:relative;grid-template-areas:"due id track next price go" "due name track next price go" "due client track next price go";grid-template-rows:auto auto 1fr;row-gap:2px;align-items:start;width:100%;padding-block:14px}
 .order-due{grid-area:due;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:12px;font-size:var(--t-sm)}
-.order-due time,.deadline-symbol{display:grid;place-items:center;align-content:center;gap:3px;height:48px;border-radius:var(--r-md);background:var(--hover);color:var(--muted);font-size:.6875rem;font-weight:600;line-height:1}
-.order-due time strong{font-size:1.375rem;color:var(--ink)}
+.order-due time,.deadline-symbol{display:grid;place-items:center;align-content:center;gap:3px;height:48px;border-radius:var(--r-md);background:var(--hover);color:var(--muted);font-size:var(--t-xs);font-weight:600;line-height:1}
+.order-due time strong{font-size:var(--n-sm);color:var(--ink)}
 .deadline-copy{display:grid;gap:3px;line-height:1.35;color:var(--muted)}
 .deadline-copy strong{color:var(--ink);font-weight:600}
 .deadline-copy>span{display:flex;align-items:center;gap:5px}
@@ -66,18 +66,16 @@
 .order-id .badge{min-height:0;padding:0;background:none}
 .order-name{grid-area:name;font-size:1.0625rem;font-weight:650;line-height:1.35;letter-spacing:-.01em}
 .order-entry{position:relative}
-.order-entry:has(>:is(.late,.today))::before{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:4px;background:var(--yellow)}
-.order-entry:has(>.late)::before{background:var(--red)}
 .order-line:hover .order-name{color:var(--red-ink)}
 .order-client{grid-area:client;overflow:hidden;font-size:var(--t-sm);color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
 .order-tracking{grid-area:track;display:grid;gap:9px;justify-items:start}
 .order-state{display:flex;flex-wrap:wrap;gap:5px}
 .order-owner{display:flex;align-items:center;gap:8px;font-size:var(--t-sm);color:var(--second)}
-.order-owner b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hover);font-size:.625rem;font-weight:700}
+.order-owner b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--hover);font-size:var(--t-xs);font-weight:700}
 .order-next-action{grid-area:next;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;font-size:var(--t-sm);line-height:1.4;color:var(--second)}
 .order-next-action>.icon{margin-top:1px;color:var(--mark)}
 .action-score{display:none}
-.order-price{grid-area:price;text-align:right;font:600 1.375rem/1.1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.order-price{grid-area:price;text-align:right;font:600 var(--n-sm)/1.1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .order-price small{display:block;font-size:var(--t-xs);font-weight:500;color:var(--muted)}
 .order-line>.icon{grid-area:go;color:var(--faint);margin-top:3px}
 .fulfilment{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;width:fit-content;max-width:calc(100% - 2*var(--pad));margin:-6px 0 14px calc(var(--pad) + 192px);min-height:32px;padding:4px 12px;border-radius:var(--r-sm);background:var(--tint);color:var(--mark);font-size:var(--t-sm)}
@@ -89,7 +87,7 @@
 .is-done .order-due>.icon{color:var(--success)}
 .is-done .order-name{overflow:hidden;font-size:var(--t-base);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .is-done .order-owner,.is-done.delivered .order-tracking,.is-done .order-due :is(.deadline-symbol,time){display:none}
-.is-done .order-price{font-size:1.125rem;color:var(--second)}
+.is-done .order-price{font-size:var(--t-lg);color:var(--second)}
 .is-done>.icon{margin:0}
 .is-compact .order-line{padding-block:9px}
 .is-compact :is(.fulfilment,.order-client,.deadline-copy>span:not(.sr-only),.order-owner){display:none}
@@ -127,9 +125,9 @@
   .is-done .order-tracking{display:none}
   .is-done .order-id{justify-content:flex-end}
   .is-done :is(.order-due,.order-price){margin:0}
-  .is-done .order-price{font-size:1.25rem}
+  .is-done .order-price{font-size:var(--n-sm)}
   .order-due{margin-bottom:6px}
-  .order-price{align-self:center;font-size:1.625rem;margin-bottom:6px}
+  .order-price{align-self:center;font-size:var(--n-md);margin-bottom:6px}
   .order-tracking{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:6px}
   .order-next-action{margin-top:4px;padding-top:10px;border-top:var(--hair)}
   .fulfilment{margin:-6px var(--pad) 16px}

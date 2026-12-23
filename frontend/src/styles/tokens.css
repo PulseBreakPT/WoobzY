@@ -14,7 +14,7 @@
   --wash:#eff0f2; --paper:#fff; --inset:#f6f6f8; --hover:#edeef0;
   --edge:#e0e1e4; --rule:#ebecee; --field:#8d898c;
   --ink:#1f1b1c; --second:#454042; --muted:#5f5a5d; --faint:#6e696c;
-  --warm:#fdeef0; --focus:#ab0023;
+  --warm:#fdeef0; --focus:#1f1b1c;
   --success:#0b6846; --positive-bg:#e4f4ec; --warning:#7a4b00; --warning-bg:#fff3d1;
   --info:#1c559c; --info-bg:#e9f1fb;
   --sheet-ink:var(--ink);
@@ -23,6 +23,7 @@
   --big:Manrope,var(--body);
   --display:"Barlow Condensed","Arial Narrow",var(--big);
   --t-xs:.75rem; --t-sm:.8125rem; --t-md:.875rem; --t-base:.9375rem; --t-lg:1.0625rem; --t-xl:1.25rem; --t-2xl:1.375rem;
+  --n-sm:1.375rem; --n-md:1.625rem; --n-lg:2rem; --n-xl:2.75rem; --n-2xl:3.5rem;
   /* Ritmo. */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px;
   --pad:24px; --page-pad:40px; --gap:24px;
@@ -30,7 +31,7 @@
   --line:1px solid var(--edge); --hair:1px solid var(--rule);
   --shell:1px solid #1f1b1c12;
   --lift:0 1px 2px #1f1b1c0d;
-  --rest:0 1px 2px #1f1b1c0a,0 12px 28px -18px #1f1b1c38;
+  --rest:0 1px 2px #1f1b1c0f;
   --float:0 2px 6px #1f1b1c12,0 16px 40px -12px #1f1b1c33;
   --deep:0 4px 12px #1f1b1c14,0 40px 90px -20px #1f1b1c59;
   --speed:150ms; --ease:cubic-bezier(.2,.8,.2,1);

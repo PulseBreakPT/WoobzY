@@ -54,7 +54,7 @@ export const submit = (title,ic='Check',testid='form-submit') => {
   return `<button class="btn primary" type="submit" data-testid="${testid}"${tone?` data-action-tone="${tone}"`:''}>${ic?icon(ic):''}${html(title)}</button>`;
 };
 export function empty(ic,title,text,cta='') {
-  return `<div class="empty"><span class="empty-icon">${icon(ic,32)}</span><h3>${html(title)}</h3><p>${html(text)}</p>${cta}</div>`;
+  return `<div class="empty"><span class="empty-icon">${icon(ic,32)}</span><h2>${html(title)}</h2><p>${html(text)}</p>${cta}</div>`;
 }
 
 // Os atributos e variantes são definidos pelas vistas. Os dados são sempre texto.
